@@ -40,7 +40,7 @@ function renderItemCard(item, container) {
     card.dataset.aspectRatio = String(4 / 3);
   }
 
-  var thumbUrl = API + '/api/items/' + item.id + '/thumbnail';
+  var thumbUrl = API + '/api/items/' + item.id + '/thumbnail' + (item.hasThumbnail ? '' : '?v=2');
   var fileUrl = API + '/api/items/' + item.id + '/file';
 
   if (item.hasThumbnail || isImageExt(item.ext)) {
@@ -227,7 +227,7 @@ function getFilteredItemsForView(items) {
 // ===== List view =====
 function renderListRow(item, tbody) {
   var fileUrl = API + '/api/items/' + item.id + '/file';
-  var thumbUrl = API + '/api/items/' + item.id + '/thumbnail';
+  var thumbUrl = API + '/api/items/' + item.id + '/thumbnail' + (item.hasThumbnail ? '' : '?v=2');
   var tr = document.createElement('tr');
   tr.className = 'item-row' + (state.selectedIds.has(item.id) ? ' selected' : '');
   tr.dataset.itemId = item.id;

@@ -36,17 +36,43 @@ function buildItemShareUrl(item) {
   return location.origin + location.pathname + location.search + '#' + params.toString();
 }
 
-async function shareItemLink(item, button) {
+function fallbackCopyText(text) {
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;border:0;padding:0;';
+    document.body.appendChild(ta);
+    ta.focus({ preventScroll: true });
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    var ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return !!ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function shareItemLink(item, button, forceCopyOnly) {
   if (!item) return;
   var url = buildItemShareUrl(item);
   var title = item.name || 'Eagle Vault 素材';
   try {
-    if (navigator.share && window.innerWidth <= 768) {
+    if (!forceCopyOnly && navigator.share && window.innerWidth <= 768) {
       await navigator.share({ title: title, text: title, url: url });
       showToast('已打开系统分享', 'success');
-    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      return;
+    }
+    var copied = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(url);
-      showToast('素材链接已复制', 'success');
+      copied = true;
+    } else {
+      copied = fallbackCopyText(url);
+    }
+    if (copied) {
+      showToast('链接已复制', 'success');
       if (button) {
         var label = button.querySelector('span') || button;
         var old = label.textContent;
@@ -54,17 +80,14 @@ async function shareItemLink(item, button) {
         setTimeout(function() { label.textContent = old; }, 1200);
       }
     } else {
-      window.prompt('复制素材链接', url);
-      showToast('素材链接已准备复制');
+      showToast('已生成链接（当前浏览器限制自动写入剪贴板）', 'error');
     }
   } catch (err) {
     if (err && err.name === 'AbortError') return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(url);
-      showToast('素材链接已复制', 'success');
+    if (fallbackCopyText(url)) {
+      showToast('链接已复制', 'success');
     } else {
-      window.prompt('复制素材链接', url);
-      showToast('素材链接已准备复制');
+      showToast('已生成链接（当前浏览器限制自动写入剪贴板）', 'error');
     }
   }
 }
@@ -200,8 +223,14 @@ function buildItemReferenceText(item, format) {
 async function copyTextToClipboard(text, title, button) {
   if (!text) return;
   try {
+    var copied = false;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
+      copied = true;
+    } else {
+      copied = fallbackCopyText(text);
+    }
+    if (copied) {
       showToast((title || '文本') + '已复制', 'success');
       if (button) {
         var label = button.querySelector('span') || button;
@@ -210,12 +239,14 @@ async function copyTextToClipboard(text, title, button) {
         setTimeout(function() { label.textContent = old; }, 1200);
       }
     } else {
-      window.prompt(title || '复制文本', text);
-      showToast((title || '文本') + '已准备复制');
+      showToast('当前环境限制写入剪贴板，请使用 HTTPS 域名访问', 'error');
     }
   } catch (err) {
-    window.prompt(title || '复制文本', text);
-    showToast((title || '文本') + '已准备复制');
+    if (fallbackCopyText(text)) {
+      showToast((title || '文本') + '已复制', 'success');
+    } else {
+      showToast('当前环境限制写入剪贴板，请使用 HTTPS 域名访问', 'error');
+    }
   }
 }
 
@@ -267,7 +298,7 @@ function copySelectedReferences(button) {
 async function copyItemImage(id, button) {
   if (!id) return;
   if (!navigator.clipboard || typeof navigator.clipboard.write !== 'function') {
-    showToast('当前环境不支持复制图片，请使用 HTTPS', 'error');
+    showToast('当前环境不支持复制图片，请使用 HTTPS 或 localhost', 'error');
     return;
   }
   var old = button ? button.innerHTML : '';
@@ -275,12 +306,41 @@ async function copyItemImage(id, button) {
   try {
     var response = await fetch(url);
     var blob = await response.blob();
-    var type = blob.type || 'image/png';
-    if (!type.startsWith('image/')) type = 'image/png';
-    await navigator.clipboard.write([new ClipboardItem({ [type]: blob })]);
+    var pngBlob = blob;
+    if (blob.type !== 'image/png') {
+      pngBlob = await new Promise(function(resolve, reject) {
+        var img = new Image();
+        var objUrl = URL.createObjectURL(blob);
+        img.onload = function() {
+          try {
+            var canvas = document.createElement('canvas');
+            canvas.width = img.naturalWidth || 1;
+            canvas.height = img.naturalHeight || 1;
+            var ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            canvas.toBlob(function(out) {
+              URL.revokeObjectURL(objUrl);
+              if (out) resolve(out);
+              else reject(new Error('toBlob failed'));
+            }, 'image/png');
+          } catch (e) {
+            URL.revokeObjectURL(objUrl);
+            reject(e);
+          }
+        };
+        img.onerror = function() {
+          URL.revokeObjectURL(objUrl);
+          reject(new Error('img load failed'));
+        };
+        img.src = objUrl;
+      });
+    }
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
     showToast('图片已复制到剪贴板', 'success');
     if (button) {
-      button.innerHTML = iconCopy() + ' 已复制';
+      var span = button.querySelector('span');
+      if (span) span.textContent = '已复制';
+      else button.innerHTML = iconCopy() + ' 已复制';
       setTimeout(function() { button.innerHTML = old; }, 1500);
     }
   } catch (err) {
@@ -357,7 +417,9 @@ function runItemAction(item, action, sourceEl) {
     var selectMenu = document.getElementById('itemContextMenu');
     if (selectMenu) updateDesktopContextMenuState(selectMenu, item);
   } else if (action === 'share') {
-    shareItemLink(item, sourceEl);
+    shareItemLink(item, sourceEl, true);
+  } else if (action === 'copy-link') {
+    shareItemLink(item, sourceEl, true);
   } else if (action === 'share-file') {
     shareItemFile(item, sourceEl);
   } else if (action === 'copy') {

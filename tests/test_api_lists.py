@@ -93,3 +93,28 @@ def test_media_file_supports_mobile_ranges_and_pdf_embedding(sample_library):
     pdf = items_api.api_item_file("item-pdf")
     assert pdf.headers["x-frame-options"] == "SAMEORIGIN"
     assert pdf.headers["content-security-policy"] == "frame-ancestors 'self'"
+
+
+def test_webp_and_modern_image_extensions_resolve_image_mime_types(tmp_path, monkeypatch):
+    webp_file = tmp_path / "sample.webp"
+    webp_file.write_bytes(b"RIFF\x00\x00\x00\x00WEBPVP8 ")
+    item = type(
+        "StubItem",
+        (),
+        {
+            "id": "stub-webp",
+            "name": "sample",
+            "ext": "webp",
+            "main_file_path": str(webp_file),
+            "thumbnail_path": "",
+        },
+    )()
+    monkeypatch.setattr(items_api, "get_item", lambda _id: item)
+    monkeypatch.setattr(items_api.mimetypes, "guess_type", lambda _p: (None, None))
+
+    thumb = items_api.api_item_thumbnail("stub-webp")
+    assert thumb.media_type == "image/webp"
+    assert str(thumb.path) == str(webp_file)
+
+    original = items_api.api_item_file("stub-webp")
+    assert original.media_type == "image/webp"

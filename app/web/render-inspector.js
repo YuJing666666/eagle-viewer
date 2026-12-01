@@ -15,7 +15,7 @@ function openInspector(item) {
   var panel = document.getElementById('inspector');
   var inner = document.getElementById('inspectorInner');
   var actions = document.getElementById('inspectorActions');
-  var thumbUrl = API + '/api/items/' + item.id + '/thumbnail';
+  var thumbUrl = API + '/api/items/' + item.id + '/thumbnail' + (item.hasThumbnail ? '' : '?v=2');
   var fileUrl = API + '/api/items/' + item.id + '/file';
   var fileUrlDownload = fileUrl + '?download=true';
   var downloadName = (item.name || 'file') + (item.ext ? '.' + item.ext : '');

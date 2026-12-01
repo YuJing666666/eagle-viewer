@@ -2375,24 +2375,183 @@ body.inspector-open .return-current-item {
   color: #ffffff !important;
 }
 
-/* Batch Bar (Eagle Floating Bottom Bar) */
-.batch-bar {
-  background: rgba(24, 25, 29, 0.94) !important;
-  backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+/* Desktop & Lightbox Context Menu (Unified Eagle 4.0 Menu) */
+.item-context-menu {
+  z-index: 1200 !important;
+  width: 204px !important;
+  padding: 6px !important;
+  border: 1px solid var(--border) !important;
   border-radius: 8px !important;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45) !important;
+  background: #1e1f23 !important;
+  color: var(--text) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.58) !important;
+  backdrop-filter: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
 }
-
-.batch-control, .batch-output {
+[data-theme="light"] .item-context-menu {
+  background: #ffffff !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16) !important;
+}
+.item-context-head {
+  padding: 5px 8px 7px !important;
+  border-bottom: 1px solid var(--border) !important;
+  margin-bottom: 4px !important;
+}
+.item-context-head strong {
+  color: var(--text) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+.item-context-head span {
+  color: var(--text-muted) !important;
+  font-size: 10.5px !important;
+}
+.item-context-menu button {
+  min-height: 28px !important;
   height: 28px !important;
-  font-size: 11.5px !important;
+  padding: 0 8px !important;
   border-radius: 5px !important;
+  color: var(--text) !important;
+  font-family: var(--font-ui) !important;
+  font-size: 12.5px !important;
+  gap: 8px !important;
 }
-
-.batch-output {
+.item-context-menu button:hover,
+.item-context-menu button:focus-visible {
   background: var(--accent) !important;
   color: #ffffff !important;
+}
+.item-context-menu svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+.item-context-menu kbd {
+  font-family: var(--font-ui) !important;
+  font-size: 10.5px !important;
+  color: var(--text-muted) !important;
+}
+.item-context-separator {
+  margin: 4px 6px !important;
+  background: var(--border) !important;
+}
+
+/* Batch Bar (Unified Eagle Multi-Select Bar, Consistent Height & Readable Text) */
+.batch-bar {
+  min-height: 46px !important;
+  height: auto !important;
+  padding: 7px 14px !important;
+  gap: 12px !important;
+  background: var(--bg2) !important;
+  background-image: none !important;
+  color: var(--text) !important;
+  border-bottom: 1px solid var(--border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+.batch-summary {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  flex: 0 0 auto !important;
+}
+.batch-bar .batch-count {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--text) !important;
+  white-space: nowrap !important;
+}
+.batch-bar .batch-meta {
+  font-size: 11.5px !important;
+  color: var(--text-muted) !important;
+  white-space: nowrap !important;
+}
+.batch-bar .batch-scope {
+  font-size: 11px !important;
+  padding: 2px 8px !important;
+  border-radius: 5px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg3) !important;
+  color: var(--text-muted) !important;
+  white-space: nowrap !important;
+}
+.batch-bar .batch-breakdown,
+.batch-bar .batch-hint {
+  display: none !important;
+}
+.batch-preview-rail {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  padding: 0 !important;
+}
+.batch-bar .batch-preview-thumb {
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  flex: 0 0 28px !important;
+  border-radius: 5px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg3) !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+.batch-bar .batch-preview-thumb img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+.batch-bar .batch-preview-more {
+  height: 28px !important;
+  min-width: 28px !important;
+  padding: 0 6px !important;
+  border-radius: 5px !important;
+  background: var(--bg3) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-muted) !important;
+  font-size: 11px !important;
+}
+.batch-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex: 0 0 auto !important;
+}
+.batch-bar .batch-control,
+.batch-bar .batch-output {
+  height: 28px !important;
+  padding: 0 11px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  border-radius: 6px !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.batch-bar .batch-control {
+  background: var(--bg3) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text) !important;
+}
+.batch-bar .batch-control:hover {
+  background: var(--hover) !important;
+}
+.batch-bar .batch-output {
+  background: var(--accent) !important;
+  border: 1px solid var(--accent) !important;
+  color: #ffffff !important;
+}
+.batch-bar .batch-output:hover {
+  background: #006ee6 !important;
 }
 
 /* ── 9. Mobile Responsive Overhaul (Unified Eagle UI, Zero Left Shadow, No Full Circles) ── */

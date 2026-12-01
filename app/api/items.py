@@ -11,11 +11,35 @@ from app.vault import get_item, item_to_dict
 router = APIRouter(prefix="/api", tags=["items"])
 
 # 1x1 transparent PNG (avoid 404 when item has no thumbnail file)
-_PLACEHOLDER_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+_PLACEHOLDER_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
 _PLACEHOLDER_PNG = base64.b64decode(_PLACEHOLDER_PNG_B64)
 _IMAGE_EXTS = {"bmp", "gif", "heic", "heif", "ico", "jpeg", "jpg", "png", "svg", "tif", "tiff", "webp", "avif", "jfif", "jxl"}
+_IMAGE_MIME_OVERRIDES = {
+    "avif": "image/avif",
+    "bmp": "image/bmp",
+    "gif": "image/gif",
+    "heic": "image/heic",
+    "heif": "image/heif",
+    "ico": "image/x-icon",
+    "jfif": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "jpg": "image/jpeg",
+    "jxl": "image/jxl",
+    "png": "image/png",
+    "svg": "image/svg+xml",
+    "tif": "image/tiff",
+    "tiff": "image/tiff",
+    "webp": "image/webp",
+}
 _THUMBNAIL_CACHE_HEADERS = {"Cache-Control": "private, max-age=86400"}
 _RANGE_CHUNK_SIZE = 1024 * 1024
+
+
+def _guess_media_type(path: Path) -> str:
+    ext = path.suffix.lower().lstrip(".")
+    if ext in _IMAGE_MIME_OVERRIDES:
+        return _IMAGE_MIME_OVERRIDES[ext]
+    return mimetypes.guess_type(str(path))[0] or "application/octet-stream"
 
 
 def _is_image_item(item) -> bool:
@@ -94,7 +118,7 @@ def api_item_thumbnail(item_id: str):
         raise HTTPException(status_code=404, detail="Item not found")
     if item.thumbnail_path:
         path = Path(item.thumbnail_path)
-        media_type = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+        media_type = _guess_media_type(path)
         if path.exists() and media_type.startswith("image/"):
             return FileResponse(
                 path,
@@ -103,7 +127,7 @@ def api_item_thumbnail(item_id: str):
             )
     if _is_image_item(item):
         path = Path(item.main_file_path)
-        media_type = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+        media_type = _guess_media_type(path)
         if path.exists() and media_type.startswith("image/"):
             return FileResponse(path, media_type=media_type, headers=_THUMBNAIL_CACHE_HEADERS)
     return Response(
@@ -122,7 +146,7 @@ def api_item_file(item_id: str, download: bool = False, request: Request = None)
     path = Path(item.main_file_path)
     if not path.exists():
         raise HTTPException(status_code=404, detail="File not found")
-    media_type = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+    media_type = _guess_media_type(path)
     filename = f"{item.name}.{item.ext}" if item.ext else path.name
     # 预览（inline）允许浏览器缓存整图，避免每次左右切换都重新从远端挂载拉全图导致卡顿；
     # 下载（attachment）不缓存。SW 仍不缓存 /api，此处仅设置 HTTP 响应头，不违反 PWA 契约。

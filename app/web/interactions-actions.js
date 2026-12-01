@@ -56,15 +56,17 @@ function updateDesktopContextMenuState(menu, item) {
     var offline = isRemoteAccessUnavailable();
     download.classList.toggle('requires-remote', offline);
     download.disabled = offline;
-    download.title = offline ? '下载原文件需要连接远程 Vault' : '';
+    download.title = offline ? '下载文件需要连接远程资源库' : '';
     var label = download.querySelector('span');
-    if (label) label.textContent = offline ? '需联网' : '下载原文件';
+    if (label) label.textContent = offline ? '需联网' : '下载文件';
   }
 }
 
-function openDesktopContextMenu(item, x, y, sourceEl) {
+function openDesktopContextMenu(item, x, y, sourceEl, options) {
   if (!item) return;
   closeDesktopContextMenu();
+  options = options || {};
+  var inPreview = !!options.inPreview;
   var meta = [];
   if (item.ext) meta.push(String(item.ext).toUpperCase());
   if (item.width && item.height) meta.push(item.width + ' × ' + item.height);
@@ -81,15 +83,17 @@ function openDesktopContextMenu(item, x, y, sourceEl) {
       '<strong>' + escapeHtml(item.name || '未命名素材') + '</strong>' +
       '<span>' + escapeHtml(meta.join(' · ') || '素材') + '</span>' +
     '</div>' +
-    '<button type="button" role="menuitem" data-context-action="preview">' + iconEye() + '<span>预览</span><kbd>Enter</kbd></button>' +
+    (inPreview
+      ? '<button type="button" role="menuitem" data-context-action="close-preview">' + iconClose() + '<span>关闭预览</span><kbd>Esc</kbd></button>'
+      : '<button type="button" role="menuitem" data-context-action="preview">' + iconEye() + '<span>大图预览</span><kbd>Enter</kbd></button>') +
     '<button type="button" role="menuitem" data-context-action="inspect">' + iconInfo() + '<span>查看详情</span></button>' +
-    (primaryFolder ? '<button type="button" role="menuitem" data-context-action="folder">' + iconFolder() + '<span>打开文件夹</span></button>' : '') +
+    (primaryFolder ? '<button type="button" role="menuitem" data-context-action="folder">' + iconFolder() + '<span>打开目录</span></button>' : '') +
     '<button type="button" role="menuitem" data-context-action="select">' + iconCollection() + '<span>加入选择</span></button>' +
     '<div class="item-context-separator"></div>' +
-    '<button type="button" role="menuitem" data-context-action="share">' + iconExternalLink() + '<span>复制素材链接</span></button>' +
+    '<button type="button" role="menuitem" data-context-action="copy-link">' + iconExternalLink() + '<span>复制链接</span></button>' +
     (canCopyImage(item.ext) ? '<button type="button" role="menuitem" data-context-action="copy">' + iconCopy() + '<span>复制图片</span></button>' : '') +
     '<div class="item-context-separator"></div>' +
-    '<button type="button" role="menuitem" data-context-action="download">' + iconDownload() + '<span>下载原文件</span></button>';
+    '<button type="button" role="menuitem" data-context-action="download">' + iconDownload() + '<span>下载文件</span></button>';
   document.body.appendChild(menu);
   if (sourceEl) sourceEl.classList.add('context-active');
   updateDesktopContextMenuState(menu, item);
@@ -105,9 +109,20 @@ function openDesktopContextMenu(item, x, y, sourceEl) {
     var actionEl = e.target.closest('[data-context-action]');
     if (!actionEl) return;
     var action = actionEl.dataset.contextAction;
-    if (action !== 'share' && action !== 'copy' && action !== 'copy-info' && action !== 'copy-md' && action !== 'copy-html') closeDesktopContextMenu();
+    if (action === 'close-preview') {
+      closeDesktopContextMenu();
+      var pv = document.querySelector('.preview-overlay');
+      if (pv && render && render.closePreviewOverlay) render.closePreviewOverlay(pv);
+      return;
+    }
+    if (inPreview && (action === 'inspect' || action === 'folder')) {
+      var pvOverlay = document.querySelector('.preview-overlay');
+      if (pvOverlay && pvOverlay.dataset) pvOverlay.dataset.suppressReturnFocus = '1';
+      if (pvOverlay && render && render.closePreviewOverlay) render.closePreviewOverlay(pvOverlay);
+    }
+    if (action !== 'copy-link' && action !== 'copy' && action !== 'copy-info' && action !== 'copy-md' && action !== 'copy-html') closeDesktopContextMenu();
     runItemAction(item, action, actionEl);
-    if (action === 'share' || action === 'copy' || action === 'copy-info' || action === 'copy-md' || action === 'copy-html') setTimeout(closeDesktopContextMenu, 700);
+    if (action === 'copy-link' || action === 'copy' || action === 'copy-info' || action === 'copy-md' || action === 'copy-html') setTimeout(closeDesktopContextMenu, 700);
   };
 }
 
@@ -310,7 +325,17 @@ function setupMobileQuickActions() {
   document.body.addEventListener('pointercancel', resetPress);
 
   document.body.addEventListener('contextmenu', function(e) {
-    if (e.target.closest('button, a, input, textarea, select, summary, .inspector, .utility-panel, .preview-overlay, .quick-action-overlay, .item-context-menu')) return;
+    if (e.target.closest('button, a, input, textarea, select, summary, .inspector, .utility-panel, .quick-action-overlay, .item-context-menu, .preview-tools, .preview-info-hud, .preview-sequence-bar')) return;
+    var pvOverlay = e.target.closest('.preview-overlay');
+    if (pvOverlay) {
+      var pvItemId = pvOverlay.dataset && pvOverlay.dataset.previewItemId;
+      var pvItem = pvItemId ? findCurrentItem(pvItemId) : null;
+      if (!pvItem) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openDesktopContextMenu(pvItem, e.clientX, e.clientY, null, { inPreview: true });
+      return;
+    }
     var target = e.target.closest('.card[data-item-id], tr.item-row[data-item-id]');
     if (!target) return;
     var item = findCurrentItem(target.dataset.itemId);
