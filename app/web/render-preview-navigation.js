@@ -253,12 +253,13 @@ function refreshPreviewRemoteNotice(overlay) {
 function refreshPreviewMobileActions(bar, item) {
   if (!bar || !item) return;
   var offline = isRemoteAccessUnavailableForRender();
-  var downloadBtn = bar.querySelector('[data-preview-more-action="download"]');
+  var downloadBtn = bar.querySelector('[data-preview-action="download"]');
   if (downloadBtn) {
     downloadBtn.classList.toggle('requires-remote', offline);
     downloadBtn.disabled = offline;
-    downloadBtn.title = offline ? '下载原文件需要连接远程 Vault' : '';
-    downloadBtn.querySelector('span').textContent = offline ? '需联网' : '下载原文件';
+    downloadBtn.title = offline ? '下载原文件需要连接远程资源库' : '';
+    var labelEl = downloadBtn.querySelector('span');
+    if (labelEl) labelEl.textContent = offline ? '需联网' : '下载';
   }
 }
 
@@ -297,35 +298,15 @@ function addPreviewMobileActions(overlay, item) {
   bar.className = 'preview-mobile-actions';
   bar.innerHTML =
     '<button type="button" data-preview-action="inspect">' + iconInfo() + '<span>详情</span></button>' +
-    '<button type="button" data-preview-action="more" aria-expanded="false" aria-controls="previewMobileMoreMenu">' + iconMenu() + '<span>更多</span></button>' +
-    '<div class="preview-mobile-more" id="previewMobileMoreMenu" role="menu" aria-label="预览更多操作" hidden>' +
-      '<button type="button" data-preview-more-action="share">' + iconExternalLink() + '<span>分享页面链接</span></button>' +
-      '<button type="button" data-preview-more-action="download">' + iconDownload() + '<span>下载原文件</span></button>' +
-    '</div>';
+    '<button type="button" data-preview-action="share">' + iconExternalLink() + '<span>分享</span></button>' +
+    '<button type="button" data-preview-action="download">' + iconDownload() + '<span>下载</span></button>';
   refreshPreviewMobileActions(bar, item);
   bar.onclick = function(e) {
-    var moreActionBtn = e.target.closest('[data-preview-more-action]');
-    if (moreActionBtn) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (typeof window._runItemAction === 'function') window._runItemAction(item, moreActionBtn.dataset.previewMoreAction, moreActionBtn);
-      setTimeout(function() { closePreviewMobileMore(bar); }, 450);
-      return;
-    }
     var btn = e.target.closest('[data-preview-action]');
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
     var action = btn.dataset.previewAction;
-    if (action === 'more') {
-      var more = bar.querySelector('.preview-mobile-more');
-      var open = more && more.hidden;
-      if (more) more.hidden = !open;
-      btn.classList.toggle('active', !!open);
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      return;
-    }
-    closePreviewMobileMore(bar);
     if (action === 'inspect') {
       if (overlay && overlay.dataset) overlay.dataset.suppressReturnFocus = '1';
       closePreviewOverlay(overlay);
