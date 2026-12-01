@@ -65,3 +65,16 @@ def test_security_headers_are_applied_to_health_and_static_pages():
         assert response.headers["referrer-policy"] == "no-referrer"
         assert response.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
         assert response.headers["cross-origin-resource-policy"] == "same-origin"
+
+
+def test_login_brand_assets_are_public_when_password_enabled(monkeypatch):
+    monkeypatch.setattr(main, "VIEWER_PASSWORD", "secret")
+    client = TestClient(main.app)
+
+    for asset in ("/static/eagle-app-icon.png", "/static/favicon.png", "/manifest.json"):
+        res = client.get(asset, follow_redirects=False)
+        assert res.status_code == 200, f"{asset} returned {res.status_code}"
+
+    protected = client.get("/static/core.js", follow_redirects=False)
+    assert protected.status_code == 302
+    assert protected.headers["location"] == "/login"

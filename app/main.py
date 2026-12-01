@@ -34,6 +34,17 @@ def has_valid_api_token(headers: list[tuple[bytes, bytes]], token: str) -> bool:
     return authorization.startswith("Bearer ") and hmac.compare_digest(authorization[7:], token)
 
 
+PUBLIC_LOGIN_ASSETS = frozenset({
+    "/static/eagle-app-icon.png",
+    "/static/favicon.png",
+    "/static/apple-touch-icon.png",
+    "/static/icon-192.png",
+    "/static/icon-512.png",
+    "/static/icon.svg",
+    "/manifest.json",
+})
+
+
 class AuthMiddleware:
     """未设置密码时放行；设置了密码则校验 session，未登录时 API 返回 401、页面重定向到 /login。"""
 
@@ -59,7 +70,7 @@ class AuthMiddleware:
                 return
             await self.app(scope, receive, send)
             return
-        if path == "/login":
+        if path == "/login" or path in PUBLIC_LOGIN_ASSETS:
             await self.app(scope, receive, send)
             return
         # Session 由 SessionMiddleware 填充，需在 Auth 之前执行

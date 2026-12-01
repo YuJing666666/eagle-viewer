@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eagle-viewer-shell-v102';
+const CACHE_NAME = 'eagle-viewer-shell-v108';
 const STATIC_URLS = [
   '/',
   '/index.html',
@@ -18,6 +18,7 @@ const STATIC_URLS = [
   '/static/styles-mobile-actions.css?v=1.155',
   '/static/styles-formats.css?v=1.155',
   '/static/styles-polish.css?v=1.155',
+  '/static/eagle-native.css?v=2.3',
   '/static/core.js?v=1.155',
   '/static/render.js?v=1.155',
   '/static/render-selection.js?v=1.155',
