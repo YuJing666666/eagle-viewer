@@ -16,7 +16,7 @@
   --border:rgba(60,60,67,.12);
   --border-strong:rgba(60,60,67,.29);
   --text:#1d1d1f; --text-muted:#6e6e73; --mut2:#8e8e93;
-  --accent:#b35f3f; --accent-text:#9e4d32;
+  --accent:#007aff; --accent-text:#0066d6;
   --accent-solid:#007aff; --accent-solid-fg:#ffffff;
   --ok:#34c759; --warn:#ff9500; --bad:#ff3b30;
   --scrim:rgba(0,0,0,.4);
@@ -29,7 +29,7 @@
   --border:rgba(60,60,67,.12);
   --border-strong:rgba(60,60,67,.29);
   --text:#1d1d1f; --text-muted:#6e6e73; --mut2:#8e8e93;
-  --accent:#b35f3f; --accent-text:#9e4d32;
+  --accent:#007aff; --accent-text:#0066d6;
   --accent-solid:#007aff; --accent-solid-fg:#ffffff;
   --ok:#34c759; --warn:#ff9500; --bad:#ff3b30;
   --scrim:rgba(0,0,0,.4);
@@ -42,7 +42,7 @@
   --border:rgba(84,84,88,.45);
   --border-strong:rgba(84,84,88,.6);
   --text:#f5f5f7; --text-muted:#8e8e93; --mut2:#6e6e73;
-  --accent:#d58b65; --accent-text:#e6aa8b;
+  --accent:#0a84ff; --accent-text:#3894ff;
   --accent-solid:#0a84ff; --accent-solid-fg:#ffffff;
   --ok:#30d158; --warn:#ff9f0a; --bad:#ff453a;
   --scrim:rgba(0,0,0,.6);

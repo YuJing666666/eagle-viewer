@@ -74,8 +74,9 @@
   let lang = 'zh';
   let searchAbortController = null;
   try {
+    const explicit = localStorage.getItem('eagle-viewer-lang-explicit');
     const saved = localStorage.getItem('eagle-viewer-lang');
-    lang = saved === 'en' || saved === 'zh' ? saved : (/^en\b/i.test(navigator.language || '') ? 'en' : 'zh');
+    lang = (explicit === '1' && (saved === 'en' || saved === 'zh')) ? saved : 'zh';
   } catch (e) {}
 
   function tr(key, values) {
@@ -428,7 +429,10 @@
     if (brand) brand.onclick = goStatus;
     topbar.querySelector('#langBtn').onclick = () => {
       lang = lang === 'zh' ? 'en' : 'zh';
-      try { localStorage.setItem('eagle-viewer-lang', lang); } catch (e) {}
+      try {
+        localStorage.setItem('eagle-viewer-lang', lang);
+        localStorage.setItem('eagle-viewer-lang-explicit', '1');
+      } catch (e) {}
       applyLanguage();
       if (S.view === 'folders') renderFolders();
       else if (S.view === 'search') renderSearch();

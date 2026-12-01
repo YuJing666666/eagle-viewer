@@ -1,6 +1,10 @@
 'use strict';
 
-// ===== Card rendering (masonry) =====
+function isMobileTapPreview() {
+  if (window.innerWidth <= 768) return true;
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && ('ontouchstart' in window || navigator.maxTouchPoints > 0)) return true;
+  return false;
+}
 function renderCardQuickActions(item) {
   return '<div class="card-quick-actions" aria-label="卡片快捷操作">' +
     '<button type="button" class="card-quick-action" data-card-action="preview" data-id="' + escapeHtml(item.id) + '" title="' + (isItemPreviewable(item) ? '预览' : '打开') + '" aria-label="' + (isItemPreviewable(item) ? '预览' : '打开') + '">' + iconEye() + '</button>' +
@@ -106,7 +110,7 @@ function renderItemCard(item, container) {
       return;
     }
     var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
-    if (window.innerWidth <= 768 || prefs.clickBehavior === 'preview') {
+    if (isMobileTapPreview() || prefs.clickBehavior === 'preview') {
       if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
       else window.open(fileUrl, '_blank');
       return;
@@ -292,7 +296,7 @@ function renderListRow(item, tbody) {
       return;
     }
     var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
-    if (window.innerWidth <= 768 || prefs.clickBehavior === 'preview') {
+    if (isMobileTapPreview() || prefs.clickBehavior === 'preview') {
       if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
       else window.open(fileUrl, '_blank');
       return;
@@ -376,7 +380,7 @@ function renderListRow(item, tbody) {
       return;
     }
     var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
-    if (window.innerWidth <= 768 || prefs.clickBehavior === 'preview') {
+    if (isMobileTapPreview() || prefs.clickBehavior === 'preview') {
       if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
       else window.open(fileUrl, '_blank');
       return;
@@ -707,7 +711,7 @@ function updateSidebarCounts() {
   if (allCount && state.currentView === 'all') allCount.textContent = state.currentTotal || '';
   if (footerMeta) {
     var totalCount = allCount && allCount.textContent ? allCount.textContent : (state.currentTotal || '');
-    footerMeta.textContent = totalCount ? ('Eagle Vault · ' + totalCount + ' 项') : 'Eagle Vault · 只读';
+    footerMeta.textContent = totalCount ? ('Eagle 资源库 · ' + totalCount + ' 项') : 'Eagle 资源库 · 只读';
   }
   if (mobileMoreBadge) {
     mobileMoreBadge.textContent = '';

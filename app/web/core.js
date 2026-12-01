@@ -160,7 +160,6 @@ function injectIcons() {
   el = document.getElementById('filterToggleBtn'); if (el) el.innerHTML = iconFilter();
   el = document.getElementById('cardInfoToggle'); if (el) el.innerHTML = iconCardInfo();
   el = document.getElementById('inspectorToggleBtn'); if (el) el.innerHTML = iconInspectorPanel();
-  el = document.getElementById('prefsOpenBtn'); if (el) el.innerHTML = iconSettings();
   el = document.getElementById('sidebarReloadIcon'); if (el) el.innerHTML = iconRefresh();
   el = document.getElementById('inspectorPrev'); if (el) el.innerHTML = iconChevronLeft();
   el = document.getElementById('inspectorNext'); if (el) el.innerHTML = iconChevronRightSm();
@@ -849,17 +848,16 @@ function tFmt(key, params) {
   return s;
 }
 
-// Load saved language preference
+// Load saved language preference (default strictly to Chinese unless user explicitly chose English)
 try {
   var savedLang = localStorage.getItem('eagle-viewer-lang');
-  if (savedLang === 'en' || savedLang === 'zh') setLang(savedLang);
+  var explicitLang = localStorage.getItem('eagle-viewer-lang-explicit');
+  if (explicitLang === '1' && (savedLang === 'en' || savedLang === 'zh')) {
+    setLang(savedLang);
+  } else {
+    setLang('zh');
+  }
 } catch (e) {}
-// Default to browser language preference
-if (_lang === 'zh' && navigator.language && navigator.language.startsWith('en')) {
-  _lang = 'en';
-  try { localStorage.setItem('eagle-viewer-lang', 'en'); } catch (e) {}
-  document.documentElement.setAttribute('lang', 'en');
-}
 
 // Apply i18n to static DOM elements with data-i18n attributes
 function applyStaticI18n(root) {

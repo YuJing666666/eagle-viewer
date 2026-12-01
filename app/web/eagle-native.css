@@ -1861,18 +1861,28 @@ body.inspector-open .return-current-item {
   padding: 12px 14px 16px !important;
 }
 .inspector-actions {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
   padding: 10px 14px 12px !important;
   border-top: 1px solid var(--border) !important;
   background: var(--sidebar-bg) !important;
   gap: 8px !important;
 }
+.inspector-actions .inspector-action-main {
+  grid-column: 1 / -1 !important;
+}
 .inspector-actions > button,
-.inspector-actions > a,
-.inspector-more summary {
-  height: 30px !important;
-  min-height: 30px !important;
+.inspector-actions > a {
+  width: 100% !important;
+  height: 32px !important;
+  min-height: 32px !important;
   border-radius: 6px !important;
   font-size: 12px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
 }
 .inspector-section-title {
   font-size: 11px !important;
@@ -2301,6 +2311,10 @@ body.inspector-open .return-current-item {
     box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.35) !important;
     z-index: 900 !important;
   }
+  [data-theme="light"] .mobile-tabbar {
+    background: rgba(255, 255, 255, 0.96) !important;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08) !important;
+  }
 
   .mobile-tab {
     flex: 1 1 0 !important;
@@ -2368,7 +2382,7 @@ body.inspector-open .return-current-item {
     box-shadow: 0 0 10px rgba(0, 122, 255, 0.6) !important;
   }
 
-  /* Fix 3: Clean up mobile header stack */
+  /* Fix 3: Clean up mobile header stack & responsive layout */
   .density-slider-wrap,
   .toolbar-divider,
   #cardInfoToggle,
@@ -2385,15 +2399,36 @@ body.inspector-open .return-current-item {
   }
   .toolbar {
     display: flex !important;
-    height: 44px !important;
+    grid-template-columns: none !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
     padding: 0 10px !important;
+    gap: 8px !important;
     z-index: 100 !important;
   }
-
+  .toolbar-left {
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    gap: 6px !important;
+  }
+  .toolbar-left .brand-name {
+    display: none !important;
+  }
+  .toolbar-center {
+    flex: 1 1 auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  .toolbar-right {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    gap: 4px !important;
+  }
   .content-toolbar {
-    min-height: 34px !important;
-    height: 34px !important;
-    padding: 0 10px !important;
+    min-height: 38px !important;
+    height: auto !important;
+    padding: 5px 10px !important;
     overflow-x: auto !important;
     white-space: nowrap !important;
     scrollbar-width: none !important;
@@ -2401,6 +2436,42 @@ body.inspector-open .return-current-item {
   }
   .content-toolbar::-webkit-scrollbar {
     display: none !important;
+  }
+  .content-toolbar-controls {
+    gap: 4px !important;
+  }
+  .content-body {
+    padding: 10px !important;
+    padding-bottom: calc(70px + env(safe-area-inset-bottom)) !important;
+  }
+  .folder-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .inspector,
+  .inspector.open {
+    width: 100% !important;
+    max-width: 100vw !important;
+  }
+  .inspector-inner {
+    width: 100% !important;
+  }
+  .prefs-dialog {
+    grid-template-columns: 1fr !important;
+    height: 86vh !important;
+  }
+  .prefs-sidebar {
+    border-right: none !important;
+    border-bottom: 1px solid var(--border) !important;
+    padding: 10px !important;
+  }
+  .prefs-nav {
+    flex-direction: row !important;
+    overflow-x: auto !important;
+  }
+  .prefs-nav-item {
+    width: auto !important;
+    white-space: nowrap !important;
   }
 
   .mobile-workbar {

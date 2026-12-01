@@ -73,12 +73,13 @@ function openInspector(item) {
   if (isItemPreviewable(item)) {
     actionsHtml += '<button type="button" class="primary inspector-action-main" onclick="window._previewInspectorItem()">' + iconEye() + ' 预览</button>';
   }
-  actionsHtml += '<details class="inspector-more inspector-action-more"><summary aria-label="更多操作">更多</summary><div class="inspector-more-menu">';
   var downloadDisabled = isRemoteAccessUnavailableForRender();
   actionsHtml += '<button type="button" class="btn-download-original' + (downloadDisabled ? ' requires-remote' : '') + '" data-id="' + escapeHtml(item.id) + '"' + (downloadDisabled ? ' disabled title="下载原文件需要连接远程 Vault"' : '') + '>' + iconDownload() + ' ' + (downloadDisabled ? '需联网' : '下载') + '</button>';
-  actionsHtml += '<button type="button" class="btn-share-link" data-id="' + escapeHtml(item.id) + '">' + iconExternalLink() + ' 分享链接</button>';
-  if (canCopyImage(item.ext)) actionsHtml += '<button type="button" class="btn-copy" data-id="' + escapeHtml(item.id) + '">' + iconCopy() + ' 复制</button>';
-  actionsHtml += '</div></details>';
+  if (canCopyImage(item.ext)) {
+    actionsHtml += '<button type="button" class="btn-copy" data-id="' + escapeHtml(item.id) + '">' + iconCopy() + ' 复制</button>';
+  } else {
+    actionsHtml += '<button type="button" class="btn-share-link" data-id="' + escapeHtml(item.id) + '">' + iconCopy() + ' 复制</button>';
+  }
   actions.innerHTML = actionsHtml;
 
   panel.classList.add('open');

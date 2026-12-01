@@ -245,6 +245,7 @@ function bindEvents() {
     langBtn.onclick = function() {
       var newLang = getLang() === 'zh' ? 'en' : 'zh';
       setLang(newLang);
+      try { localStorage.setItem('eagle-viewer-lang-explicit', '1'); } catch (e) {}
       applyStaticI18n();
       if (EagleViewer.modules.render && EagleViewer.modules.render.updateMobileWorkbar) {
         EagleViewer.modules.render.updateMobileWorkbar();
@@ -1009,6 +1010,7 @@ function setupPrefsModal() {
   modal.querySelectorAll('[data-pref-lang]').forEach(function(btn) {
     btn.onclick = function() {
       setLang(btn.dataset.prefLang);
+      try { localStorage.setItem('eagle-viewer-lang-explicit', '1'); } catch (e) {}
       applyStaticI18n();
       if (EagleViewer.modules.render && EagleViewer.modules.render.updateMobileWorkbar) EagleViewer.modules.render.updateMobileWorkbar();
       syncPrefsModalUI();
