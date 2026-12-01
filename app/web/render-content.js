@@ -50,12 +50,19 @@ function renderContent() {
     return;
   }
 
+  var filteredItems = typeof getFilteredItemsForView === 'function' ? getFilteredItemsForView(state.currentItems) : state.currentItems;
+  var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
+  var showSubfolders = prefs.showSubfoldersAbove !== false && state.currentSubfolders.length > 0;
+  if (EagleViewer.modules.interactions && EagleViewer.modules.interactions.updateEagleFilterBarUI) {
+    EagleViewer.modules.interactions.updateEagleFilterBarUI();
+  }
+
   if (state.viewMode === 'list') {
     var wrap = document.createElement('div');
     var banner = getOfflineSnapshotBannerHtml();
     if (banner) body.insertAdjacentHTML('beforeend', banner);
     body.appendChild(wrap);
-    renderItemsList(state.currentSubfolders, state.currentItems, wrap, state.currentEmptyMsg);
+    renderItemsList(state.currentSubfolders, filteredItems, wrap, state.currentEmptyMsg);
     appendSubfoldersHint(wrap);
     setupListMarquee(wrap);
     bindOfflineSnapshotBanner();
@@ -65,43 +72,83 @@ function renderContent() {
     var justifiedBanner = getOfflineSnapshotBannerHtml();
     if (justifiedBanner) body.insertAdjacentHTML('beforeend', justifiedBanner);
     body.appendChild(justifiedWrap);
-    var gallery = document.createElement('div');
-    gallery.className = 'justified-gallery';
-    justifiedWrap.appendChild(gallery);
-    state.currentSubfolders.forEach(function(sub) { renderFolderCard(sub, gallery); });
-    state.currentItems.forEach(function(item) { renderItemCard(item, gallery); });
+    if (showSubfolders) {
+      renderSubfoldersSection(state.currentSubfolders, justifiedWrap);
+    }
+    if (filteredItems.length || !showSubfolders) {
+      if (showSubfolders && filteredItems.length) {
+        var jContentHead = document.createElement('div');
+        jContentHead.className = 'eagle-section-head';
+        jContentHead.innerHTML = '<span>内容 (' + (state.currentTotal || filteredItems.length) + ')</span>';
+        justifiedWrap.appendChild(jContentHead);
+      }
+      var gallery = document.createElement('div');
+      gallery.className = 'justified-gallery';
+      justifiedWrap.appendChild(gallery);
+      filteredItems.forEach(function(item) { renderItemCard(item, gallery); });
+      applyJustifiedLayout(gallery);
+      requestAnimationFrame(function() { applyJustifiedLayout(gallery); });
+    }
     appendSubfoldersHint(justifiedWrap);
     renderLoadMoreStatus(justifiedWrap);
     bindOfflineSnapshotBanner();
-    applyJustifiedLayout(gallery);
-    requestAnimationFrame(function() { applyJustifiedLayout(gallery); });
   } else {
     var wrap = document.createElement('div');
     wrap.style.position = 'relative';
     var bannerHtml = getOfflineSnapshotBannerHtml();
     if (bannerHtml) body.insertAdjacentHTML('beforeend', bannerHtml);
     body.appendChild(wrap);
-    if (state.currentSubfolders.length) {
-      var folderRail = document.createElement('div');
-      folderRail.className = 'folder-rail';
-      state.currentSubfolders.forEach(function(sub) { renderFolderCard(sub, folderRail); });
-      wrap.appendChild(folderRail);
+    if (showSubfolders) {
+      renderSubfoldersSection(state.currentSubfolders, wrap);
     }
-    var masonry = document.createElement('div');
-    masonry.className = 'masonry';
-    if (useCompactGridLayout()) masonry.classList.add('compact-grid');
-    wrap.appendChild(masonry);
-    state.currentItems.forEach(function(item) { renderItemCard(item, masonry); });
-    applyMasonryColumnCount(masonry, state.currentItems.length);
-    requestAnimationFrame(function() { applyMasonryColumnCount(masonry, state.currentItems.length); });
+    if (filteredItems.length) {
+      if (showSubfolders) {
+        var contentHead = document.createElement('div');
+        contentHead.className = 'eagle-section-head';
+        contentHead.innerHTML = '<span>内容 (' + (state.currentTotal || filteredItems.length) + ')</span>';
+        wrap.appendChild(contentHead);
+      }
+      var masonry = document.createElement('div');
+      masonry.className = 'masonry';
+      if (useCompactGridLayout()) masonry.classList.add('compact-grid');
+      wrap.appendChild(masonry);
+      filteredItems.forEach(function(item) { renderItemCard(item, masonry); });
+      applyMasonryColumnCount(masonry, filteredItems.length);
+      requestAnimationFrame(function() { applyMasonryColumnCount(masonry, filteredItems.length); });
+      setupGridMarquee(wrap, masonry);
+    } else if (!showSubfolders && state.currentItems.length) {
+      wrap.innerHTML = '<div class="empty-state">' + iconSearch() + '<span>当前筛选条件下暂无匹配素材</span></div>';
+    }
     appendSubfoldersHint(wrap);
     renderLoadMoreStatus(wrap);
-    setupGridMarquee(wrap, masonry);
     bindOfflineSnapshotBanner();
   }
   updateCheckboxesInView();
   focusPendingItemWhenLoaded();
   updateReturnToCurrentItemButton();
+}
+
+function renderSubfoldersSection(subfolders, parentWrap) {
+  var section = document.createElement('div');
+  section.className = 'subfolder-section' + (state.subfoldersCollapsed ? ' is-collapsed' : '');
+  var head = document.createElement('button');
+  head.type = 'button';
+  head.className = 'eagle-section-head eagle-section-toggle';
+  head.setAttribute('aria-expanded', state.subfoldersCollapsed ? 'false' : 'true');
+  head.innerHTML = '<span class="eagle-section-arrow">' + iconChevronDown() + '</span><span>子文件夹 (' + subfolders.length + ')</span>';
+  head.onclick = function() {
+    state.subfoldersCollapsed = !state.subfoldersCollapsed;
+    section.classList.toggle('is-collapsed', state.subfoldersCollapsed);
+    head.setAttribute('aria-expanded', state.subfoldersCollapsed ? 'false' : 'true');
+    if (typeof refreshMasonryLayout === 'function') requestAnimationFrame(refreshMasonryLayout);
+  };
+  section.appendChild(head);
+
+  var folderRail = document.createElement('div');
+  folderRail.className = 'folder-rail';
+  subfolders.forEach(function(sub) { renderFolderCard(sub, folderRail); });
+  section.appendChild(folderRail);
+  parentWrap.appendChild(section);
 }
 
 function appendSubfoldersHint(container) {

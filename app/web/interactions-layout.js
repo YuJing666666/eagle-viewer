@@ -97,6 +97,11 @@ function moveFocus2D(direction) {
 function setupKeyboard() {
   document.addEventListener('keydown', function(e) {
     var overlay = document.querySelector('.preview-overlay');
+    if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+      e.preventDefault();
+      if (interactionModule.openPrefsModal) interactionModule.openPrefsModal();
+      return;
+    }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
       var searchInput = document.getElementById('searchInput');
       if (searchInput) {
@@ -106,11 +111,29 @@ function setupKeyboard() {
       }
       return;
     }
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable) return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable) {
+      if (e.key === 'Escape') {
+        var fp = document.getElementById('eagleFilterPopover');
+        if (fp && !fp.hidden) {
+          fp.hidden = true;
+          e.target.blur();
+          return;
+        }
+      }
+      return;
+    }
     if (overlay) {
       if (e.key === 'Escape' || e.key === ' ') {
         e.preventDefault();
         if (render && render.closePreviewOverlay) render.closePreviewOverlay(overlay);
+      }
+      return;
+    }
+    var prefsModal = document.getElementById('prefsModal');
+    if (prefsModal && !prefsModal.hidden) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (interactionModule.closePrefsModal) interactionModule.closePrefsModal();
       }
       return;
     }
@@ -134,6 +157,18 @@ function setupKeyboard() {
       return;
     }
     if (e.key === 'Escape') {
+      var filterPop = document.getElementById('eagleFilterPopover');
+      if (filterPop && !filterPop.hidden) {
+        filterPop.hidden = true;
+        e.preventDefault();
+        return;
+      }
+      var eagleMenu = document.getElementById('eagleMainMenu');
+      if (eagleMenu && !eagleMenu.hidden) {
+        eagleMenu.hidden = true;
+        e.preventDefault();
+        return;
+      }
       if (state.selectedIds.size) {
         state.selectedIds.clear();
         state.lastSelectedId = '';
@@ -149,6 +184,14 @@ function setupKeyboard() {
       }
       if (document.getElementById('inspector').classList.contains('open')) {
         render.closeInspector();
+        return;
+      }
+    }
+    if (e.key === '1' || e.key === '2' || e.key === '3') {
+      if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+        var modeMap = { '1': 'grid', '2': 'justified', '3': 'list' };
+        setViewMode(modeMap[e.key]);
+        if (state.currentItems.length || state.currentSubfolders.length) render.renderContent();
         return;
       }
     }
@@ -240,28 +283,41 @@ function setupSidebarResize() {
 }
 
 // ===== Sidebar toggle =====
+function toggleSidebarVisibility() {
+  var wrap = document.getElementById('sidebarWrap');
+  var btn = document.getElementById('sidebarToggle');
+  var hBtn = document.getElementById('sidebarHeaderToggleBtn');
+  if (!wrap) return;
+  if (wrap.classList.contains('hidden')) {
+    wrap.classList.remove('hidden');
+    if (btn) btn.innerHTML = iconChevronLeft();
+    if (hBtn) hBtn.classList.add('active');
+    try { localStorage.setItem('eagle-viewer-sidebar-visible', 'true'); } catch (e) {}
+  } else {
+    wrap.classList.add('hidden');
+    if (btn) btn.innerHTML = iconChevronRightSm();
+    if (hBtn) hBtn.classList.remove('active');
+    try { localStorage.setItem('eagle-viewer-sidebar-visible', 'false'); } catch (e) {}
+  }
+  if (render && render.refreshMasonryLayout) {
+    requestAnimationFrame(render.refreshMasonryLayout);
+    setTimeout(render.refreshMasonryLayout, 220);
+  }
+}
+
 function setupSidebarToggle() {
   var wrap = document.getElementById('sidebarWrap');
   var btn = document.getElementById('sidebarToggle');
-  if (!wrap || !btn) return;
+  var hBtn = document.getElementById('sidebarHeaderToggleBtn');
+  if (!wrap) return;
   var visible = localStorage.getItem('eagle-viewer-sidebar-visible');
   if (visible === 'false') {
     wrap.classList.add('hidden');
-    btn.innerHTML = iconChevronRightSm();
+    if (btn) btn.innerHTML = iconChevronRightSm();
+    if (hBtn) hBtn.classList.remove('active');
+  } else if (hBtn) {
+    hBtn.classList.add('active');
   }
-  btn.addEventListener('click', function() {
-    if (wrap.classList.contains('hidden')) {
-      wrap.classList.remove('hidden');
-      btn.innerHTML = iconChevronLeft();
-      try { localStorage.setItem('eagle-viewer-sidebar-visible', 'true'); } catch (e) {}
-    } else {
-      wrap.classList.add('hidden');
-      btn.innerHTML = iconChevronRightSm();
-      try { localStorage.setItem('eagle-viewer-sidebar-visible', 'false'); } catch (e) {}
-    }
-    if (render && render.refreshMasonryLayout) {
-      requestAnimationFrame(render.refreshMasonryLayout);
-      setTimeout(render.refreshMasonryLayout, 220);
-    }
-  });
+  if (btn) btn.addEventListener('click', toggleSidebarVisibility);
+  if (hBtn) hBtn.addEventListener('click', toggleSidebarVisibility);
 }

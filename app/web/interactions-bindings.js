@@ -617,7 +617,440 @@ function bindEvents() {
     }
   });
 
+  // Back / Forward buttons in content sub-header
+  var navBackBtn = document.getElementById('navBackBtn');
+  var navForwardBtn = document.getElementById('navForwardBtn');
+  if (navBackBtn) navBackBtn.onclick = function() { history.back(); };
+  if (navForwardBtn) navForwardBtn.onclick = function() { history.forward(); };
+
+  // Eagle Main Menu (Hamburger dropdown)
+  setupEagleMainMenu();
+  // Eagle Filter Bar & Dual-Pane Popover
+  setupEagleFilterBar();
+  // Eagle Simplified Preferences Modal
+  setupPrefsModal();
+
   syncFilterForm();
+}
+
+function syncEagleMainMenuChecks() {
+  var menu = document.getElementById('eagleMainMenu');
+  if (!menu) return;
+  var theme = currentThemeName();
+  var sidebarVisible = !document.getElementById('sidebarWrap').classList.contains('hidden');
+  var inspectorOpen = document.getElementById('inspector').classList.contains('open');
+  var cardInfoVisible = !document.body.classList.contains('hide-card-details');
+  var checks = {
+    'view-grid': state.viewMode === 'grid',
+    'view-justified': state.viewMode === 'justified',
+    'view-list': state.viewMode === 'list',
+    'card-info': cardInfoVisible,
+    'sidebar': sidebarVisible,
+    'inspector': inspectorOpen,
+    'filterbar': !!state.filterBarOpen,
+    'theme-dark': theme === 'dark',
+    'theme-light': theme === 'light'
+  };
+  Object.keys(checks).forEach(function(key) {
+    var span = menu.querySelector('[data-em-check="' + key + '"]');
+    if (span) span.innerHTML = checks[key] ? iconCheck() : '';
+  });
+}
+
+function setupEagleMainMenu() {
+  var btn = document.getElementById('eagleMenuBtn');
+  var menu = document.getElementById('eagleMainMenu');
+  if (!btn || !menu) return;
+  btn.onclick = function(e) {
+    e.stopPropagation();
+    var opening = menu.hidden;
+    if (opening) syncEagleMainMenuChecks();
+    menu.hidden = !opening;
+    btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    btn.classList.toggle('active', opening);
+  };
+  menu.onclick = async function(e) {
+    var item = e.target.closest('[data-eagle-menu]');
+    if (!item) return;
+    var action = item.dataset.eagleMenu;
+    menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    btn.classList.remove('active');
+    if (action === 'view-grid') { setViewMode('grid'); if (state.currentItems.length || state.currentSubfolders.length) render.renderContent(); }
+    else if (action === 'view-justified') { setViewMode('justified'); if (state.currentItems.length || state.currentSubfolders.length) render.renderContent(); }
+    else if (action === 'view-list') { setViewMode('list'); if (state.currentItems.length || state.currentSubfolders.length) render.renderContent(); }
+    else if (action === 'toggle-card-info') toggleCardInfo();
+    else if (action === 'toggle-sidebar') toggleSidebarVisibility();
+    else if (action === 'toggle-inspector') { if (render.toggleInspectorPanel) render.toggleInspectorPanel(); }
+    else if (action === 'toggle-filterbar') toggleEagleFilterBar();
+    else if (action === 'reload-vault') {
+      try {
+        await api.reloadLibrary();
+        if (window.showToast) window.showToast('资料库索引已刷新', 'success');
+      } catch (err) {
+        if (window.showToast) window.showToast('刷新索引失败', 'error');
+      }
+    }
+    else if (action === 'theme-dark') setTheme('dark');
+    else if (action === 'theme-light') setTheme('light');
+    else if (action === 'toggle-lang') {
+      var lb = document.getElementById('langBtn');
+      if (lb) lb.click();
+    }
+    else if (action === 'open-prefs') openPrefsModal();
+  };
+  document.addEventListener('click', function(e) {
+    if (!menu.hidden && !e.target.closest('#eagleMenuWrap')) {
+      menu.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      btn.classList.remove('active');
+    }
+  });
+}
+
+var activeEfMenuKind = '';
+var activeEfScope = 'all';
+
+function setEagleFilterBarOpen(open) {
+  state.filterBarOpen = !!open;
+  var bar = document.getElementById('eagleFilterBar');
+  var btn = document.getElementById('filterToggleBtn');
+  if (bar) bar.hidden = !state.filterBarOpen;
+  if (btn) {
+    btn.classList.toggle('active', state.filterBarOpen);
+    btn.setAttribute('aria-pressed', state.filterBarOpen ? 'true' : 'false');
+  }
+  if (!state.filterBarOpen) {
+    var pop = document.getElementById('eagleFilterPopover');
+    if (pop) pop.hidden = true;
+  }
+  try { localStorage.setItem('eagle-viewer-filterbar-open', String(state.filterBarOpen)); } catch (e) {}
+}
+
+function toggleEagleFilterBar() {
+  setEagleFilterBarOpen(!state.filterBarOpen);
+}
+
+function buildFilterOptionsForKind(kind) {
+  var items = state.currentItems || [];
+  var counts = {};
+  if (kind === 'tags') {
+    var untaggedCount = 0;
+    items.forEach(function(it) {
+      if (!it.tags || !it.tags.length) untaggedCount += 1;
+      (it.tags || []).forEach(function(t) { counts[t] = (counts[t] || 0) + 1; });
+    });
+    var list = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a] || a.localeCompare(b); }).map(function(name) {
+      return { value: name, label: name, count: counts[name] };
+    });
+    if (untaggedCount > 0) list.unshift({ value: '__untagged__', label: '未标签', count: untaggedCount });
+    return list;
+  }
+  if (kind === 'shapes') {
+    var shapeMap = { landscape: '横图', portrait: '竖图', square: '方图' };
+    items.forEach(function(it) {
+      var s = typeof getItemShapeKind === 'function' ? getItemShapeKind(it) : '';
+      if (s) counts[s] = (counts[s] || 0) + 1;
+    });
+    return ['landscape', 'portrait', 'square'].filter(function(k) { return counts[k]; }).map(function(k) {
+      return { value: k, label: shapeMap[k], count: counts[k] };
+    });
+  }
+  if (kind === 'exts') {
+    items.forEach(function(it) {
+      var ext = String(it.ext || '').toLowerCase();
+      if (ext) counts[ext] = (counts[ext] || 0) + 1;
+    });
+    return Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; }).map(function(ext) {
+      return { value: ext, label: ext.toUpperCase(), count: counts[ext] };
+    });
+  }
+  if (kind === 'domains') {
+    items.forEach(function(it) {
+      var d = (typeof getItemSourceDomain === 'function' ? getItemSourceDomain(it) : '') || '__none__';
+      counts[d] = (counts[d] || 0) + 1;
+    });
+    return Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; }).map(function(d) {
+      return { value: d, label: d === '__none__' ? '无来源' : d, count: counts[d] };
+    });
+  }
+  return [];
+}
+
+function renderEagleFilterPopoverList() {
+  var listEl = document.getElementById('efPopList');
+  var searchEl = document.getElementById('efPopSearchInput');
+  var totalEl = document.getElementById('efPopTotalCount');
+  var selCountEl = document.getElementById('efPopSelectedCount');
+  if (!listEl || !activeEfMenuKind) return;
+  var options = buildFilterOptionsForKind(activeEfMenuKind);
+  var selected = (state.uiFilters && state.uiFilters[activeEfMenuKind]) || [];
+  if (totalEl) totalEl.textContent = String(options.length);
+  if (selCountEl) selCountEl.textContent = String(selected.length);
+  var q = ((searchEl && searchEl.value) || '').trim().toLowerCase();
+  var visible = options.filter(function(opt) {
+    if (activeEfScope === 'selected' && selected.indexOf(opt.value) < 0) return false;
+    if (q && opt.label.toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+  if (!visible.length) {
+    listEl.innerHTML = '<div class="ef-pop-empty">没有匹配的筛选项</div>';
+    return;
+  }
+  listEl.innerHTML = visible.map(function(opt) {
+    var checked = selected.indexOf(opt.value) >= 0;
+    return '<button type="button" class="ef-pop-row' + (checked ? ' is-selected' : '') + '" data-ef-value="' + escapeHtml(opt.value) + '">' +
+      '<span class="ef-pop-cb">' + (checked ? iconCheck() : '') + '</span>' +
+      '<span class="ef-pop-label">' + escapeHtml(opt.label) + '</span>' +
+      '<span class="ef-pop-num">' + opt.count + '</span>' +
+    '</button>';
+  }).join('');
+}
+
+function updateEagleFilterBarUI() {
+  var f = state.uiFilters || { tags: [], shapes: [], exts: [], domains: [] };
+  var totalActive = 0;
+  ['tags', 'shapes', 'exts', 'domains'].forEach(function(kind) {
+    var count = (f[kind] || []).length;
+    totalActive += count;
+    var badge = document.querySelector('[data-ef-count="' + kind + '"]');
+    var pill = document.querySelector('.ef-pill[data-ef-menu="' + kind + '"]');
+    if (badge) {
+      badge.hidden = !count;
+      badge.textContent = String(count);
+    }
+    if (pill) pill.classList.toggle('has-selection', count > 0);
+  });
+  var activeList = document.getElementById('efActiveList');
+  var clearAllBtn = document.getElementById('efClearAllBtn');
+  if (activeList) {
+    var labels = { tags: '标签', shapes: '形状', exts: '格式', domains: '来源' };
+    var shapeNames = { landscape: '横图', portrait: '竖图', square: '方图' };
+    var chips = [];
+    ['tags', 'shapes', 'exts', 'domains'].forEach(function(kind) {
+      (f[kind] || []).forEach(function(val) {
+        var display = val === '__untagged__' ? '未标签' : val === '__none__' ? '无来源' : (kind === 'shapes' ? (shapeNames[val] || val) : kind === 'exts' ? val.toUpperCase() : val);
+        chips.push('<button type="button" class="ef-active-chip" data-ef-remove-kind="' + kind + '" data-ef-remove-val="' + escapeHtml(val) + '"><span>' + labels[kind] + ':</span><strong>' + escapeHtml(display) + '</strong>' + iconClose() + '</button>');
+      });
+    });
+    activeList.innerHTML = chips.join('');
+  }
+  if (clearAllBtn) clearAllBtn.hidden = totalActive === 0;
+}
+
+function setupEagleFilterBar() {
+  var iconTagEl = document.getElementById('efIconTag'); if (iconTagEl) iconTagEl.innerHTML = iconTag();
+  var iconShapeEl = document.getElementById('efIconShape'); if (iconShapeEl) iconShapeEl.innerHTML = iconShape();
+  var iconExtEl = document.getElementById('efIconExt'); if (iconExtEl) iconExtEl.innerHTML = iconFile();
+  var iconDomainEl = document.getElementById('efIconDomain'); if (iconDomainEl) iconDomainEl.innerHTML = iconGlobe();
+  var popSearchIcon = document.getElementById('efPopSearchIcon'); if (popSearchIcon) popSearchIcon.innerHTML = iconSearch();
+
+  var toggleBtn = document.getElementById('filterToggleBtn');
+  if (toggleBtn) toggleBtn.onclick = toggleEagleFilterBar;
+
+  var pop = document.getElementById('eagleFilterPopover');
+  var bar = document.getElementById('eagleFilterBar');
+  var searchEl = document.getElementById('efPopSearchInput');
+  var listEl = document.getElementById('efPopList');
+  var clearPopBtn = document.getElementById('efPopClearBtn');
+  var clearAllBtn = document.getElementById('efClearAllBtn');
+
+  if (bar) {
+    bar.onclick = function(e) {
+      var pill = e.target.closest('.ef-pill[data-ef-menu]');
+      if (pill && pop) {
+        var kind = pill.dataset.efMenu;
+        if (!pop.hidden && activeEfMenuKind === kind) {
+          pop.hidden = true;
+          return;
+        }
+        activeEfMenuKind = kind;
+        activeEfScope = 'all';
+        if (searchEl) searchEl.value = '';
+        pop.querySelectorAll('.ef-pop-scope').forEach(function(s) { s.classList.toggle('active', s.dataset.efScope === 'all'); });
+        renderEagleFilterPopoverList();
+        var mainRect = document.getElementById('mainArea').getBoundingClientRect();
+        var pillRect = pill.getBoundingClientRect();
+        pop.style.left = Math.max(12, Math.min(mainRect.width - 392, pillRect.left - mainRect.left)) + 'px';
+        pop.style.top = (pillRect.bottom - mainRect.top + 6) + 'px';
+        pop.hidden = false;
+        if (searchEl) setTimeout(function() { searchEl.focus(); }, 30);
+        return;
+      }
+      var rmChip = e.target.closest('[data-ef-remove-kind]');
+      if (rmChip) {
+        var rk = rmChip.dataset.efRemoveKind;
+        var rv = rmChip.dataset.efRemoveVal;
+        var arr = (state.uiFilters[rk] || []).filter(function(v) { return v !== rv; });
+        state.uiFilters[rk] = arr;
+        updateEagleFilterBarUI();
+        render.renderContent();
+      }
+    };
+  }
+  if (pop) {
+    pop.querySelectorAll('.ef-pop-scope').forEach(function(btn) {
+      btn.onclick = function() {
+        activeEfScope = btn.dataset.efScope || 'all';
+        pop.querySelectorAll('.ef-pop-scope').forEach(function(b) { b.classList.toggle('active', b === btn); });
+        renderEagleFilterPopoverList();
+      };
+    });
+  }
+  if (searchEl) searchEl.oninput = renderEagleFilterPopoverList;
+  if (listEl) {
+    listEl.onclick = function(e) {
+      var row = e.target.closest('.ef-pop-row[data-ef-value]');
+      if (!row || !activeEfMenuKind) return;
+      var val = row.dataset.efValue;
+      var arr = (state.uiFilters[activeEfMenuKind] || []).slice();
+      var idx = arr.indexOf(val);
+      if (idx >= 0) arr.splice(idx, 1);
+      else arr.push(val);
+      state.uiFilters[activeEfMenuKind] = arr;
+      renderEagleFilterPopoverList();
+      updateEagleFilterBarUI();
+      render.renderContent();
+    };
+  }
+  if (clearPopBtn) {
+    clearPopBtn.onclick = function() {
+      if (!activeEfMenuKind) return;
+      state.uiFilters[activeEfMenuKind] = [];
+      renderEagleFilterPopoverList();
+      updateEagleFilterBarUI();
+      render.renderContent();
+    };
+  }
+  if (clearAllBtn) {
+    clearAllBtn.onclick = function() {
+      state.uiFilters = { tags: [], shapes: [], exts: [], domains: [] };
+      if (pop && !pop.hidden) renderEagleFilterPopoverList();
+      updateEagleFilterBarUI();
+      render.renderContent();
+    };
+  }
+  document.addEventListener('click', function(e) {
+    if (pop && !pop.hidden && !e.target.closest('#eagleFilterPopover') && !e.target.closest('.ef-pill')) {
+      pop.hidden = true;
+    }
+  });
+}
+
+function syncPrefsModalUI() {
+  var modal = document.getElementById('prefsModal');
+  if (!modal) return;
+  var prefs = EagleViewer.prefs.get();
+  var theme = currentThemeName();
+  var lang = getLang();
+  modal.querySelectorAll('[data-pref-theme]').forEach(function(b) { b.classList.toggle('active', b.dataset.prefTheme === theme); });
+  modal.querySelectorAll('[data-pref-lang]').forEach(function(b) { b.classList.toggle('active', b.dataset.prefLang === lang); });
+  modal.querySelectorAll('[data-pref-view]').forEach(function(b) { b.classList.toggle('active', b.dataset.prefView === state.viewMode); });
+  modal.querySelectorAll('[data-pref-backdrop]').forEach(function(b) { b.classList.toggle('active', b.dataset.prefBackdrop === (prefs.previewBackdrop || 'dark')); });
+  modal.querySelectorAll('[data-pref-zoom]').forEach(function(b) { b.classList.toggle('active', b.dataset.prefZoom === (prefs.previewInitialZoom || 'fit')); });
+
+  var el;
+  el = document.getElementById('prefDefaultInspector'); if (el) el.checked = prefs.defaultInspectorOpen !== false;
+  el = document.getElementById('prefDefaultFilterBar'); if (el) el.checked = !!prefs.defaultFilterBarOpen;
+  el = document.getElementById('prefShowCardDetails'); if (el) el.checked = !document.body.classList.contains('hide-card-details');
+  el = document.getElementById('prefShowCardMeta'); if (el) el.checked = prefs.showCardMeta !== false;
+  el = document.getElementById('prefShowSubfolders'); if (el) el.checked = prefs.showSubfoldersAbove !== false;
+  el = document.getElementById('prefDensityRange'); if (el) el.value = String(gridDensity);
+  el = document.getElementById('prefDensityLabel'); if (el) el.textContent = gridDensity + 'px';
+  el = document.getElementById('prefClickBehavior'); if (el) el.value = prefs.clickBehavior || 'inspect';
+  el = document.getElementById('prefHoverPreview'); if (el) el.checked = !!prefs.hoverPreview;
+}
+
+function openPrefsModal(tabName) {
+  var modal = document.getElementById('prefsModal');
+  if (!modal) return;
+  syncPrefsModalUI();
+  if (tabName) {
+    var navBtn = modal.querySelector('.prefs-nav-item[data-prefs-tab="' + tabName + '"]');
+    if (navBtn) navBtn.click();
+  }
+  modal.hidden = false;
+}
+
+function closePrefsModal() {
+  var modal = document.getElementById('prefsModal');
+  if (modal) modal.hidden = true;
+}
+
+function applyCardMetaPreference() {
+  var prefs = EagleViewer.prefs.get();
+  document.body.classList.toggle('hide-card-meta', prefs.showCardMeta === false);
+}
+
+function setupPrefsModal() {
+  var openBtn = document.getElementById('prefsOpenBtn');
+  var closeBtn = document.getElementById('prefsCloseBtn');
+  var modal = document.getElementById('prefsModal');
+  if (closeBtn) closeBtn.innerHTML = iconClose();
+  if (openBtn) openBtn.onclick = function() { openPrefsModal(); };
+  if (closeBtn) closeBtn.onclick = closePrefsModal;
+  if (!modal) return;
+  modal.onclick = function(e) { if (e.target === modal) closePrefsModal(); };
+
+  var sectionTitles = { general: '常用', gallery: '画廊与布局', preview: '预览设置', shortcuts: '快捷键' };
+  modal.querySelectorAll('.prefs-nav-item').forEach(function(btn) {
+    btn.onclick = function() {
+      var tab = btn.dataset.prefsTab;
+      modal.querySelectorAll('.prefs-nav-item').forEach(function(b) { b.classList.toggle('active', b === btn); });
+      modal.querySelectorAll('.prefs-pane').forEach(function(p) { p.classList.toggle('active', p.dataset.prefsPane === tab); });
+      var titleEl = document.getElementById('prefsSectionTitle');
+      if (titleEl) titleEl.textContent = sectionTitles[tab] || '偏好设置';
+    };
+  });
+
+  modal.querySelectorAll('[data-pref-theme]').forEach(function(btn) {
+    btn.onclick = function() { setTheme(btn.dataset.prefTheme); syncPrefsModalUI(); };
+  });
+  modal.querySelectorAll('[data-pref-lang]').forEach(function(btn) {
+    btn.onclick = function() {
+      setLang(btn.dataset.prefLang);
+      applyStaticI18n();
+      if (EagleViewer.modules.render && EagleViewer.modules.render.updateMobileWorkbar) EagleViewer.modules.render.updateMobileWorkbar();
+      syncPrefsModalUI();
+    };
+  });
+  modal.querySelectorAll('[data-pref-view]').forEach(function(btn) {
+    btn.onclick = function() {
+      setViewMode(btn.dataset.prefView);
+      if (state.currentItems.length || state.currentSubfolders.length) render.renderContent();
+      syncPrefsModalUI();
+    };
+  });
+  modal.querySelectorAll('[data-pref-backdrop]').forEach(function(btn) {
+    btn.onclick = function() { EagleViewer.prefs.save({ previewBackdrop: btn.dataset.prefBackdrop }); syncPrefsModalUI(); };
+  });
+  modal.querySelectorAll('[data-pref-zoom]').forEach(function(btn) {
+    btn.onclick = function() { EagleViewer.prefs.save({ previewInitialZoom: btn.dataset.prefZoom }); syncPrefsModalUI(); };
+  });
+
+  var bindChk = function(id, onChange) {
+    var el = document.getElementById(id);
+    if (el) el.onchange = function() { onChange(this.checked); };
+  };
+  bindChk('prefDefaultInspector', function(v) { EagleViewer.prefs.save({ defaultInspectorOpen: v }); });
+  bindChk('prefDefaultFilterBar', function(v) { EagleViewer.prefs.save({ defaultFilterBarOpen: v }); setEagleFilterBarOpen(v); });
+  bindChk('prefShowCardDetails', function(v) { applyCardInfoState(!v); try { localStorage.setItem(hideCardDetailsStorageKey, String(!v)); } catch (e) {} if (render && render.refreshMasonryLayout) render.refreshMasonryLayout(); });
+  bindChk('prefShowCardMeta', function(v) { EagleViewer.prefs.save({ showCardMeta: v }); applyCardMetaPreference(); if (render && render.refreshMasonryLayout) render.refreshMasonryLayout(); });
+  bindChk('prefShowSubfolders', function(v) { EagleViewer.prefs.save({ showSubfoldersAbove: v }); if (state.currentItems.length || state.currentSubfolders.length) render.renderContent(); });
+  bindChk('prefHoverPreview', function(v) { EagleViewer.prefs.save({ hoverPreview: v }); });
+
+  var densityRange = document.getElementById('prefDensityRange');
+  if (densityRange) {
+    densityRange.oninput = function() {
+      setCanvasDensity(this.value);
+      var lbl = document.getElementById('prefDensityLabel');
+      if (lbl) lbl.textContent = gridDensity + 'px';
+    };
+  }
+  var clickSel = document.getElementById('prefClickBehavior');
+  if (clickSel) {
+    clickSel.onchange = function() { EagleViewer.prefs.save({ clickBehavior: this.value }); };
+  }
 }
 
 Object.assign(interactionModule, {
@@ -626,6 +1059,11 @@ Object.assign(interactionModule, {
   loadCardInfoPreference: loadCardInfoPreference,
   toggleCardInfo: toggleCardInfo,
   setViewMode: setViewMode,
+  openPrefsModal: openPrefsModal,
+  closePrefsModal: closePrefsModal,
+  updateEagleFilterBarUI: updateEagleFilterBarUI,
+  setEagleFilterBarOpen: setEagleFilterBarOpen,
+  applyCardMetaPreference: applyCardMetaPreference,
   setupKeyboard: setupKeyboard,
   setupSidebarResize: setupSidebarResize,
   setupSidebarToggle: setupSidebarToggle,

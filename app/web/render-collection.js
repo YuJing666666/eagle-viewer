@@ -69,10 +69,6 @@ function renderItemCard(item, container) {
   overlay.innerHTML = '<div class="card-overlay-name">' + escapeHtml(item.name) + (item.ext ? '.' + item.ext : '') + '</div>';
   thumb.appendChild(overlay);
 
-  var quickActions = document.createElement('div');
-  quickActions.innerHTML = renderCardQuickActions(item);
-  thumb.appendChild(quickActions.firstChild);
-
   card.appendChild(thumb);
 
   if (item.hasThumbnail || isImageExt(item.ext)) {
@@ -109,7 +105,8 @@ function renderItemCard(item, container) {
       toggleSelect(item.id);
       return;
     }
-    if (window.innerWidth <= 768) {
+    var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
+    if (window.innerWidth <= 768 || prefs.clickBehavior === 'preview') {
       if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
       else window.open(fileUrl, '_blank');
       return;
@@ -125,9 +122,11 @@ function renderItemCard(item, container) {
     else window.open(fileUrl, '_blank');
   };
 
-  // Hover preview setup
+  // Hover preview setup (respects Preferences -> Preview -> hoverPreview)
   if ((item.hasThumbnail && isImageExt(item.ext)) || (item.ext || '').toLowerCase() === 'pdf') {
     card.addEventListener('mouseenter', function(ev) {
+      var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
+      if (!prefs.hoverPreview) return;
       state.hoverTimer = setTimeout(function() {
         showHoverPreview(
           (item.ext || '').toLowerCase() === 'pdf' ? (API + '/api/items/' + item.id + '/file') : thumbUrl,
@@ -151,8 +150,19 @@ function renderItemCard(item, container) {
 function renderFolderCard(sub, container) {
   var card = document.createElement('div');
   card.className = 'folder-card' + (sub.locked ? ' locked' : '');
-  card.dataset.aspectRatio = '1.4';
-  card.innerHTML = '<span class="folder-card-icon">' + (sub.locked ? iconLock() : iconFolderLarge()) + '</span><span class="folder-card-copy"><span class="folder-card-name">' + escapeHtml(sub.name) + '</span>' + (sub.locked ? '<small>Eagle 密码保护</small>' : '') + '</span>';
+  card.dataset.aspectRatio = '1.45';
+  var node = (typeof findFolderNodeById === 'function' ? findFolderNodeById(sub.id, state.treeData) : null);
+  var countLabel = sub.locked
+    ? '密码保护'
+    : (node && typeof node.count === 'number' ? (node.count + ' 个文件') : '文件夹');
+  card.innerHTML =
+    '<div class="folder-card-thumb">' +
+      '<span class="folder-card-icon">' + (sub.locked ? iconLock() : iconFolderLarge()) + '</span>' +
+    '</div>' +
+    '<div class="folder-card-copy">' +
+      '<span class="folder-card-name" title="' + escapeHtml(sub.name) + '">' + escapeHtml(sub.name) + '</span>' +
+      '<small class="folder-card-meta">' + escapeHtml(countLabel) + '</small>' +
+    '</div>';
   card.onclick = function() {
     if (sub.locked) {
       showLockedFolderNotice(sub);
@@ -165,6 +175,49 @@ function renderFolderCard(sub, container) {
     api.loadFolderItems(sub.id);
   };
   container.appendChild(card);
+}
+
+function getItemShapeKind(item) {
+  var w = Number(item && item.width) || 0;
+  var h = Number(item && item.height) || 0;
+  if (!w || !h) return '';
+  var ratio = w / h;
+  if (ratio > 1.08) return 'landscape';
+  if (ratio < 0.92) return 'portrait';
+  return 'square';
+}
+
+function getFilteredItemsForView(items) {
+  var list = items || [];
+  var f = state.uiFilters || {};
+  var tags = f.tags || [];
+  var shapes = f.shapes || [];
+  var exts = f.exts || [];
+  var domains = f.domains || [];
+  if (!tags.length && !shapes.length && !exts.length && !domains.length) return list;
+  return list.filter(function(item) {
+    if (tags.length) {
+      var itemTags = item.tags || [];
+      if (tags.indexOf('__untagged__') >= 0 && !itemTags.length) {
+        // matches untagged
+      } else if (!tags.some(function(t) { return itemTags.indexOf(t) >= 0; })) {
+        return false;
+      }
+    }
+    if (shapes.length) {
+      var shape = getItemShapeKind(item);
+      if (shapes.indexOf(shape) < 0) return false;
+    }
+    if (exts.length) {
+      var ext = String(item.ext || '').toLowerCase();
+      if (exts.indexOf(ext) < 0) return false;
+    }
+    if (domains.length) {
+      var dom = getItemSourceDomain(item) || '__none__';
+      if (domains.indexOf(dom) < 0) return false;
+    }
+    return true;
+  });
 }
 
 // ===== List view =====
@@ -238,7 +291,8 @@ function renderListRow(item, tbody) {
       toggleSelect(item.id);
       return;
     }
-    if (window.innerWidth <= 768) {
+    var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
+    if (window.innerWidth <= 768 || prefs.clickBehavior === 'preview') {
       if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
       else window.open(fileUrl, '_blank');
       return;
@@ -321,7 +375,8 @@ function renderListRow(item, tbody) {
       toggleSelect(item.id);
       return;
     }
-    if (window.innerWidth <= 768) {
+    var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
+    if (window.innerWidth <= 768 || prefs.clickBehavior === 'preview') {
       if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
       else window.open(fileUrl, '_blank');
       return;
@@ -697,7 +752,8 @@ function appendItemsToGrid(items) {
   var body = document.getElementById('contentBody');
   var masonry = body ? body.querySelector('.masonry') : null;
   if (!masonry) return false;
-  items.forEach(function(item) { renderItemCard(item, masonry); });
+  var visibleItems = getFilteredItemsForView(items);
+  visibleItems.forEach(function(item) { renderItemCard(item, masonry); });
   applyMasonryColumnCount(masonry, masonry.children.length);
   renderLoadMoreStatus(body.firstElementChild || body);
   updateCheckboxesInView();

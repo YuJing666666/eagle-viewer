@@ -11,6 +11,13 @@ async function init() {
   renderVersionBadge();
   await interactions.loadLocalData();
   if (interactions.loadCardInfoPreference) interactions.loadCardInfoPreference();
+  if (interactions.applyCardMetaPreference) interactions.applyCardMetaPreference();
+  if (interactions.setEagleFilterBarOpen) {
+    var savedFb = null;
+    try { savedFb = localStorage.getItem('eagle-viewer-filterbar-open'); } catch (e) {}
+    var prefsInit = EagleViewer.prefs ? EagleViewer.prefs.get() : {};
+    interactions.setEagleFilterBarOpen(savedFb !== null ? savedFb === 'true' : !!prefsInit.defaultFilterBarOpen);
+  }
   interactions.setViewMode(api.getPreferredViewMode(), true);
 
   var savedTheme = localStorage.getItem('eagle-viewer-theme') || 'dark';
@@ -63,9 +70,11 @@ async function init() {
     }
     await restorePendingInspector();
     if (window.innerWidth >= 1100 && !state.inspectorItem) {
+      var prefsBoot = EagleViewer.prefs ? EagleViewer.prefs.get() : {};
       var inspPref = null;
       try { inspPref = localStorage.getItem('eagle-viewer-inspector-open'); } catch (e) {}
-      if (inspPref !== 'false') {
+      var shouldOpen = inspPref !== null ? inspPref !== 'false' : (prefsBoot.defaultInspectorOpen !== false);
+      if (shouldOpen) {
         if (state.currentItems && state.currentItems.length && render.openInspector) {
           render.openInspector(state.currentItems[0]);
         } else if (render.openInspectorEmpty) {

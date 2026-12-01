@@ -234,6 +234,14 @@ async function previewItem(item, fileUrl) {
     el.src = fileUrl;
     el.onload = function() {
       clearPreviewStatus(overlay);
+      var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
+      if (prefs.previewInitialZoom === 'actual' && el.naturalWidth) {
+        el.style.maxWidth = 'none';
+        el.style.maxHeight = 'none';
+        el.style.width = el.naturalWidth + 'px';
+        el.style.height = el.naturalHeight + 'px';
+        el.classList.add('is-zoomed');
+      }
     };
     el.onerror = function() {
       if (!usingThumbnailFallback && item.id) {

@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="/static/styles-mobile-actions.css?v=1.155" />
   <link rel="stylesheet" href="/static/styles-formats.css?v=1.155" />
   <link rel="stylesheet" href="/static/styles-polish.css?v=1.155" />
-  <link rel="stylesheet" href="/static/eagle-native.css?v=3.0" />
+  <link rel="stylesheet" href="/static/eagle-native.css?v=3.1" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png" />
 </head>
@@ -31,14 +31,39 @@
 
   <!-- Toolbar -->
   <div class="toolbar">
-      <div class="toolbar-left">
-        <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu"></button>
-        <a class="brand" href="/" aria-label="Eagle">
-          <img src="/static/eagle-app-icon.png" width="22" height="22" alt="Eagle" class="eagle-brand-icon" />
-          <span class="brand-name">Eagle</span>
-        </a>
-        <span class="version-badge toolbar-version-badge" id="appVersionBadge" aria-label="Current version"></span>
+    <div class="toolbar-left">
+      <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu"></button>
+      <div class="eagle-menu-wrap" id="eagleMenuWrap">
+        <button type="button" class="tb-btn eagle-menu-btn" id="eagleMenuBtn" aria-label="Eagle 菜单" aria-expanded="false" title="主菜单"></button>
+        <div class="eagle-main-menu" id="eagleMainMenu" role="menu" hidden>
+          <div class="eagle-menu-group-label">视图与显示</div>
+          <button type="button" class="eagle-menu-item" data-eagle-menu="view-grid"><span class="em-check" data-em-check="view-grid"></span><span>瀑布流视图</span><kbd>1</kbd></button>
+          <button type="button" class="eagle-menu-item" data-eagle-menu="view-justified"><span class="em-check" data-em-check="view-justified"></span><span>自适应等高视图</span><kbd>2</kbd></button>
+          <button type="button" class="eagle-menu-item" data-eagle-menu="view-list"><span class="em-check" data-em-check="view-list"></span><span>列表视图</span><kbd>3</kbd></button>
+          <div class="eagle-menu-sep"></div>
+          <button type="button" class="eagle-menu-item" data-eagle-menu="toggle-card-info"><span class="em-check" data-em-check="card-info"></span><span>显示卡片名称与信息</span><kbd>T</kbd></button>
+          <button type="button" class="eagle-menu-item" data-eagle-menu="toggle-sidebar"><span class="em-check" data-em-check="sidebar"></span><span>显示左侧栏</span></button>
+          <button type="button" class="eagle-menu-item" data-eagle-menu="toggle-inspector"><span class="em-check" data-em-check="inspector"></span><span>显示右侧属性栏</span><kbd>I</kbd></button>
+          <button type="button" class="eagle-menu-item" data-eagle-menu="toggle-filterbar"><span class="em-check" data-em-check="filterbar"></span><span>显示筛选栏</span></button>
+          <div class="eagle-menu-sep"></div>
+          <div class="eagle-menu-group-label">资源库</div>
+          <button type="button" class="eagle-menu-item" data-eagle-menu="reload-vault"><span class="em-check"></span><span>刷新资料库索引</span></button>
+          <div class="eagle-menu-sep"></div>
+          <div class="eagle-menu-group-label">外观与语言</div>
+          <button type="button" class="eagle-menu-item" data-eagle-menu="theme-dark"><span class="em-check" data-em-check="theme-dark"></span><span>深色外观</span></button>
+          <button type="button" class="eagle-menu-item" data-eagle-menu="theme-light"><span class="em-check" data-em-check="theme-light"></span><span>浅色外观</span></button>
+          <button type="button" class="eagle-menu-item" data-eagle-menu="toggle-lang"><span class="em-check"></span><span>切换语言 (中 / EN)</span></button>
+          <div class="eagle-menu-sep"></div>
+          <button type="button" class="eagle-menu-item" data-eagle-menu="open-prefs"><span class="em-check"></span><span>偏好设置…</span><kbd>Ctrl+,</kbd></button>
+        </div>
       </div>
+      <button type="button" class="tb-btn sidebar-header-toggle" id="sidebarHeaderToggleBtn" title="收起/展开左侧栏" aria-label="收起/展开左侧栏"></button>
+      <a class="brand" href="/" aria-label="Eagle">
+        <img src="/static/eagle-app-icon.png" width="22" height="22" alt="Eagle" class="eagle-brand-icon" />
+        <span class="brand-name">Eagle</span>
+      </a>
+      <span class="version-badge toolbar-version-badge" id="appVersionBadge" aria-label="Current version"></span>
+    </div>
     <div class="toolbar-center">
       <div class="search-box">
         <span id="searchIcon"></span>
@@ -50,18 +75,20 @@
     </div>
     <div class="toolbar-right">
       <label class="density-slider-wrap" id="densitySliderWrap" data-i18n-title="density_slider" title="调整缩略图大小">
+        <span class="density-mark" aria-hidden="true">−</span>
         <input type="range" id="densitySlider" min="116" max="260" step="4" value="184" aria-label="调整缩略图大小" />
+        <span class="density-mark" aria-hidden="true">+</span>
       </label>
       <div class="toolbar-divider" aria-hidden="true"></div>
       <button type="button" class="tb-btn" id="cardInfoToggle" data-i18n-title="toggle_card_info" title="显示/隐藏卡片名称 (T)" aria-pressed="true"></button>
       <div class="view-segmented" role="group" aria-label="布局模式">
         <button type="button" class="tb-btn" id="viewGrid" data-i18n-title="view_grid" title="瀑布流视图"></button>
-        <button type="button" class="tb-btn" id="viewJustified" data-i18n-title="view_justified" title="自适应视图"></button>
         <button type="button" class="tb-btn" id="viewList" data-i18n-title="view_list" title="列表视图"></button>
       </div>
-      <div class="toolbar-divider" aria-hidden="true"></div>
+      <button type="button" class="tb-btn" id="filterToggleBtn" title="显示/隐藏筛选栏" aria-label="筛选栏" aria-pressed="false"></button>
       <button type="button" class="tb-btn" id="inspectorToggleBtn" data-i18n-title="toggle_inspector" title="显示/隐藏右侧属性栏 (I)" aria-pressed="false"></button>
-      <details class="appearance-menu" id="appearanceMenu">
+      <button type="button" class="tb-btn" id="prefsOpenBtn" title="偏好设置 (Ctrl+,)" aria-label="偏好设置"></button>
+      <details class="appearance-menu" id="appearanceMenu" hidden>
         <summary class="tb-btn appearance-trigger" data-i18n-title="theme_group_aria" data-i18n-aria="theme_group_aria">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17h1.4a2.1 2.1 0 0 0 0-4.2h-.8a1.6 1.6 0 0 1 0-3.2H15a5.5 5.5 0 0 0 0-11H12Z"/><circle cx="7.8" cy="10" r=".8"/><circle cx="9.5" cy="6.9" r=".8"/><circle cx="13.2" cy="6.4" r=".8"/></svg>
         </summary>
@@ -176,37 +203,68 @@
 
     <main class="main" id="mainArea">
       <div id="contentToolbar" class="content-toolbar" style="display:none;">
-        <label data-i18n="sort_label">排序</label>
-        <select id="ctSortSelect">
-          <option value="mtime" data-i18n="sort_mtime">修改时间</option>
-          <option value="btime" data-i18n="sort_btime">创建时间</option>
-          <option value="name" data-i18n="sort_name">名称</option>
-          <option value="size" data-i18n="sort_size">大小</option>
-          <option value="ext" data-i18n="sort_ext">格式</option>
-        </select>
-        <select id="ctSortDirSelect">
-          <option value="desc" data-i18n="sort_desc">降序</option>
-          <option value="asc" data-i18n="sort_asc">升序</option>
-        </select>
-        <label data-i18n="filter_label">类型</label>
-        <select id="ctTypeSelect">
-          <option value="all" data-i18n="filter_all">全部</option>
-          <option value="image" data-i18n="filter_image">图片</option>
-          <option value="video" data-i18n="filter_video">视频</option>
-          <option value="document" data-i18n="filter_document">文档</option>
-          <option value="audio" data-i18n="filter_audio">音频</option>
-          <option value="other" data-i18n="filter_other">其他</option>
-        </select>
-        <div class="quick-filters" id="quickFilters">
-          <button type="button" class="quick-filter" data-type="all" data-i18n="filter_all">全部</button>
-          <button type="button" class="quick-filter" data-type="image" data-i18n="filter_image">图片</button>
-          <button type="button" class="quick-filter" data-type="document" data-i18n="filter_document">文档</button>
-          <button type="button" class="quick-filter" data-type="video" data-i18n="filter_video">视频</button>
+        <div class="content-nav-arrows">
+          <button type="button" class="nav-arrow-btn" id="navBackBtn" title="后退" aria-label="后退"></button>
+          <button type="button" class="nav-arrow-btn" id="navForwardBtn" title="前进" aria-label="前进"></button>
         </div>
-        <div class="active-filter-chips" id="activeFilterChips" aria-label="当前高级筛选" hidden></div>
         <div class="content-context" id="contentContext">
           <nav class="content-crumbs" id="contentCrumbs" aria-label="当前位置"></nav>
           <span class="content-title" id="contentTitle"></span>
+        </div>
+        <div class="content-toolbar-controls">
+          <label data-i18n="sort_label">排序</label>
+          <select id="ctSortSelect">
+            <option value="mtime" data-i18n="sort_mtime">修改时间</option>
+            <option value="btime" data-i18n="sort_btime">创建时间</option>
+            <option value="name" data-i18n="sort_name">名称</option>
+            <option value="size" data-i18n="sort_size">大小</option>
+            <option value="ext" data-i18n="sort_ext">格式</option>
+          </select>
+          <select id="ctSortDirSelect">
+            <option value="desc" data-i18n="sort_desc">降序</option>
+            <option value="asc" data-i18n="sort_asc">升序</option>
+          </select>
+          <label data-i18n="filter_label">类型</label>
+          <select id="ctTypeSelect">
+            <option value="all" data-i18n="filter_all">全部</option>
+            <option value="image" data-i18n="filter_image">图片</option>
+            <option value="video" data-i18n="filter_video">视频</option>
+            <option value="document" data-i18n="filter_document">文档</option>
+            <option value="audio" data-i18n="filter_audio">音频</option>
+            <option value="other" data-i18n="filter_other">其他</option>
+          </select>
+          <div class="quick-filters" id="quickFilters" hidden>
+            <button type="button" class="quick-filter" data-type="all" data-i18n="filter_all">全部</button>
+            <button type="button" class="quick-filter" data-type="image" data-i18n="filter_image">图片</button>
+            <button type="button" class="quick-filter" data-type="document" data-i18n="filter_document">文档</button>
+            <button type="button" class="quick-filter" data-type="video" data-i18n="filter_video">视频</button>
+          </div>
+          <div class="active-filter-chips" id="activeFilterChips" aria-label="当前高级筛选" hidden></div>
+        </div>
+      </div>
+      <div class="eagle-filter-bar" id="eagleFilterBar" hidden>
+        <button type="button" class="ef-pill" data-ef-menu="tags"><span class="ef-pill-icon" id="efIconTag"></span><span>标签</span><em class="ef-pill-count" data-ef-count="tags" hidden></em></button>
+        <button type="button" class="ef-pill" data-ef-menu="shapes"><span class="ef-pill-icon" id="efIconShape"></span><span>形状</span><em class="ef-pill-count" data-ef-count="shapes" hidden></em></button>
+        <button type="button" class="ef-pill" data-ef-menu="exts"><span class="ef-pill-icon" id="efIconExt"></span><span>格式</span><em class="ef-pill-count" data-ef-count="exts" hidden></em></button>
+        <button type="button" class="ef-pill" data-ef-menu="domains"><span class="ef-pill-icon" id="efIconDomain"></span><span>来源</span><em class="ef-pill-count" data-ef-count="domains" hidden></em></button>
+        <div class="ef-active-list" id="efActiveList"></div>
+        <button type="button" class="ef-clear-all" id="efClearAllBtn" hidden>清空筛选</button>
+      </div>
+      <div class="eagle-filter-popover" id="eagleFilterPopover" role="dialog" aria-label="筛选条件" hidden>
+        <div class="ef-pop-search">
+          <span id="efPopSearchIcon"></span>
+          <input type="search" id="efPopSearchInput" placeholder="搜索筛选条件…" autocomplete="off" />
+        </div>
+        <div class="ef-pop-body">
+          <div class="ef-pop-sidebar">
+            <button type="button" class="ef-pop-scope active" data-ef-scope="all"><span>全部</span><b id="efPopTotalCount">0</b></button>
+            <button type="button" class="ef-pop-scope" data-ef-scope="selected"><span>已选定</span><b id="efPopSelectedCount">0</b></button>
+          </div>
+          <div class="ef-pop-list" id="efPopList"></div>
+        </div>
+        <div class="ef-pop-footer">
+          <span>点击勾选过滤当前视图</span>
+          <div><button type="button" class="ef-pop-clear" id="efPopClearBtn">清除</button><span>关闭 <kbd>ESC</kbd></span></div>
         </div>
       </div>
       <div class="mobile-workbar" id="mobileWorkbar" aria-label="移动端当前视图状态" hidden></div>
@@ -327,6 +385,128 @@
     </div>
     <button type="button" class="install-coach-close" id="installCoachClose" aria-label="暂时不提示"></button>
   </aside>
+
+  <!-- Simplified Eagle Preferences Modal -->
+  <div class="prefs-overlay" id="prefsModal" role="dialog" aria-modal="true" aria-label="偏好设置" hidden>
+    <div class="prefs-dialog">
+      <aside class="prefs-sidebar">
+        <div class="prefs-sidebar-title">偏好设置</div>
+        <nav class="prefs-nav">
+          <button type="button" class="prefs-nav-item active" data-prefs-tab="general">常用</button>
+          <button type="button" class="prefs-nav-item" data-prefs-tab="gallery">画廊与布局</button>
+          <button type="button" class="prefs-nav-item" data-prefs-tab="preview">预览设置</button>
+          <button type="button" class="prefs-nav-item" data-prefs-tab="shortcuts">快捷键</button>
+        </nav>
+      </aside>
+      <section class="prefs-main">
+        <header class="prefs-header">
+          <strong id="prefsSectionTitle">常用</strong>
+          <button type="button" class="prefs-close-btn" id="prefsCloseBtn" aria-label="关闭偏好设置"></button>
+        </header>
+        <div class="prefs-body">
+          <div class="prefs-pane active" data-prefs-pane="general">
+            <div class="prefs-card">
+              <div class="prefs-row">
+                <div><strong>外观主题</strong><small>选择深色或浅色 Eagle 蓝色系界面</small></div>
+                <div class="prefs-segmented">
+                  <button type="button" data-pref-theme="dark">深色</button>
+                  <button type="button" data-pref-theme="light">浅色</button>
+                </div>
+              </div>
+              <div class="prefs-row">
+                <div><strong>界面语言</strong><small>切换工具栏与检查器显示语言</small></div>
+                <div class="prefs-segmented">
+                  <button type="button" data-pref-lang="zh">简体中文</button>
+                  <button type="button" data-pref-lang="en">English</button>
+                </div>
+              </div>
+              <div class="prefs-row">
+                <div><strong>默认展开右侧属性栏</strong><small>在宽屏桌面进入时默认显示右侧检查器</small></div>
+                <label class="prefs-switch"><input type="checkbox" id="prefDefaultInspector" /><span></span></label>
+              </div>
+              <div class="prefs-row">
+                <div><strong>默认显示筛选栏</strong><small>进入资料库后默认展开标签/形状/格式筛选条</small></div>
+                <label class="prefs-switch"><input type="checkbox" id="prefDefaultFilterBar" /><span></span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="prefs-pane" data-prefs-pane="gallery">
+            <div class="prefs-card">
+              <div class="prefs-row">
+                <div><strong>画廊布局模式</strong><small>选择素材主画布的排版方式</small></div>
+                <div class="prefs-segmented">
+                  <button type="button" data-pref-view="grid">瀑布流</button>
+                  <button type="button" data-pref-view="justified">自适应</button>
+                  <button type="button" data-pref-view="list">列表</button>
+                </div>
+              </div>
+              <div class="prefs-row">
+                <div><strong>显示卡片名称与信息</strong><small>关闭后进入纯净无文字画廊模式（快捷键 T）</small></div>
+                <label class="prefs-switch"><input type="checkbox" id="prefShowCardDetails" /><span></span></label>
+              </div>
+              <div class="prefs-row">
+                <div><strong>显示扩展名与来源域名</strong><small>在卡片底部显示格式徽章与来源站点</small></div>
+                <label class="prefs-switch"><input type="checkbox" id="prefShowCardMeta" /><span></span></label>
+              </div>
+              <div class="prefs-row">
+                <div><strong>文件夹内显示子文件夹区块</strong><small>将子文件夹展示在图片内容上方并支持折叠</small></div>
+                <label class="prefs-switch"><input type="checkbox" id="prefShowSubfolders" /><span></span></label>
+              </div>
+              <div class="prefs-row">
+                <div><strong>缩略图默认尺寸</strong><small>控制瀑布流列宽与自适应行高（<span id="prefDensityLabel">184px</span>）</small></div>
+                <input type="range" id="prefDensityRange" min="116" max="260" step="4" value="184" class="prefs-range" />
+              </div>
+            </div>
+          </div>
+
+          <div class="prefs-pane" data-prefs-pane="preview">
+            <div class="prefs-card">
+              <div class="prefs-row">
+                <div><strong>鼠标点击素材行为</strong><small>控制单击/双击如何触发右侧属性预览与全屏大图</small></div>
+                <select id="prefClickBehavior" class="prefs-select">
+                  <option value="inspect">单击显示详情 · 双击查看大图</option>
+                  <option value="preview">单击直接查看大图</option>
+                </select>
+              </div>
+              <div class="prefs-row">
+                <div><strong>全屏大图背景</strong><small>调整全屏灯箱查看器画布背景</small></div>
+                <div class="prefs-segmented">
+                  <button type="button" data-pref-backdrop="black">纯黑</button>
+                  <button type="button" data-pref-backdrop="dark">深灰</button>
+                  <button type="button" data-pref-backdrop="checker">棋盘格</button>
+                </div>
+              </div>
+              <div class="prefs-row">
+                <div><strong>大图初始缩放比例</strong><small>双击或按空格打开图片时的默认尺寸</small></div>
+                <div class="prefs-segmented">
+                  <button type="button" data-pref-zoom="fit">适应窗口</button>
+                  <button type="button" data-pref-zoom="actual">原始尺寸</button>
+                </div>
+              </div>
+              <div class="prefs-row">
+                <div><strong>鼠标悬停浮窗预览</strong><small>指针停留在卡片上时显示悬浮预览窗</small></div>
+                <label class="prefs-switch"><input type="checkbox" id="prefHoverPreview" /><span></span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="prefs-pane" data-prefs-pane="shortcuts">
+            <div class="prefs-card prefs-shortcuts-card">
+              <div class="prefs-shortcut-row"><span>全屏预览 / 关闭预览</span><kbd>Space</kbd></div>
+              <div class="prefs-shortcut-row"><span>二维网格方向移动</span><kbd>↑ ↓ ← →</kbd></div>
+              <div class="prefs-shortcut-row"><span>显示/隐藏卡片信息</span><kbd>T</kbd></div>
+              <div class="prefs-shortcut-row"><span>显示/隐藏右侧属性栏</span><kbd>I</kbd></div>
+              <div class="prefs-shortcut-row"><span>聚焦顶部搜索框</span><kbd>/</kbd></div>
+              <div class="prefs-shortcut-row"><span>打开偏好设置</span><kbd>Ctrl + ,</kbd></div>
+              <div class="prefs-shortcut-row"><span>全选当前视图素材</span><kbd>Ctrl + A</kbd></div>
+              <div class="prefs-shortcut-row"><span>取消选中 / 关闭浮层</span><kbd>Esc</kbd></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
 
   <script src="/static/core.js?v=1.155"></script>
   <script src="/static/render.js?v=1.155"></script>

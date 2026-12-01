@@ -25,7 +25,9 @@ function suppressBackgroundForPreview(overlay) {
 function createPreviewOverlay() {
   document.querySelectorAll('.preview-overlay').forEach(function(existing) { closePreviewOverlay(existing); });
   var overlay = document.createElement('div');
-  overlay.className = 'preview-overlay';
+  var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
+  var bgMode = prefs.previewBackdrop || 'dark';
+  overlay.className = 'preview-overlay preview-bg-' + bgMode;
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-label', '素材全屏预览');
