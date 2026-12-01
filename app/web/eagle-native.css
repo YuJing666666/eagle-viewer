@@ -198,11 +198,7 @@ body {
 }
 
 .brand {
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  text-decoration: none !important;
-  cursor: pointer !important;
+  display: none !important;
 }
 
 .eagle-brand-icon {
