@@ -66,6 +66,8 @@ Object.assign(renderModule, {
   syncActiveNavigationState: syncActiveNavigationState,
   updateBatchBar: updateBatchBar,
   openInspector: openInspector,
+  openInspectorEmpty: openInspectorEmpty,
+  toggleInspectorPanel: toggleInspectorPanel,
   closeInspector: closeInspector,
   renderContent: renderContent,
   updateSidebarCounts: updateSidebarCounts,

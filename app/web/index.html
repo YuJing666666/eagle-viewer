@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="/static/styles-mobile-actions.css?v=1.155" />
   <link rel="stylesheet" href="/static/styles-formats.css?v=1.155" />
   <link rel="stylesheet" href="/static/styles-polish.css?v=1.155" />
-  <link rel="stylesheet" href="/static/eagle-native.css?v=2.3" />
+  <link rel="stylesheet" href="/static/eagle-native.css?v=3.0" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png" />
 </head>
@@ -43,12 +43,24 @@
       <div class="search-box">
         <span id="searchIcon"></span>
         <input type="search" id="searchInput" placeholder="搜索名称、标签或备注" autocomplete="off" data-i18n="search_placeholder" />
+        <button type="button" class="search-clear-btn" id="searchClearBtn" aria-label="清除搜索" hidden></button>
+        <kbd class="search-kbd-hint" aria-hidden="true">/</kbd>
         <div class="search-suggest" id="searchSuggest" role="listbox" data-i18n-aria="search_suggest"></div>
       </div>
     </div>
     <div class="toolbar-right">
-      <button type="button" class="tb-btn" id="viewGrid" data-i18n-title="view_grid"></button>
-      <button type="button" class="tb-btn" id="viewList" data-i18n-title="view_list"></button>
+      <label class="density-slider-wrap" id="densitySliderWrap" data-i18n-title="density_slider" title="调整缩略图大小">
+        <input type="range" id="densitySlider" min="116" max="260" step="4" value="184" aria-label="调整缩略图大小" />
+      </label>
+      <div class="toolbar-divider" aria-hidden="true"></div>
+      <button type="button" class="tb-btn" id="cardInfoToggle" data-i18n-title="toggle_card_info" title="显示/隐藏卡片名称 (T)" aria-pressed="true"></button>
+      <div class="view-segmented" role="group" aria-label="布局模式">
+        <button type="button" class="tb-btn" id="viewGrid" data-i18n-title="view_grid" title="瀑布流视图"></button>
+        <button type="button" class="tb-btn" id="viewJustified" data-i18n-title="view_justified" title="自适应视图"></button>
+        <button type="button" class="tb-btn" id="viewList" data-i18n-title="view_list" title="列表视图"></button>
+      </div>
+      <div class="toolbar-divider" aria-hidden="true"></div>
+      <button type="button" class="tb-btn" id="inspectorToggleBtn" data-i18n-title="toggle_inspector" title="显示/隐藏右侧属性栏 (I)" aria-pressed="false"></button>
       <details class="appearance-menu" id="appearanceMenu">
         <summary class="tb-btn appearance-trigger" data-i18n-title="theme_group_aria" data-i18n-aria="theme_group_aria">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17h1.4a2.1 2.1 0 0 0 0-4.2h-.8a1.6 1.6 0 0 1 0-3.2H15a5.5 5.5 0 0 0 0-11H12Z"/><circle cx="7.8" cy="10" r=".8"/><circle cx="9.5" cy="6.9" r=".8"/><circle cx="13.2" cy="6.4" r=".8"/></svg>
@@ -146,6 +158,15 @@
           <div class="sidebar-section-title" data-i18n="sidebar_tags">标签</div>
           <input type="search" id="tagSearchInput" class="tag-search" placeholder="搜索标签…" autocomplete="off" data-i18n="tag_search_placeholder" />
           <div class="tag-list" id="tagList"></div>
+        </div>
+        <div class="sidebar-footer" id="sidebarFooter">
+          <span class="sidebar-footer-status">
+            <i class="sidebar-footer-dot" aria-hidden="true"></i>
+            <span id="sidebarFooterMeta">Eagle Vault · 只读</span>
+          </span>
+          <button type="button" class="sidebar-reload-btn" id="sidebarReloadBtn" data-i18n-title="sidebar_refresh" title="刷新资料库索引" aria-label="刷新资料库索引">
+            <span id="sidebarReloadIcon"></span>
+          </button>
         </div>
       </aside>
       <div class="sidebar-resizer" id="sidebarResizer"></div>

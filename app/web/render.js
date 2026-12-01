@@ -14,8 +14,18 @@ function renderFolder(f, depth) {
   var row = document.createElement('button');
   row.type = 'button';
   row.className = 'sidebar-item folder-row' + (f.locked ? ' locked' : '');
-  row.style.paddingLeft = '12px';
+  row.style.paddingLeft = (6 + (depth || 0) * 14) + 'px';
   var hasChildren = f.children && f.children.length > 0;
+
+  var chevron = document.createElement('span');
+  chevron.className = 'folder-chevron' + (hasChildren ? '' : ' is-leaf');
+  chevron.innerHTML = hasChildren ? iconChevronRightSm() : '';
+  if (hasChildren) {
+    chevron.onclick = function(e) {
+      e.stopPropagation();
+      toggleExpand();
+    };
+  }
 
   var icon = document.createElement('span');
   icon.className = 'sidebar-item-icon';
@@ -29,6 +39,7 @@ function renderFolder(f, depth) {
   count.className = 'sidebar-item-count';
   count.textContent = f.locked ? '受保护' : ((f.count != null ? f.count : 0) + '');
 
+  row.appendChild(chevron);
   row.appendChild(icon);
   row.appendChild(name);
   row.appendChild(count);
@@ -53,7 +64,7 @@ function renderFolder(f, depth) {
   row.tabIndex = 0;
   row.onclick = function(e) {
     e.stopPropagation();
-    if (hasChildren) toggleExpand();
+    if (hasChildren && !state.folderExpanded[f.id]) toggleExpand();
     openFolder();
   };
   row.ondblclick = function(e) {

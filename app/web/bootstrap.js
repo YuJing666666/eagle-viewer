@@ -10,6 +10,7 @@ async function init() {
   injectIcons();
   renderVersionBadge();
   await interactions.loadLocalData();
+  if (interactions.loadCardInfoPreference) interactions.loadCardInfoPreference();
   interactions.setViewMode(api.getPreferredViewMode(), true);
 
   var savedTheme = localStorage.getItem('eagle-viewer-theme') || 'dark';
@@ -61,6 +62,17 @@ async function init() {
       await api.loadAllItems(true);
     }
     await restorePendingInspector();
+    if (window.innerWidth >= 1100 && !state.inspectorItem) {
+      var inspPref = null;
+      try { inspPref = localStorage.getItem('eagle-viewer-inspector-open'); } catch (e) {}
+      if (inspPref !== 'false') {
+        if (state.currentItems && state.currentItems.length && render.openInspector) {
+          render.openInspector(state.currentItems[0]);
+        } else if (render.openInspectorEmpty) {
+          render.openInspectorEmpty();
+        }
+      }
+    }
     if (interactions.runPendingLaunchAction) await interactions.runPendingLaunchAction();
     if (standaloneRouteRestore && standaloneRouteRestore.restored && window.showToast) {
       window.showToast('已回到上次浏览位置', 'success');

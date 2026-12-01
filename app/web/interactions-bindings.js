@@ -132,6 +132,8 @@ function bindEvents() {
   document.getElementById('searchInput').oninput = function() {
     clearTimeout(state.searchTimeout);
     var q = this.value.trim();
+    var clearBtn = document.getElementById('searchClearBtn');
+    if (clearBtn) clearBtn.hidden = !this.value.length;
     renderSearchSuggest();
     if (q.length >= 2) {
       state.searchTimeout = setTimeout(api.doSearch, 300);
@@ -152,6 +154,17 @@ function bindEvents() {
       api.loadAllItems(true);
     }
   };
+  var searchClearBtn = document.getElementById('searchClearBtn');
+  if (searchClearBtn) {
+    searchClearBtn.onclick = function() {
+      var input = document.getElementById('searchInput');
+      if (!input) return;
+      input.value = '';
+      this.hidden = true;
+      input.dispatchEvent(new Event('input'));
+      input.focus();
+    };
+  }
   document.getElementById('searchInput').onfocus = renderSearchSuggest;
   document.body.addEventListener('mousedown', function(e) {
     if (e.target.closest('.search-box')) return;
@@ -166,17 +179,60 @@ function bindEvents() {
     if (items[idx]) runSearchSuggest(items[idx]);
   });
 
-  // View toggle
+  // View toggle & Eagle desktop controls
   document.getElementById('viewGrid').onclick = function() {
     if (state.viewMode === 'grid') return;
     interactionModule.setViewMode('grid');
     if (state.currentItems.length || state.currentSubfolders.length) render.renderContent();
   };
+  var viewJustifiedBtn = document.getElementById('viewJustified');
+  if (viewJustifiedBtn) {
+    viewJustifiedBtn.onclick = function() {
+      if (state.viewMode === 'justified') return;
+      interactionModule.setViewMode('justified');
+      if (state.currentItems.length || state.currentSubfolders.length) render.renderContent();
+    };
+  }
   document.getElementById('viewList').onclick = function() {
     if (state.viewMode === 'list') return;
     interactionModule.setViewMode('list');
     if (state.currentItems.length || state.currentSubfolders.length) render.renderContent();
   };
+  var densitySlider = document.getElementById('densitySlider');
+  if (densitySlider) {
+    densitySlider.oninput = function() {
+      setCanvasDensity(this.value);
+    };
+  }
+  var cardInfoToggle = document.getElementById('cardInfoToggle');
+  if (cardInfoToggle) {
+    cardInfoToggle.onclick = function() {
+      toggleCardInfo();
+    };
+  }
+  var inspectorToggleBtn = document.getElementById('inspectorToggleBtn');
+  if (inspectorToggleBtn) {
+    inspectorToggleBtn.onclick = function() {
+      if (render.toggleInspectorPanel) render.toggleInspectorPanel();
+    };
+  }
+  var sidebarReloadBtn = document.getElementById('sidebarReloadBtn');
+  if (sidebarReloadBtn) {
+    sidebarReloadBtn.onclick = async function() {
+      if (sidebarReloadBtn.disabled) return;
+      sidebarReloadBtn.disabled = true;
+      sidebarReloadBtn.classList.add('is-spinning');
+      try {
+        await api.reloadLibrary();
+        if (window.showToast) window.showToast('资料库索引已刷新', 'success');
+      } catch (err) {
+        if (window.showToast) window.showToast('刷新索引失败', 'error');
+      } finally {
+        sidebarReloadBtn.disabled = false;
+        sidebarReloadBtn.classList.remove('is-spinning');
+      }
+    };
+  }
 
   // Theme switcher (three themes, top-right)
   document.querySelectorAll('.theme-swatch').forEach(function(btn) {
@@ -534,17 +590,6 @@ function bindEvents() {
   document.getElementById('inspectorClose').onclick = render.closeInspector;
   var inspectorMobileBackdrop = document.getElementById('inspectorMobileBackdrop');
   if (inspectorMobileBackdrop) inspectorMobileBackdrop.onclick = render.closeInspector;
-  var mainArea = document.getElementById('mainArea');
-  if (mainArea) {
-    mainArea.addEventListener('click', function(e) {
-      if (!state.inspectorItem || window.matchMedia('(max-width: 768px)').matches) return;
-      if (e.target.closest(
-        '.card, .folder-card, .list-table tr, button, a, input, select, label, ' +
-        '[role="button"], [tabindex]'
-      )) return;
-      render.closeInspector();
-    });
-  }
 
   // Toolbar sort/filter selects
   ['sortSelect', 'sortDirSelect', 'typeSelect'].forEach(function(id) {
@@ -578,6 +623,8 @@ function bindEvents() {
 Object.assign(interactionModule, {
   setTheme: setTheme,
   loadLocalData: loadLocalData,
+  loadCardInfoPreference: loadCardInfoPreference,
+  toggleCardInfo: toggleCardInfo,
   setViewMode: setViewMode,
   setupKeyboard: setupKeyboard,
   setupSidebarResize: setupSidebarResize,

@@ -74,6 +74,7 @@ function renderContent() {
     renderLoadMoreStatus(justifiedWrap);
     bindOfflineSnapshotBanner();
     applyJustifiedLayout(gallery);
+    requestAnimationFrame(function() { applyJustifiedLayout(gallery); });
   } else {
     var wrap = document.createElement('div');
     wrap.style.position = 'relative';
@@ -89,10 +90,12 @@ function renderContent() {
     var masonry = document.createElement('div');
     masonry.className = 'masonry';
     if (useCompactGridLayout()) masonry.classList.add('compact-grid');
-    applyMasonryColumnCount(masonry, state.currentItems.length);
     wrap.appendChild(masonry);
     state.currentItems.forEach(function(item) { renderItemCard(item, masonry); });
+    applyMasonryColumnCount(masonry, state.currentItems.length);
+    requestAnimationFrame(function() { applyMasonryColumnCount(masonry, state.currentItems.length); });
     appendSubfoldersHint(wrap);
+    renderLoadMoreStatus(wrap);
     setupGridMarquee(wrap, masonry);
     bindOfflineSnapshotBanner();
   }

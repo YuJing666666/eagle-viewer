@@ -10,16 +10,43 @@ var interactionModule = EagleViewer.modules.interactions = EagleViewer.modules.i
 // removed canvas-settings panel.
 var gridDensity = 184;
 var gridDensityStorageKey = 'eagle-viewer-grid-density';
+var hideCardDetailsStorageKey = 'eagle-viewer-hide-card-details';
+
+function syncDensitySlider() {
+  var slider = document.getElementById('densitySlider');
+  if (slider) slider.value = String(gridDensity);
+}
 
 function loadGridDensity() {
   try {
     var saved = localStorage.getItem(gridDensityStorageKey);
     if (saved) gridDensity = Math.max(116, Math.min(260, Number(saved) || 184));
   } catch (e) {}
+  syncDensitySlider();
 }
 function setCanvasDensity(value) {
   gridDensity = Math.max(116, Math.min(260, Number(value) || 184));
+  syncDensitySlider();
   try { localStorage.setItem(gridDensityStorageKey, String(gridDensity)); } catch (e) {}
+  if (render && render.refreshMasonryLayout) render.refreshMasonryLayout();
+}
+function applyCardInfoState(hideDetails) {
+  document.body.classList.toggle('hide-card-details', !!hideDetails);
+  var btn = document.getElementById('cardInfoToggle');
+  if (btn) {
+    btn.classList.toggle('active', !hideDetails);
+    btn.setAttribute('aria-pressed', hideDetails ? 'false' : 'true');
+  }
+}
+function loadCardInfoPreference() {
+  var hide = false;
+  try { hide = localStorage.getItem(hideCardDetailsStorageKey) === 'true'; } catch (e) {}
+  applyCardInfoState(hide);
+}
+function toggleCardInfo() {
+  var hide = !document.body.classList.contains('hide-card-details');
+  applyCardInfoState(hide);
+  try { localStorage.setItem(hideCardDetailsStorageKey, String(hide)); } catch (e) {}
   if (render && render.refreshMasonryLayout) render.refreshMasonryLayout();
 }
 

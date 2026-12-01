@@ -72,7 +72,9 @@ function getViewModeStorageKey() {
 
 function getPreferredViewMode() {
   var stored = localStorage.getItem(getViewModeStorageKey()) || localStorage.getItem('eagle-viewer-view-mode');
-  return stored === 'list' ? 'list' : 'grid';
+  if (stored === 'list') return 'list';
+  if (stored === 'justified') return 'justified';
+  return 'grid';
 }
 
 function findFolderPathById(folderId, nodes, trail) {
@@ -98,8 +100,8 @@ function findFolderNodeById(folderId, nodes) {
 
 function buildBasicListQuery() {
   var params = new URLSearchParams();
-  params.set('sort', state.sortKey || 'mtime');
-  params.set('dir', state.sortDir || 'desc');
+  params.set('sort', state.listSort || state.sortKey || 'mtime');
+  params.set('dir', state.listDir || state.sortDir || 'desc');
   params.set('type', state.listType || 'all');
   params.set('offset', String(state.incrementalOffset || 0));
   params.set('limit', String(INCREMENTAL_PAGE_SIZE));

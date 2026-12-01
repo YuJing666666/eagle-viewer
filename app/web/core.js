@@ -102,6 +102,15 @@ function iconInfo() {
 function iconCompare() {
   return '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="5" height="12" rx="1.5"/><rect x="11" y="3" width="5" height="12" rx="1.5"/><path d="M7 6h4M7 12h4"/></svg>';
 }
+function iconInspectorPanel() {
+  return '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M11.5 3v12"/></svg>';
+}
+function iconCardInfo() {
+  return '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M3.5 14.5h11"/></svg>';
+}
+function iconWaterfall() {
+  return '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2" y="2" width="6" height="7.5" rx="1"/><rect x="10" y="2" width="6" height="4.5" rx="1"/><rect x="2" y="11" width="6" height="5" rx="1"/><rect x="10" y="8" width="6" height="8" rx="1"/></svg>';
+}
 
 function safeExternalUrl(value) {
   var raw = String(value || '').trim();
@@ -119,9 +128,13 @@ function injectIcons() {
   var el;
   el = document.getElementById('menuBtn'); if (el) el.innerHTML = iconMenu();
   el = document.getElementById('searchIcon'); if (el) el.innerHTML = iconSearch();
-  el = document.getElementById('viewGrid'); if (el) el.innerHTML = iconGrid();
+  el = document.getElementById('searchClearBtn'); if (el) el.innerHTML = iconClose();
+  el = document.getElementById('viewGrid'); if (el) el.innerHTML = iconWaterfall();
   el = document.getElementById('viewJustified'); if (el) el.innerHTML = iconJustified();
   el = document.getElementById('viewList'); if (el) el.innerHTML = iconList();
+  el = document.getElementById('cardInfoToggle'); if (el) el.innerHTML = iconCardInfo();
+  el = document.getElementById('inspectorToggleBtn'); if (el) el.innerHTML = iconInspectorPanel();
+  el = document.getElementById('sidebarReloadIcon'); if (el) el.innerHTML = iconRefresh();
   el = document.getElementById('inspectorPrev'); if (el) el.innerHTML = iconChevronLeft();
   el = document.getElementById('inspectorNext'); if (el) el.innerHTML = iconChevronRightSm();
   el = document.getElementById('exportListBtn'); if (el) el.innerHTML = iconExport();
@@ -557,8 +570,13 @@ var I18N_DATA = {
     batch_clear: '取消',
     batch_copy_links: '复制链接',
     // View buttons
-    view_grid: '网格视图',
+    view_grid: '瀑布流视图',
+    view_justified: '自适应视图',
     view_list: '列表视图',
+    toggle_card_info: '显示/隐藏卡片名称 (T)',
+    toggle_inspector: '显示/隐藏右侧属性栏 (I)',
+    density_slider: '调整缩略图大小',
+    sidebar_refresh: '刷新资料库索引',
     // Theme
     theme_group_aria: '主题切换',
     theme_light: '浅色',
@@ -666,8 +684,13 @@ var I18N_DATA = {
     batch_clear: 'Clear',
     batch_copy_links: 'Copy Links',
     // View buttons
-    view_grid: 'Grid View',
+    view_grid: 'Waterfall View',
+    view_justified: 'Justified View',
     view_list: 'List View',
+    toggle_card_info: 'Toggle Card Labels (T)',
+    toggle_inspector: 'Toggle Inspector (I)',
+    density_slider: 'Thumbnail Size',
+    sidebar_refresh: 'Refresh Index',
     // Theme
     theme_group_aria: 'Theme',
     theme_light: 'Light',

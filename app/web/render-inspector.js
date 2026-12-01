@@ -84,8 +84,11 @@ function openInspector(item) {
   panel.classList.add('open');
   panel.classList.remove('mobile-expanded');
   document.body.classList.add('inspector-open');
+  syncInspectorToggleBtn(true);
+  try { localStorage.setItem('eagle-viewer-inspector-open', 'true'); } catch (e) {}
   setupInspectorSwipe();
   requestAnimationFrame(refreshMasonryLayout);
+  setTimeout(refreshMasonryLayout, 270);
   updateInspectorNav();
   syncFocusedItem(item.id);
   updateReturnToCurrentItemButton();
@@ -108,17 +111,70 @@ window._previewInspectorItem = function() {
   }
 };
 
+function syncInspectorToggleBtn(isOpen) {
+  var btn = document.getElementById('inspectorToggleBtn');
+  if (!btn) return;
+  btn.classList.toggle('active', !!isOpen);
+  btn.setAttribute('aria-pressed', isOpen ? 'true' : 'false');
+}
+
+function openInspectorEmpty() {
+  var panel = document.getElementById('inspector');
+  var inner = document.getElementById('inspectorInner');
+  var actions = document.getElementById('inspectorActions');
+  if (!panel || !inner || !actions) return;
+  state.inspectorItem = null;
+  inner.innerHTML =
+    '<div class="inspector-empty-state">' +
+      '<div class="inspector-empty-icon">' + iconInspectorPanel() + '</div>' +
+      '<strong>未选择素材</strong>' +
+      '<p>单击任意素材在右侧查看详情，双击或按 Space 空格键进入全屏预览。</p>' +
+      '<div class="inspector-shortcut-list">' +
+        '<div><kbd>↑↓←→</kbd><span>移动选择</span></div>' +
+        '<div><kbd>Space</kbd><span>快速预览</span></div>' +
+        '<div><kbd>T</kbd><span>纯图模式</span></div>' +
+        '<div><kbd>I</kbd><span>收起属性栏</span></div>' +
+      '</div>' +
+    '</div>';
+  actions.innerHTML = '';
+  panel.classList.add('open');
+  panel.classList.remove('mobile-expanded');
+  document.body.classList.add('inspector-open');
+  syncInspectorToggleBtn(true);
+  try { localStorage.setItem('eagle-viewer-inspector-open', 'true'); } catch (e) {}
+  requestAnimationFrame(refreshMasonryLayout);
+  setTimeout(refreshMasonryLayout, 270);
+  updateInspectorNav();
+}
+
+function toggleInspectorPanel() {
+  var panel = document.getElementById('inspector');
+  if (!panel) return;
+  if (panel.classList.contains('open')) {
+    closeInspector();
+    return;
+  }
+  var focusedId = state.lastFocusedItemId;
+  var item = focusedId ? (state.currentItems || []).find(function(it) { return it && it.id === focusedId; }) : null;
+  if (!item && state.currentItems && state.currentItems.length) item = state.currentItems[0];
+  if (item) openInspector(item);
+  else openInspectorEmpty();
+}
+
 function closeInspector() {
   var focusItemId = state.inspectorItem && state.inspectorItem.id;
   var panel = document.getElementById('inspector');
   panel.classList.remove('open', 'mobile-expanded', 'sheet-dragging');
   panel.style.transform = '';
   document.body.classList.remove('inspector-open');
+  syncInspectorToggleBtn(false);
+  try { localStorage.setItem('eagle-viewer-inspector-open', 'false'); } catch (e) {}
   var summary = document.getElementById('inspectorMobileSummary');
   if (summary) summary.innerHTML = '';
   state.inspectorItem = null;
   state.pendingItemId = '';
   requestAnimationFrame(refreshMasonryLayout);
+  setTimeout(refreshMasonryLayout, 270);
   updateInspectorNav();
   updateUrlFromState();
   requestAnimationFrame(function() { returnFocusToItem(focusItemId); });

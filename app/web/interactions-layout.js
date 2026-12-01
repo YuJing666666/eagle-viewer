@@ -2,7 +2,7 @@
 
 // ===== View mode =====
 function setViewMode(mode, skipPersist) {
-  if (['grid', 'list'].indexOf(mode) < 0) mode = 'grid';
+  if (['grid', 'justified', 'list'].indexOf(mode) < 0) mode = 'grid';
   state.viewMode = mode;
   if (!skipPersist) {
     try { localStorage.setItem(getViewModeStorageKey(), mode); } catch (e) {}
@@ -15,13 +15,122 @@ function setViewMode(mode, skipPersist) {
   if (listBtn) listBtn.classList.toggle('active', mode === 'list');
 }
 
+function getActiveItemCards() {
+  return Array.prototype.slice.call(
+    document.querySelectorAll('.card[data-item-id], .list-table tbody tr.item-row[data-item-id]')
+  );
+}
+
+function getFocusedItemIndex(cards) {
+  var focused = document.querySelector('.keyboard-focus[data-item-id]');
+  if (focused) {
+    var idx = cards.indexOf(focused);
+    if (idx >= 0) return idx;
+  }
+  var activeId = (state.inspectorItem && state.inspectorItem.id) || state.lastFocusedItemId;
+  if (activeId) {
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].dataset.itemId === activeId) return i;
+    }
+  }
+  return -1;
+}
+
+function focusCardByElement(el) {
+  if (!el) return;
+  var itemId = el.dataset.itemId;
+  var item = (state.currentItems || []).find(function(it) { return it && it.id === itemId; });
+  document.querySelectorAll('.keyboard-focus').forEach(function(n) { n.classList.remove('keyboard-focus'); });
+  el.classList.add('keyboard-focus');
+  el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (item) {
+    if (render && render.rememberFocusedItem) render.rememberFocusedItem(item);
+    else {
+      state.lastFocusedItemId = item.id;
+      state.lastFocusedItemName = item.name || item.id;
+    }
+    var panel = document.getElementById('inspector');
+    if (panel && panel.classList.contains('open') && render && render.openInspector) {
+      render.openInspector(item);
+    }
+  }
+}
+
+function moveFocus2D(direction) {
+  var cards = getActiveItemCards();
+  if (!cards.length) return;
+  var curIdx = getFocusedItemIndex(cards);
+  if (curIdx < 0) {
+    focusCardByElement(cards[0]);
+    return;
+  }
+  if (state.viewMode === 'list' || direction === 'left' || direction === 'right') {
+    var delta = (direction === 'left' || direction === 'up') ? -1 : 1;
+    var nextIdx = Math.max(0, Math.min(cards.length - 1, curIdx + delta));
+    focusCardByElement(cards[nextIdx]);
+    return;
+  }
+  // Spatial 2D Up/Down navigation for Waterfall & Justified grids
+  var curRect = cards[curIdx].getBoundingClientRect();
+  var curCx = curRect.left + curRect.width / 2;
+  var curCy = curRect.top + curRect.height / 2;
+  var bestEl = null;
+  var bestScore = Infinity;
+  for (var i = 0; i < cards.length; i++) {
+    if (i === curIdx) continue;
+    var r = cards[i].getBoundingClientRect();
+    var cy = r.top + r.height / 2;
+    var dy = direction === 'down' ? (cy - curCy) : (curCy - cy);
+    if (dy <= 12) continue;
+    var cx = r.left + r.width / 2;
+    var dx = Math.abs(cx - curCx);
+    var score = dy + dx * 2.2;
+    if (score < bestScore) {
+      bestScore = score;
+      bestEl = cards[i];
+    }
+  }
+  if (bestEl) focusCardByElement(bestEl);
+}
+
 // ===== Keyboard shortcuts =====
 function setupKeyboard() {
   document.addEventListener('keydown', function(e) {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
     var overlay = document.querySelector('.preview-overlay');
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
+      var searchInput = document.getElementById('searchInput');
+      if (searchInput) {
+        e.preventDefault();
+        searchInput.focus();
+        searchInput.select();
+      }
+      return;
+    }
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable) return;
     if (overlay) {
-      if (e.key === 'Escape') render.closePreviewOverlay(overlay);
+      if (e.key === 'Escape' || e.key === ' ') {
+        e.preventDefault();
+        if (render && render.closePreviewOverlay) render.closePreviewOverlay(overlay);
+      }
+      return;
+    }
+    if (e.key === '/') {
+      var search = document.getElementById('searchInput');
+      if (search) {
+        e.preventDefault();
+        search.focus();
+        search.select();
+      }
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
+      if (state.currentItems && state.currentItems.length) {
+        e.preventDefault();
+        state.currentItems.forEach(function(item) { state.selectedIds.add(item.id); });
+        state.lastSelectedId = state.currentItems[state.currentItems.length - 1].id;
+        if (render && render.updateBatchBar) render.updateBatchBar();
+        if (render && render.updateCheckboxesInView) render.updateCheckboxesInView();
+      }
       return;
     }
     if (e.key === 'Escape') {
@@ -33,23 +142,48 @@ function setupKeyboard() {
         e.preventDefault();
         return;
       }
+      var pop = document.getElementById('appearanceMenu');
+      if (pop && pop.open) {
+        pop.removeAttribute('open');
+        return;
+      }
       if (document.getElementById('inspector').classList.contains('open')) {
         render.closeInspector();
         return;
       }
     }
-    if (document.getElementById('inspector').classList.contains('open')) {
-      if (e.key === 'ArrowLeft') {
-        navigateInspector(-1);
+    if (e.key === 't' || e.key === 'T') {
+      if (!e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
-        return;
-      }
-      if (e.key === 'ArrowRight') {
-        navigateInspector(1);
-        e.preventDefault();
+        toggleCardInfo();
         return;
       }
     }
+    if (e.key === 'i' || e.key === 'I') {
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && render && render.toggleInspectorPanel) {
+        e.preventDefault();
+        render.toggleInspectorPanel();
+        return;
+      }
+    }
+    if (e.key === ' ' || e.key === 'Enter') {
+      var cards = getActiveItemCards();
+      var idx = getFocusedItemIndex(cards);
+      var targetCard = idx >= 0 ? cards[idx] : null;
+      var itemId = (targetCard && targetCard.dataset.itemId) || (state.inspectorItem && state.inspectorItem.id);
+      var item = itemId ? (state.currentItems || []).find(function(it) { return it && it.id === itemId; }) : null;
+      if (item) {
+        e.preventDefault();
+        var fileUrl = API + '/api/items/' + item.id + '/file';
+        if (isItemPreviewable(item)) render.previewItem(item, fileUrl);
+        else window.open(fileUrl, '_blank');
+      }
+      return;
+    }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); moveFocus2D('left'); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); moveFocus2D('right'); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); moveFocus2D('up'); return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); moveFocus2D('down'); return; }
   });
 }
 
@@ -94,6 +228,7 @@ function setupSidebarResize() {
       var newW = Math.max(minW, Math.min(maxW, startW + dx));
       sidebar.style.width = newW + 'px';
       try { localStorage.setItem('eagle-viewer-sidebar-width', String(newW)); } catch (err) {}
+      if (render && render.refreshMasonryLayout) render.refreshMasonryLayout();
     }
     function onUp() {
       document.removeEventListener('mousemove', onMove);
@@ -123,6 +258,10 @@ function setupSidebarToggle() {
       wrap.classList.add('hidden');
       btn.innerHTML = iconChevronRightSm();
       try { localStorage.setItem('eagle-viewer-sidebar-visible', 'false'); } catch (e) {}
+    }
+    if (render && render.refreshMasonryLayout) {
+      requestAnimationFrame(render.refreshMasonryLayout);
+      setTimeout(render.refreshMasonryLayout, 220);
     }
   });
 }

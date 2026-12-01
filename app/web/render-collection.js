@@ -14,7 +14,8 @@ function renderItemCard(item, container) {
   card.dataset.itemId = item.id;
   card.dataset.mediaKind = getViewMediaKind(item);
   var rawAspect = item.width && item.height ? Number(item.width) / Number(item.height) : (getViewMediaKind(item) === 'document' ? 0.78 : 1);
-  card.dataset.aspectRatio = String(Math.max(0.52, Math.min(2.6, rawAspect || 1)));
+  var clampedAspect = Math.max(0.42, Math.min(2.5, rawAspect || 1));
+  card.dataset.aspectRatio = String(clampedAspect);
 
   var cb = document.createElement('input');
   cb.type = 'checkbox';
@@ -22,16 +23,17 @@ function renderItemCard(item, container) {
   cb.dataset.id = item.id;
   cb.setAttribute('aria-label', '选择 ' + (item.name || '素材'));
   cb.checked = state.selectedIds.has(item.id);
-  cb.onclick = function(e) { e.stopPropagation(); toggleSelect(item.id); };
+  cb.onclick = function(e) { e.stopPropagation(); toggleSelect(item.id, { range: e.shiftKey }); };
   card.appendChild(cb);
 
   var thumb = document.createElement('div');
   thumb.className = 'card-thumb';
 
   if (item.width && item.height) {
-    thumb.style.aspectRatio = item.width + '/' + item.height;
+    thumb.style.aspectRatio = String(clampedAspect);
   } else {
     thumb.style.aspectRatio = '4/3';
+    card.dataset.aspectRatio = String(4 / 3);
   }
 
   var thumbUrl = API + '/api/items/' + item.id + '/thumbnail';
@@ -95,10 +97,30 @@ function renderItemCard(item, container) {
 
   card.onclick = function(e) {
     if (e.target.closest('.card-checkbox, [data-item-folder], [data-item-ext], [data-item-tag], [data-source-domain], .card-quick-action')) return;
+    if (e.metaKey || e.ctrlKey) {
+      toggleSelect(item.id);
+      return;
+    }
+    if (e.shiftKey) {
+      toggleSelect(item.id, { range: true });
+      return;
+    }
     if (isBatchSelectionMode()) {
       toggleSelect(item.id);
       return;
     }
+    if (window.innerWidth <= 768) {
+      if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
+      else window.open(fileUrl, '_blank');
+      return;
+    }
+    syncFocusedItem(item.id);
+    rememberFocusedItem(item);
+    if (renderModule.openInspector) renderModule.openInspector(item);
+  };
+  card.ondblclick = function(e) {
+    if (e.target.closest('.card-checkbox, [data-item-folder], [data-item-ext], [data-item-tag], [data-source-domain], .card-quick-action')) return;
+    if (isBatchSelectionMode()) return;
     if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
     else window.open(fileUrl, '_blank');
   };
@@ -204,10 +226,30 @@ function renderListRow(item, tbody) {
   nameCell.style.cursor = 'pointer';
   nameCell.onclick = function(e) {
     if (e.target.closest('[data-source-domain], [data-list-mobile-action]')) return;
+    if (e.metaKey || e.ctrlKey) {
+      toggleSelect(item.id);
+      return;
+    }
+    if (e.shiftKey) {
+      toggleSelect(item.id, { range: true });
+      return;
+    }
     if (isBatchSelectionMode()) {
       toggleSelect(item.id);
       return;
     }
+    if (window.innerWidth <= 768) {
+      if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
+      else window.open(fileUrl, '_blank');
+      return;
+    }
+    syncFocusedItem(item.id);
+    rememberFocusedItem(item);
+    if (renderModule.openInspector) renderModule.openInspector(item);
+  };
+  nameCell.ondblclick = function(e) {
+    if (e.target.closest('[data-source-domain], [data-list-mobile-action]')) return;
+    if (isBatchSelectionMode()) return;
     if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
     else window.open(fileUrl, '_blank');
   };
@@ -273,10 +315,23 @@ function renderListRow(item, tbody) {
 
   thumbCell.style.cursor = 'pointer';
   thumbCell.onclick = function(e) {
+    if (e.metaKey || e.ctrlKey) { toggleSelect(item.id); return; }
+    if (e.shiftKey) { toggleSelect(item.id, { range: true }); return; }
     if (isBatchSelectionMode()) {
       toggleSelect(item.id);
       return;
     }
+    if (window.innerWidth <= 768) {
+      if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
+      else window.open(fileUrl, '_blank');
+      return;
+    }
+    syncFocusedItem(item.id);
+    rememberFocusedItem(item);
+    if (renderModule.openInspector) renderModule.openInspector(item);
+  };
+  thumbCell.ondblclick = function() {
+    if (isBatchSelectionMode()) return;
     if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
     else window.open(fileUrl, '_blank');
   };
@@ -593,7 +648,12 @@ function updateContentTitle() {
 function updateSidebarCounts() {
   var allCount = document.getElementById('allItemsCount');
   var mobileMoreBadge = document.getElementById('mobileMoreBadge');
+  var footerMeta = document.getElementById('sidebarFooterMeta');
   if (allCount && state.currentView === 'all') allCount.textContent = state.currentTotal || '';
+  if (footerMeta) {
+    var totalCount = allCount && allCount.textContent ? allCount.textContent : (state.currentTotal || '');
+    footerMeta.textContent = totalCount ? ('Eagle Vault · ' + totalCount + ' 项') : 'Eagle Vault · 只读';
+  }
   if (mobileMoreBadge) {
     mobileMoreBadge.textContent = '';
     mobileMoreBadge.hidden = true;
@@ -655,13 +715,65 @@ function getGridThumbWidth() {
   return w;
 }
 
+function applyWaterfallLayout(masonry) {
+  if (!masonry) return;
+  var cards = Array.prototype.slice.call(masonry.children).filter(function(child) {
+    return child.classList.contains('card');
+  });
+  if (!cards.length || masonry.classList.contains('compact-grid')) {
+    masonry.classList.remove('is-waterfall');
+    masonry.style.position = '';
+    masonry.style.height = '';
+    cards.forEach(function(card) {
+      card.style.position = '';
+      card.style.width = '';
+      card.style.left = '';
+      card.style.top = '';
+    });
+    return;
+  }
+  var available = masonry.clientWidth;
+  if (!available) return;
+  var gap = window.innerWidth <= 768 ? 10 : 12;
+  var target = getGridThumbWidth();
+  var cols = Math.max(2, Math.floor((available + gap) / (target + gap)));
+  var colW = (available - gap * (cols - 1)) / cols;
+  var colHeights = new Array(cols).fill(0);
+  var hideDetails = document.body.classList.contains('hide-card-details');
+  var sampleDetails = !hideDetails ? masonry.querySelector('.card-details') : null;
+  var detailsH = sampleDetails ? sampleDetails.offsetHeight : 0;
+
+  cards.forEach(function(card) {
+    var ratio = Number(card.dataset.aspectRatio || 1) || 1;
+    var thumbH = colW / ratio;
+    var hasDetails = !hideDetails && !!card.querySelector('.card-details');
+    var cardH = Math.round(thumbH + (hasDetails ? detailsH : 0) + 2);
+    var minCol = 0;
+    for (var c = 1; c < cols; c++) {
+      if (colHeights[c] < colHeights[minCol]) minCol = c;
+    }
+    var left = Math.round(minCol * (colW + gap));
+    var top = Math.round(colHeights[minCol]);
+    card.style.position = 'absolute';
+    card.style.width = Math.floor(colW) + 'px';
+    card.style.left = left + 'px';
+    card.style.top = top + 'px';
+    colHeights[minCol] = top + cardH + gap;
+  });
+
+  var maxH = Math.max.apply(null, colHeights);
+  masonry.classList.add('is-waterfall');
+  masonry.style.position = 'relative';
+  masonry.style.height = Math.max(0, maxH - gap) + 'px';
+}
+
 function applyMasonryColumnCount(masonry, itemCount) {
-  // 统一网格：密度滑块驱动单元格宽度（--thumb-w），列数由 CSS grid 的 auto-fill 自适应。
   if (!masonry) return;
   masonry.style.columnCount = '';
   masonry.style.maxWidth = '';
   masonry.style.margin = '';
   masonry.style.setProperty('--thumb-w', getGridThumbWidth() + 'px');
+  applyWaterfallLayout(masonry);
 }
 
 function getJustifiedTargetHeight() {
