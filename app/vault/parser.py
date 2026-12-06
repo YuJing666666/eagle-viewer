@@ -8,6 +8,7 @@ import logging
 import re
 import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -32,7 +33,8 @@ except Exception:  # pragma: no cover - 未安装包时从 pyproject.toml 读取
 
 # In-memory cache (filled on first request or startup)
 _active_vault_root: Path | None = None
-_vault_snapshots: dict[str, dict[str, Any]] = {}
+_vault_snapshots: OrderedDict[str, dict[str, Any]] = OrderedDict()
+MAX_CACHED_LIBRARIES = 4
 _folder_tree: list[FolderNode] = []
 _folder_by_id: dict[str, FolderNode] = {}  # folder_id -> node (for path lookup)
 _smart_folder_tree: list[SmartFolderNode] = []
@@ -200,6 +202,7 @@ def _restore_vault_snapshot(target_root: Path) -> bool:
     expected_rev = str(snap["last_load_stats"].get("sourceShallowRevision") or "")
     if expected_rev and _source_revision(deep=False) != expected_rev:
         return False
+    _vault_snapshots.move_to_end(key)
     _folder_tree = snap["folder_tree"]
     _folder_by_id = snap["folder_by_id"]
     _smart_folder_tree = snap["smart_folder_tree"]
@@ -960,6 +963,9 @@ def load_vault() -> None:
             "locked_folder_ids": _locked_folder_ids,
             "last_load_stats": _last_load_stats,
         }
+        _vault_snapshots.move_to_end(snap_key)
+        while len(_vault_snapshots) > MAX_CACHED_LIBRARIES:
+            _vault_snapshots.popitem(last=False)
 
 
 def ensure_loaded() -> None:

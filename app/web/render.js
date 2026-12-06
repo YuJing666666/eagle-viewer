@@ -261,11 +261,9 @@ function openTagManager() {
   updateUrlFromState();
 }
 
-function renderTagManager() {
-  var body = document.getElementById('contentBody');
-  var toolbar = document.getElementById('contentToolbar');
-  if (!body) return;
-  if (toolbar) toolbar.style.display = 'flex';
+function renderTagManagerGroups() {
+  var wrap = document.getElementById('tmGroupsWrap');
+  if (!wrap) return;
   var allTags = (state.tagData || []).slice();
   var q = tagManagerQuery.trim().toLowerCase();
   var filtered = allTags.filter(function(t) {
@@ -290,62 +288,30 @@ function renderTagManager() {
     });
   });
 
-  var html = '<div class="tag-manager">';
-  html +=
-    '<div class="tm-header">' +
-      '<div class="tm-tabs">' +
-        '<button type="button" class="tm-tab' + (tagManagerScope === 'all' ? ' active' : '') + '" data-tm-scope="all">全部 <span>' + allTags.length + '</span></button>' +
-        '<button type="button" class="tm-tab' + (tagManagerScope === 'popular' ? ' active' : '') + '" data-tm-scope="popular">常用标签 <span>' + allTags.filter(function(t) { return (t.count || 0) >= 10; }).length + '</span></button>' +
-      '</div>' +
-      '<div class="tm-search">' +
-        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' +
-        '<input type="search" id="tmSearchInput" placeholder="搜索标签…" value="' + escapeHtml(tagManagerQuery) + '" autocomplete="off" />' +
-      '</div>' +
-    '</div>';
-
   if (!letters.length) {
-    html += '<div class="tm-empty">没有找到匹配的标签</div>';
-  } else {
-    html += '<div class="tm-groups">';
-    letters.forEach(function(letter) {
-      var list = groups[letter];
-      html += '<section class="tm-group">';
-      html += '<div class="tm-group-title"><strong>' + escapeHtml(letter) + '</strong><span>(' + list.length + ')</span></div>';
-      html += '<div class="tm-grid">';
-      list.forEach(function(t) {
-        html +=
-          '<button type="button" class="tm-item" data-tm-tag="' + escapeHtml(t.name) + '" title="' + escapeHtml(t.name) + '">' +
-            '<span class="tm-dot" aria-hidden="true"></span>' +
-            '<span class="tm-name">' + escapeHtml(t.name) + '</span>' +
-            '<span class="tm-count">(' + escapeHtml(String(t.count || 0)) + ')</span>' +
-          '</button>';
-      });
-      html += '</div></section>';
+    wrap.innerHTML = '<div class="tm-empty">没有找到匹配的标签</div>';
+    return;
+  }
+  var html = '<div class="tm-groups">';
+  letters.forEach(function(letter) {
+    var list = groups[letter];
+    html += '<section class="tm-group">';
+    html += '<div class="tm-group-title"><strong>' + escapeHtml(letter) + '</strong><span>(' + list.length + ')</span></div>';
+    html += '<div class="tm-grid">';
+    list.forEach(function(t) {
+      html +=
+        '<button type="button" class="tm-item" data-tm-tag="' + escapeHtml(t.name) + '" title="' + escapeHtml(t.name) + '">' +
+          '<span class="tm-dot" aria-hidden="true"></span>' +
+          '<span class="tm-name">' + escapeHtml(t.name) + '</span>' +
+          '<span class="tm-count">(' + escapeHtml(String(t.count || 0)) + ')</span>' +
+        '</button>';
     });
-    html += '</div>';
-  }
-  html += '</div>';
-  body.innerHTML = html;
-
-  body.querySelectorAll('.tm-tab').forEach(function(btn) {
-    btn.onclick = function() {
-      tagManagerScope = btn.dataset.tmScope || 'all';
-      renderTagManager();
-    };
+    html += '</div></section>';
   });
-  var searchEl = document.getElementById('tmSearchInput');
-  if (searchEl) {
-    searchEl.oninput = function() {
-      tagManagerQuery = searchEl.value;
-      renderTagManager();
-      var nextInput = document.getElementById('tmSearchInput');
-      if (nextInput) {
-        nextInput.focus();
-        try { nextInput.setSelectionRange(nextInput.value.length, nextInput.value.length); } catch (e) {}
-      }
-    };
-  }
-  body.querySelectorAll('.tm-item[data-tm-tag]').forEach(function(btn) {
+  html += '</div>';
+  wrap.innerHTML = html;
+
+  wrap.querySelectorAll('.tm-item[data-tm-tag]').forEach(function(btn) {
     btn.onclick = function() {
       var tagName = btn.dataset.tmTag;
       if (!tagName) return;
@@ -353,6 +319,49 @@ function renderTagManager() {
       api.loadTagItems(tagName);
     };
   });
+}
+
+function renderTagManager() {
+  var body = document.getElementById('contentBody');
+  var toolbar = document.getElementById('contentToolbar');
+  if (!body) return;
+  if (toolbar) toolbar.style.display = 'flex';
+  var allTags = (state.tagData || []).slice();
+  var popularCount = allTags.filter(function(t) { return (t.count || 0) >= 10; }).length;
+
+  body.innerHTML =
+    '<div class="tag-manager">' +
+      '<div class="tm-header">' +
+        '<div class="tm-tabs">' +
+          '<button type="button" class="tm-tab' + (tagManagerScope === 'all' ? ' active' : '') + '" data-tm-scope="all">全部 <span>' + allTags.length + '</span></button>' +
+          '<button type="button" class="tm-tab' + (tagManagerScope === 'popular' ? ' active' : '') + '" data-tm-scope="popular">常用标签 <span>' + popularCount + '</span></button>' +
+        '</div>' +
+        '<div class="tm-search">' +
+          '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' +
+          '<input type="search" id="tmSearchInput" placeholder="搜索标签…" value="' + escapeHtml(tagManagerQuery) + '" autocomplete="off" />' +
+        '</div>' +
+      '</div>' +
+      '<div id="tmGroupsWrap"></div>' +
+    '</div>';
+
+  renderTagManagerGroups();
+
+  body.querySelectorAll('.tm-tab').forEach(function(btn) {
+    btn.onclick = function() {
+      tagManagerScope = btn.dataset.tmScope || 'all';
+      body.querySelectorAll('.tm-tab').forEach(function(tBtn) {
+        tBtn.classList.toggle('active', tBtn === btn);
+      });
+      renderTagManagerGroups();
+    };
+  });
+  var searchEl = document.getElementById('tmSearchInput');
+  if (searchEl) {
+    searchEl.oninput = function() {
+      tagManagerQuery = searchEl.value;
+      renderTagManagerGroups();
+    };
+  }
 }
 
 function renderTagList() {

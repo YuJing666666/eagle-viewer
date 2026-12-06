@@ -92,6 +92,8 @@ async function reloadLibrary() {
   var response = await fetch(API + '/api/library/reload', { method: 'POST' });
   if (handleAuthResponse(response)) return null;
   if (!response.ok) throw new Error('reload');
+  await fetchLibraries();
+  if (render.renderLibrarySwitcher) render.renderLibrarySwitcher();
   await fetchTree();
   render.renderSidebar();
   await fetchTags();

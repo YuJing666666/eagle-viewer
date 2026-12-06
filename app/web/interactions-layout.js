@@ -157,6 +157,14 @@ function setupKeyboard() {
       return;
     }
     if (e.key === 'Escape') {
+      var libPop = document.getElementById('librarySwitcherPopover');
+      if (libPop && !libPop.hidden) {
+        libPop.hidden = true;
+        var libBtn = document.getElementById('sidebarLibBtn');
+        if (libBtn) libBtn.setAttribute('aria-expanded', 'false');
+        e.preventDefault();
+        return;
+      }
       var ctPop = document.getElementById('ctSelectPopover');
       if (ctPop && !ctPop.hidden) {
         ctPop.hidden = true;
