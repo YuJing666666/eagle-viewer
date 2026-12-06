@@ -788,6 +788,8 @@ function applyWaterfallLayout(masonry) {
       card.style.width = '';
       card.style.left = '';
       card.style.top = '';
+      var t = card.querySelector('.card-thumb');
+      if (t) t.style.height = '';
     });
     return;
   }
@@ -804,9 +806,12 @@ function applyWaterfallLayout(masonry) {
 
   cards.forEach(function(card) {
     var ratio = Number(card.dataset.aspectRatio || 1) || 1;
-    var thumbH = colW / ratio;
-    var hasDetails = !hideDetails && !!card.querySelector('.card-details');
-    var cardH = Math.round(thumbH + (hasDetails ? detailsH : 0) + 2);
+    var thumbH = Math.round(colW / ratio);
+    var thumbEl = card.querySelector('.card-thumb');
+    if (thumbEl) thumbEl.style.height = thumbH + 'px';
+    var detailsEl = !hideDetails ? card.querySelector('.card-details') : null;
+    var thisDetailsH = detailsEl ? (detailsEl.offsetHeight || detailsH) : 0;
+    var cardH = thumbH + thisDetailsH + 2;
     var minCol = 0;
     for (var c = 1; c < cols; c++) {
       if (colHeights[c] < colHeights[minCol]) minCol = c;

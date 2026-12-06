@@ -1278,6 +1278,10 @@ body {
   position: absolute !important;
   margin: 0 !important;
 }
+.masonry.is-waterfall .card-thumb img {
+  object-fit: cover !important;
+  object-position: top center !important;
+}
 
 .card {
   background: var(--card-bg) !important;
