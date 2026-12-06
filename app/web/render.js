@@ -165,7 +165,7 @@ function renderLibrarySwitcher() {
     var isActive = !!lib.active;
     html +=
       '<button type="button" class="lib-pop-item' + (isActive ? ' is-active' : '') + '" data-lib-id="' + escapeHtml(lib.id) + '" role="menuitem">' +
-        '<span class="lib-pop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none"><rect x="2" y="2" width="20" height="20" rx="5" fill="' + (isActive ? '#007aff' : 'rgba(255,255,255,0.12)') + '"/><path d="M6 10.5c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2v4.5c0 1.1-.9 2-2 2H8c-1.1 0-2-.9-2-2v-4.5z" fill="#ffffff" fill-opacity="0.9"/></svg></span>' +
+        '<span class="lib-pop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none"><rect x="2" y="2" width="20" height="20" rx="5" fill="#007aff"/><path d="M6 10.5c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2v4.5c0 1.1-.9 2-2 2H8c-1.1 0-2-.9-2-2v-4.5z" fill="#ffffff" fill-opacity="0.92"/><rect x="7.5" y="6.8" width="9" height="1.5" rx="0.75" fill="#ffffff" fill-opacity="0.55"/></svg></span>' +
         '<span class="lib-pop-info">' +
           '<span class="lib-pop-name">' + escapeHtml(lib.name || 'Eagle 资源库') + '</span>' +
           '<span class="lib-pop-path">' + escapeHtml(lib.path || '') + '</span>' +
