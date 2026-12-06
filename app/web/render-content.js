@@ -16,7 +16,18 @@ function renderContent() {
   ctSort.value = state.listSort;
   ctDir.value = state.listDir;
   ctType.value = state.listType;
+  if (EagleViewer.modules.interactions && EagleViewer.modules.interactions.syncToolbarSelects) {
+    EagleViewer.modules.interactions.syncToolbarSelects();
+  }
   updateContentTitle();
+
+  var controlsEl = toolbar ? toolbar.querySelector('.content-toolbar-controls') : null;
+  if (state.currentView === 'tags-manager') {
+    if (controlsEl) controlsEl.style.display = 'none';
+    if (renderModule.renderTagManager) renderModule.renderTagManager();
+    return;
+  }
+  if (controlsEl) controlsEl.style.display = '';
 
   body.innerHTML = '';
 

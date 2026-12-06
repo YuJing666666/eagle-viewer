@@ -10,7 +10,7 @@
         height:4px;
         margin:2px auto 8px;
         border-radius:999px;
-        background:#4b4f57;
+        background:#48484a;
         touch-action:none;
       }
 .quick-action-head {
@@ -22,7 +22,7 @@
         touch-action:none;
       }
 .quick-action-head strong {
-        color:#eff1f5;
+        color:#f2f2f4;
         font-size:14px;
         font-weight:650;
         white-space:nowrap;
@@ -30,7 +30,7 @@
         text-overflow:ellipsis;
       }
 .quick-action-head span {
-        color:#9ba1ad;
+        color:#aeaeb2;
         font-size:10px;
       }
 .quick-action-state {
@@ -48,8 +48,8 @@
         padding:0 8px;
         border-radius:999px;
         border:1px solid rgba(255,255,255,.08);
-        background:rgba(255,255,255,.045);
-        color:#d7dbe3;
+        background:rgba(255, 255, 255, 0.06);
+        color:#dedee2;
         font-size:10px;
         font-weight:650;
         line-height:1;
@@ -64,7 +64,7 @@
         background:rgba(126,34,206,.14);
       }
 .quick-action-state-pill.muted {
-        color:#8f96a3;
+        color:#8e8e93;
       }
 .quick-action-sections {
         display:grid;
@@ -74,10 +74,10 @@
         padding:7px;
         border:1px solid rgba(255,255,255,.07);
         border-radius:13px;
-        background:rgba(255,255,255,.035);
+        background:rgba(255, 255, 255, 0.06);
       }
 .quick-action-section.primary {
-        background:linear-gradient(135deg, color-mix(in srgb,var(--accent) 18%,transparent), rgba(255,255,255,.04));
+        background:linear-gradient(135deg, color-mix(in srgb,var(--accent) 18%,transparent), rgba(255, 255, 255, 0.06));
         border-color:color-mix(in srgb,var(--accent-text) 18%,transparent);
       }
 .quick-action-section-title {
@@ -88,14 +88,14 @@
         padding:0 2px 6px;
       }
 .quick-action-section-title span {
-        color:#f2f4f8;
+        color:#f5f5f7;
         font-size:11px;
         font-weight:720;
         letter-spacing:.03em;
       }
 .quick-action-section-title em {
         min-width:0;
-        color:#737b88;
+        color:#6e6e73;
         font-size:10px;
         font-style:normal;
         white-space:nowrap;
@@ -126,14 +126,14 @@
         gap:5px;
         border:1px solid rgba(255,255,255,.075);
         border-radius:11px;
-        background:rgba(41,43,48,.92);
-        color:#d8dbe1;
+        background:rgba(44, 44, 46,.92);
+        color:#dedee2;
         font:inherit;
         font-size:10px;
         transition:transform .12s ease, border-color .12s ease, background .12s ease, color .12s ease;
       }
 .quick-action-grid button small {
-        color:#858d99;
+        color:#8e8e93;
         font-size:8px;
         font-weight:700;
         letter-spacing:.04em;
@@ -146,17 +146,17 @@
         justify-content:stretch;
         text-align:left;
         padding:7px 10px 7px 7px;
-        background:linear-gradient(135deg, rgba(255,255,255,.09), rgba(255,255,255,.035));
+        background:linear-gradient(135deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.06));
       }
 .quick-action-grid button.primary-action {
         background:linear-gradient(135deg, color-mix(in srgb,var(--accent) 78%,transparent), color-mix(in srgb,var(--accent) 56%,transparent));
         border-color:color-mix(in srgb,var(--accent-text) 42%,transparent);
-        color:#f8fbff;
+        color:#fafafa;
         box-shadow:0 10px 28px color-mix(in srgb,var(--accent) 22%,transparent);
       }
 .quick-action-grid button:active {
         transform:translateY(1px);
-        background:#32353c;
+        background:#333336;
       }
 .quick-action-grid button.primary-action:active {
         background:linear-gradient(135deg, color-mix(in srgb,var(--accent) 90%,transparent), color-mix(in srgb,var(--accent) 68%,transparent));
@@ -192,16 +192,16 @@
 .offline-state svg {
         width:38px;
         height:38px;
-        color:#7f8794;
+        color:#8e8e93;
       }
 .offline-state strong {
-        color:#e8eaee;
+        color:#eaeaec;
         font-size:14px;
         font-weight:650;
       }
 .offline-state span {
         max-width:260px;
-        color:#898e98;
+        color:#8e8e93;
         font-size:11px;
         line-height:1.55;
       }
@@ -222,8 +222,8 @@
         font-size:12px;
       }
 .offline-state button:first-child {
-        background:rgba(255,255,255,.07);
-        color:#e6e9ef;
+        background:rgba(255, 255, 255, 0.06);
+        color:#eaeaec;
       }
 }
 @media (max-width: 768px) {.justified-gallery {gap:6px;}

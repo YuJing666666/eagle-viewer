@@ -10,11 +10,15 @@ from app.vault import (
     get_folder_tree,
     get_items_by_tag,
     get_items_in_folder,
+    get_items_in_smart_folder,
     get_recent_items,
+    get_smart_folder,
+    get_smart_folder_tree,
     get_subfolders,
     is_folder_locked,
     item_to_list_dict,
     search_items,
+    smart_folder_tree_to_dict,
     sort_items,
 )
 from app.vault.parser import VALID_SORT_DIR, VALID_SORT_FIELDS, VALID_TYPE_FILTERS
@@ -53,7 +57,29 @@ def _list_items(
 
 @router.get("/tree")
 def api_tree():
-    return {"folders": folder_tree_to_dict(get_folder_tree())}
+    return {
+        "folders": folder_tree_to_dict(get_folder_tree()),
+        "smartFolders": smart_folder_tree_to_dict(get_smart_folder_tree()),
+    }
+
+
+@router.get("/smart-folders/{smart_folder_id}/items")
+def api_smart_folder_items(
+    smart_folder_id: str,
+    sort: str = "mtime",
+    dir: str = "desc",
+    type: str = "all",
+    offset: int = 0,
+    limit: int = 120,
+):
+    node = get_smart_folder(smart_folder_id)
+    if node is None:
+        raise HTTPException(status_code=404, detail="Smart folder not found")
+    start, size = _normalize_paging(offset, limit)
+    result = _list_items(get_items_in_smart_folder(smart_folder_id), sort, dir, type, start, size)
+    result["smartFolderId"] = node.id
+    result["smartFolderName"] = node.name
+    return result
 
 
 @router.get("/items")

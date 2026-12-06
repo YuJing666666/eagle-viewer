@@ -185,6 +185,9 @@ function injectIcons() {
 
 // ===== State =====
 var treeData = [];
+var smartFoldersData = [];
+var librariesData = [];
+var activeLibrary = null;
 var tagData = [];
 var searchTimeout = null;
 var viewMode = 'grid';
@@ -196,6 +199,7 @@ var currentTitle = '';
 var selectedIds = new Set();
 var lastSelectedId = '';
 var currentFolderId = null;
+var currentSmartFolderId = null;
 var currentTagName = null;
 var currentView = 'all';
 var recentDays = 7;
@@ -238,7 +242,7 @@ var DEFAULT_PREFS = {
   hoverPreview: false,            // floating hover preview
   showCardMeta: true,             // show ext & source domain line under card name
   showSubfoldersAbove: true,      // show subfolders block above items
-  defaultInspectorOpen: true,     // open inspector by default on wide desktop
+  defaultInspectorOpen: false,    // inspector stays closed until the user opens it
   defaultFilterBarOpen: false     // show filter bar by default
 };
 
@@ -273,6 +277,9 @@ EagleViewer.prefs = {
 EagleViewer.state = EagleViewer.state || {};
 Object.defineProperties(EagleViewer.state, {
   treeData: { get: function() { return treeData; }, set: function(v) { treeData = v; }, enumerable: true },
+  smartFoldersData: { get: function() { return smartFoldersData; }, set: function(v) { smartFoldersData = v || []; }, enumerable: true },
+  librariesData: { get: function() { return librariesData; }, set: function(v) { librariesData = v || []; }, enumerable: true },
+  activeLibrary: { get: function() { return activeLibrary; }, set: function(v) { activeLibrary = v || null; }, enumerable: true },
   tagData: { get: function() { return tagData; }, set: function(v) { tagData = v; }, enumerable: true },
   searchTimeout: { get: function() { return searchTimeout; }, set: function(v) { searchTimeout = v; }, enumerable: true },
   viewMode: { get: function() { return viewMode; }, set: function(v) { viewMode = v; }, enumerable: true },
@@ -284,6 +291,7 @@ Object.defineProperties(EagleViewer.state, {
   selectedIds: { get: function() { return selectedIds; }, set: function(v) { selectedIds = v; }, enumerable: true },
   lastSelectedId: { get: function() { return lastSelectedId; }, set: function(v) { lastSelectedId = v || ''; }, enumerable: true },
   currentFolderId: { get: function() { return currentFolderId; }, set: function(v) { currentFolderId = v; }, enumerable: true },
+  currentSmartFolderId: { get: function() { return currentSmartFolderId; }, set: function(v) { currentSmartFolderId = v; }, enumerable: true },
   currentTagName: { get: function() { return currentTagName; }, set: function(v) { currentTagName = v; }, enumerable: true },
   currentView: { get: function() { return currentView; }, set: function(v) { currentView = v; }, enumerable: true },
   recentDays: { get: function() { return recentDays; }, set: function(v) { recentDays = v; }, enumerable: true },
@@ -331,6 +339,7 @@ function updateUrlFromState() {
   params.set('dir', listDir);
   params.set('type', listType);
   if (currentView === 'folder' && currentFolderId) params.set('id', currentFolderId);
+  if (currentView === 'smart-folder' && currentSmartFolderId) params.set('id', currentSmartFolderId);
   if (currentView === 'tag' && currentTagName) params.set('tag', currentTagName);
   if (currentView === 'recent') params.set('days', String(recentDays));
   if (currentView === 'search' && searchQuery) params.set('q', searchQuery);
@@ -370,6 +379,7 @@ function getRouteHistoryIdentity(params) {
   var view = params.get('view') || 'all';
   var identity = [view];
   if (view === 'folder') identity.push(params.get('id') || '');
+  else if (view === 'smart-folder') identity.push(params.get('id') || '');
   else if (view === 'tag') identity.push(params.get('tag') || '');
   else if (view === 'recent') identity.push(params.get('days') || '7');
   else if (view === 'search') identity.push(params.get('q') || '');
@@ -404,7 +414,8 @@ function applyStateFromHash(rawHash) {
   listSort = params.get('sort') || 'mtime';
   listDir = params.get('dir') || 'desc';
   listType = params.get('type') || 'all';
-  currentFolderId = params.get('id') || null;
+  currentFolderId = view === 'folder' ? (params.get('id') || null) : null;
+  currentSmartFolderId = view === 'smart-folder' ? (params.get('id') || null) : null;
   currentTagName = params.get('tag') || null;
   pendingItemId = params.get('item') || '';
   pendingLaunchAction = params.get('action') || '';

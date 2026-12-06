@@ -14,6 +14,16 @@ class FolderNode:
 
 
 @dataclass
+class SmartFolderNode:
+    """Smart folder in the library (from library metadata.json smartFolders)."""
+    id: str
+    name: str
+    description: str = ""
+    conditions: list[dict] = field(default_factory=list)
+    children: list["SmartFolderNode"] = field(default_factory=list)
+
+
+@dataclass
 class ItemInfo:
     """Single asset item (from each .info/metadata.json)."""
     id: str
@@ -28,6 +38,7 @@ class ItemInfo:
     annotation: str = ""
     duration: float = 0
     bpm: float = 0
+    star: int = 0
     btime: int = 0   # creation time (timestamp ms)
     mtime: int = 0   # modification time (timestamp ms)
     # Paths (resolved by parser)

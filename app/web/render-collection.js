@@ -68,11 +68,7 @@ function renderItemCard(item, container) {
     thumb.appendChild(badge);
   }
 
-  var overlay = document.createElement('div');
-  overlay.className = 'card-overlay';
-  overlay.innerHTML = '<div class="card-overlay-name">' + escapeHtml(item.name) + (item.ext ? '.' + item.ext : '') + '</div>';
-  thumb.appendChild(overlay);
-
+  // No hover filename overlay: the name is already shown in card details.
   card.appendChild(thumb);
 
   if (item.hasThumbnail || isImageExt(item.ext)) {
@@ -117,7 +113,8 @@ function renderItemCard(item, container) {
     }
     syncFocusedItem(item.id);
     rememberFocusedItem(item);
-    if (renderModule.openInspector) renderModule.openInspector(item);
+    // Single click only refreshes the inspector when the user has opened it.
+    if (renderModule.openInspector && isInspectorPanelOpen()) renderModule.openInspector(item);
   };
   card.ondblclick = function(e) {
     if (e.target.closest('.card-checkbox, [data-item-folder], [data-item-ext], [data-item-tag], [data-source-domain], .card-quick-action')) return;
@@ -303,7 +300,8 @@ function renderListRow(item, tbody) {
     }
     syncFocusedItem(item.id);
     rememberFocusedItem(item);
-    if (renderModule.openInspector) renderModule.openInspector(item);
+    // Single click only refreshes the inspector when the user has opened it.
+    if (renderModule.openInspector && isInspectorPanelOpen()) renderModule.openInspector(item);
   };
   nameCell.ondblclick = function(e) {
     if (e.target.closest('[data-source-domain], [data-list-mobile-action]')) return;
@@ -387,7 +385,8 @@ function renderListRow(item, tbody) {
     }
     syncFocusedItem(item.id);
     rememberFocusedItem(item);
-    if (renderModule.openInspector) renderModule.openInspector(item);
+    // Single click only refreshes the inspector when the user has opened it.
+    if (renderModule.openInspector && isInspectorPanelOpen()) renderModule.openInspector(item);
   };
   thumbCell.ondblclick = function() {
     if (isBatchSelectionMode()) return;

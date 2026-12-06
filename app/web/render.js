@@ -92,10 +92,110 @@ function renderFolder(f, depth) {
 
   return div;
 }
+function iconSmartFolder() {
+  return '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M22 12.5V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h8.5"/>' +
+    '<circle cx="18" cy="18" r="2.2"/><path d="M18 14.5v1M18 20.5v1M14.5 18h1M20.5 18h1M15.6 15.6l.7.7M19.7 19.7l.7.7M20.4 15.6l-.7.7M16.3 19.7l-.7.7"/>' +
+  '</svg>';
+}
+
+function renderSmartFolderNode(sf, depth) {
+  var wrap = document.createElement('div');
+  wrap.className = 'smart-folder-node';
+  wrap.dataset.smartFolderId = sf.id;
+  var row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'sidebar-item smart-folder-row';
+  row.style.paddingLeft = (8 + (depth || 0) * 14) + 'px';
+  row.innerHTML =
+    '<span class="sidebar-item-icon">' + iconSmartFolder() + '</span>' +
+    '<span class="sidebar-item-name">' + escapeHtml(sf.name || '(未命名)') + '</span>' +
+    '<span class="sidebar-item-count">' + escapeHtml(String(sf.count != null ? sf.count : 0)) + '</span>';
+  row.onclick = function(e) {
+    e.stopPropagation();
+    var searchInput = document.getElementById('searchInput');
+    if (searchInput) searchInput.value = '';
+    clearAllActive();
+    row.classList.add('active');
+    state.currentTagName = null;
+    api.loadSmartFolderItems(sf.id);
+  };
+  wrap.appendChild(row);
+  if (sf.children && sf.children.length) {
+    sf.children.forEach(function(c) { wrap.appendChild(renderSmartFolderNode(c, (depth || 0) + 1)); });
+  }
+  return wrap;
+}
+
+function countTreeNodes(nodes) {
+  var total = 0;
+  (nodes || []).forEach(function(n) {
+    total += 1 + countTreeNodes(n.children);
+  });
+  return total;
+}
+
+function renderSmartFolders() {
+  var section = document.getElementById('smartFolderSection');
+  var titleEl = document.getElementById('smartFolderSectionTitle');
+  var tree = document.getElementById('smartFolderTree');
+  if (!section || !tree) return;
+  var list = state.smartFoldersData || [];
+  tree.innerHTML = '';
+  if (!list.length) {
+    section.style.display = 'none';
+    return;
+  }
+  section.style.display = 'block';
+  if (titleEl) titleEl.textContent = '智能文件夹 (' + countTreeNodes(list) + ')';
+  list.forEach(function(sf) { tree.appendChild(renderSmartFolderNode(sf, 0)); });
+}
+
+function renderLibrarySwitcher() {
+  var nameEl = document.getElementById('sidebarLibName');
+  var pop = document.getElementById('librarySwitcherPopover');
+  var active = state.activeLibrary;
+  var libs = state.librariesData || [];
+  if (nameEl) {
+    nameEl.textContent = (active && active.name) || (libs[0] && libs[0].name) || 'Eagle 资源库';
+  }
+  if (!pop) return;
+  var html = '<div class="lib-pop-group">';
+  libs.forEach(function(lib) {
+    var isActive = !!lib.active;
+    html +=
+      '<button type="button" class="lib-pop-item' + (isActive ? ' is-active' : '') + '" data-lib-id="' + escapeHtml(lib.id) + '" role="menuitem">' +
+        '<span class="lib-pop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none"><rect x="2" y="2" width="20" height="20" rx="5" fill="' + (isActive ? '#007aff' : 'rgba(255,255,255,0.12)') + '"/><path d="M6 10.5c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2v4.5c0 1.1-.9 2-2 2H8c-1.1 0-2-.9-2-2v-4.5z" fill="#ffffff" fill-opacity="0.9"/></svg></span>' +
+        '<span class="lib-pop-info">' +
+          '<span class="lib-pop-name">' + escapeHtml(lib.name || 'Eagle 资源库') + '</span>' +
+          '<span class="lib-pop-path">' + escapeHtml(lib.path || '') + '</span>' +
+        '</span>' +
+        '<span class="lib-pop-check">' + (isActive ? '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-6.5"/></svg>' : '') + '</span>' +
+      '</button>';
+  });
+  html += '</div>';
+  html += '<div class="lib-pop-sep"></div>';
+  html +=
+    '<button type="button" class="lib-pop-action" data-lib-action="reload" role="menuitem">' +
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>' +
+      '<span>重新加载当前资源库</span>' +
+    '</button>';
+  if (libs.length <= 1) {
+    html += '<div class="lib-pop-hint">将多个 Eagle 库放入同一目录并挂载到 EAGLE_VAULTS_DIR 即可一键切换</div>';
+  }
+  pop.innerHTML = html;
+}
+
 function renderSidebar() {
+  renderSmartFolders();
   var folderTree = document.getElementById('folderTree');
   folderTree.innerHTML = '';
   state.treeData.forEach(function(f) { folderTree.appendChild(renderFolder(f, 0)); });
+  var folderTitle = document.querySelector('#folderSection .sidebar-section-title');
+  if (folderTitle) {
+    var totalFolders = countTreeNodes(state.treeData);
+    folderTitle.textContent = totalFolders ? ('文件夹 (' + totalFolders + ')') : '文件夹';
+  }
 }
 
 function expandFolderPathTo(folderId, nodes) {
@@ -122,15 +222,156 @@ function getFolderPathMatches(query, nodes, trail, out) {
   }
 }
 
+var SIDEBAR_TAG_LIMIT = 15;
+var tagManagerScope = 'all'; // 'all' | 'popular'
+var tagManagerQuery = '';
+
+var PINYIN_LETTERS = 'ABCDEFGHJKLMNOPQRSTWXYZ';
+var PINYIN_BOUNDARIES = '阿芭擦搭蛾发噶哈击喀垃妈拿哦啪期然撒塌挖昔压匝';
+var zhCollator = (typeof Intl !== 'undefined' && Intl.Collator) ? new Intl.Collator('zh-Hans-CN') : null;
+
+function getTagInitialLetter(name) {
+  var s = String(name || '').trim();
+  if (!s) return '#';
+  var ch = s.charAt(0);
+  if (/[a-zA-Z]/.test(ch)) return ch.toUpperCase();
+  if (/[0-9]/.test(ch)) return '#';
+  if (zhCollator && /[\u4e00-\u9fa5]/.test(ch)) {
+    for (var i = PINYIN_BOUNDARIES.length - 1; i >= 0; i--) {
+      if (zhCollator.compare(ch, PINYIN_BOUNDARIES.charAt(i)) >= 0) {
+        return PINYIN_LETTERS.charAt(i);
+      }
+    }
+  }
+  return '#';
+}
+
+function openTagManager() {
+  state.currentView = 'tags-manager';
+  state.currentFolderId = null;
+  state.currentSmartFolderId = null;
+  state.currentTagName = null;
+  state.currentTitle = '标签管理';
+  state.currentTotal = (state.tagData || []).length;
+  state.currentItems = [];
+  state.currentSubfolders = [];
+  if (window.innerWidth <= 768) {
+    var sb = document.getElementById('sidebar');
+    if (sb) sb.classList.remove('mobile-open');
+  }
+  syncActiveNavigationState();
+  renderModule.renderContent();
+  updateUrlFromState();
+}
+
+function renderTagManager() {
+  var body = document.getElementById('contentBody');
+  var toolbar = document.getElementById('contentToolbar');
+  if (!body) return;
+  if (toolbar) toolbar.style.display = 'flex';
+  var allTags = (state.tagData || []).slice();
+  var q = tagManagerQuery.trim().toLowerCase();
+  var filtered = allTags.filter(function(t) {
+    if (tagManagerScope === 'popular' && (t.count || 0) < 10) return false;
+    if (q && String(t.name || '').toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+  var groups = {};
+  filtered.forEach(function(t) {
+    var letter = getTagInitialLetter(t.name);
+    if (!groups[letter]) groups[letter] = [];
+    groups[letter].push(t);
+  });
+  var letters = Object.keys(groups).sort(function(a, b) {
+    if (a === '#') return 1;
+    if (b === '#') return -1;
+    return a.localeCompare(b);
+  });
+  letters.forEach(function(letter) {
+    groups[letter].sort(function(a, b) {
+      return String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hans-CN');
+    });
+  });
+
+  var html = '<div class="tag-manager">';
+  html +=
+    '<div class="tm-header">' +
+      '<div class="tm-tabs">' +
+        '<button type="button" class="tm-tab' + (tagManagerScope === 'all' ? ' active' : '') + '" data-tm-scope="all">全部 <span>' + allTags.length + '</span></button>' +
+        '<button type="button" class="tm-tab' + (tagManagerScope === 'popular' ? ' active' : '') + '" data-tm-scope="popular">常用标签 <span>' + allTags.filter(function(t) { return (t.count || 0) >= 10; }).length + '</span></button>' +
+      '</div>' +
+      '<div class="tm-search">' +
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' +
+        '<input type="search" id="tmSearchInput" placeholder="搜索标签…" value="' + escapeHtml(tagManagerQuery) + '" autocomplete="off" />' +
+      '</div>' +
+    '</div>';
+
+  if (!letters.length) {
+    html += '<div class="tm-empty">没有找到匹配的标签</div>';
+  } else {
+    html += '<div class="tm-groups">';
+    letters.forEach(function(letter) {
+      var list = groups[letter];
+      html += '<section class="tm-group">';
+      html += '<div class="tm-group-title"><strong>' + escapeHtml(letter) + '</strong><span>(' + list.length + ')</span></div>';
+      html += '<div class="tm-grid">';
+      list.forEach(function(t) {
+        html +=
+          '<button type="button" class="tm-item" data-tm-tag="' + escapeHtml(t.name) + '" title="' + escapeHtml(t.name) + '">' +
+            '<span class="tm-dot" aria-hidden="true"></span>' +
+            '<span class="tm-name">' + escapeHtml(t.name) + '</span>' +
+            '<span class="tm-count">(' + escapeHtml(String(t.count || 0)) + ')</span>' +
+          '</button>';
+      });
+      html += '</div></section>';
+    });
+    html += '</div>';
+  }
+  html += '</div>';
+  body.innerHTML = html;
+
+  body.querySelectorAll('.tm-tab').forEach(function(btn) {
+    btn.onclick = function() {
+      tagManagerScope = btn.dataset.tmScope || 'all';
+      renderTagManager();
+    };
+  });
+  var searchEl = document.getElementById('tmSearchInput');
+  if (searchEl) {
+    searchEl.oninput = function() {
+      tagManagerQuery = searchEl.value;
+      renderTagManager();
+      var nextInput = document.getElementById('tmSearchInput');
+      if (nextInput) {
+        nextInput.focus();
+        try { nextInput.setSelectionRange(nextInput.value.length, nextInput.value.length); } catch (e) {}
+      }
+    };
+  }
+  body.querySelectorAll('.tm-item[data-tm-tag]').forEach(function(btn) {
+    btn.onclick = function() {
+      var tagName = btn.dataset.tmTag;
+      if (!tagName) return;
+      state.currentTagName = tagName;
+      api.loadTagItems(tagName);
+    };
+  });
+}
+
 function renderTagList() {
   var list = document.getElementById('tagList');
   var section = document.getElementById('tagSection');
+  var mgrCount = document.getElementById('tagManagerCount');
+  if (mgrCount) mgrCount.textContent = state.tagData.length ? String(state.tagData.length) : '';
   var query = ((document.getElementById('tagSearchInput') || {}).value || '').trim().toLowerCase();
   list.innerHTML = '';
   if (!state.tagData.length) { section.style.display = 'none'; return; }
   section.style.display = 'block';
-  state.tagData.forEach(function(t) {
-    if (query && String(t.name || '').toLowerCase().indexOf(query) < 0) return;
+  var matched = state.tagData.filter(function(t) {
+    return !query || String(t.name || '').toLowerCase().indexOf(query) >= 0;
+  });
+  var visible = query ? matched : matched.slice(0, SIDEBAR_TAG_LIMIT);
+  visible.forEach(function(t) {
     var chip = document.createElement('span');
     chip.className = 'tag-chip';
     chip.textContent = t.name + ' (' + t.count + ')';
@@ -143,6 +384,14 @@ function renderTagList() {
     };
     list.appendChild(chip);
   });
+  if (!query && matched.length > SIDEBAR_TAG_LIMIT) {
+    var moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'tag-more-btn';
+    moreBtn.textContent = '更多标签 (共 ' + matched.length + ' 个) →';
+    moreBtn.onclick = openTagManager;
+    list.appendChild(moreBtn);
+  }
   if (!list.children.length) {
     list.innerHTML = '<span class="content-title">无匹配标签</span>';
   }
@@ -179,6 +428,16 @@ function syncActiveNavigationState() {
     if (folderRow) folderRow.classList.add('active');
     return;
   }
+  if (state.currentView === 'smart-folder' && state.currentSmartFolderId) {
+    var sfRow = document.querySelector('[data-smart-folder-id="' + state.currentSmartFolderId + '"] > .sidebar-item');
+    if (sfRow) sfRow.classList.add('active');
+    return;
+  }
+  if (state.currentView === 'tags-manager') {
+    var tmBtn = document.getElementById('tagManagerBtn');
+    if (tmBtn) tmBtn.classList.add('active');
+    return;
+  }
   if (state.currentView === 'tag' && state.currentTagName) {
     Array.prototype.forEach.call(document.querySelectorAll('.tag-chip'), function(chip) {
       if (chip.title === state.currentTagName) chip.classList.add('active');
@@ -202,6 +461,10 @@ function getViewCrumbs() {
   if (state.currentView === 'folder' && state.currentFolderId) {
     var trail = findFolderTrailById(state.currentFolderId, state.treeData, []) || [];
     trail.forEach(function(folder) { crumbs.push({ label: folder.name, folderId: folder.id }); });
+  } else if (state.currentView === 'smart-folder' && state.currentSmartFolderId) {
+    crumbs.push({ label: state.currentTitle || '智能文件夹', action: 'smart-folder' });
+  } else if (state.currentView === 'tags-manager') {
+    crumbs.push({ label: '标签管理', action: 'tags-manager' });
   } else if (state.currentView === 'tag' && state.currentTagName) {
     crumbs.push({ label: t('breadcrumb_tag'), action: 'tag-root' });
     crumbs.push({ label: state.currentTagName, tag: state.currentTagName });

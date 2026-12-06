@@ -15,7 +15,40 @@ async function fetchJson(path, options) {
 async function fetchTree() {
   var data = await fetchJson('/api/tree');
   state.treeData = data ? (data.folders || []) : [];
+  state.smartFoldersData = data ? (data.smartFolders || []) : [];
   return state.treeData;
+}
+
+async function fetchLibraries() {
+  try {
+    var data = await fetchJson('/api/libraries');
+    if (data) {
+      state.librariesData = data.libraries || [];
+      state.activeLibrary = data.active || null;
+    }
+  } catch (e) {}
+  return state.librariesData;
+}
+
+async function switchLibrary(libraryId) {
+  var data = await fetchJson('/api/libraries/switch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: libraryId })
+  });
+  if (!data) return null;
+  state.activeLibrary = data.library || null;
+  state.folderExpanded = {};
+  state.selectedIds.clear();
+  if (render.closeInspector) render.closeInspector();
+  await fetchLibraries();
+  if (render.renderLibrarySwitcher) render.renderLibrarySwitcher();
+  await fetchTree();
+  render.renderSidebar();
+  await fetchTags();
+  render.renderTagList();
+  await loadAllItems(true);
+  return data;
 }
 
 async function fetchTags() {
@@ -56,7 +89,12 @@ async function fetchLibraryStatus(deep) {
 
 async function refreshCurrentView() {
   if (state.currentView === 'folder' && state.currentFolderId) return loadFolderItems(state.currentFolderId);
+  if (state.currentView === 'smart-folder' && state.currentSmartFolderId) return loadSmartFolderItems(state.currentSmartFolderId);
   if (state.currentView === 'tag' && state.currentTagName) return loadTagItems(state.currentTagName);
+  if (state.currentView === 'tags-manager') {
+    if (render.renderTagManager) render.renderTagManager();
+    return;
+  }
   if (state.currentView === 'recent') return loadRecentItems(state.recentDays);
   if (state.currentView === 'search') return doSearch();
   return loadAllItems(true);
@@ -120,6 +158,7 @@ async function loadIncrementalView(options) {
   }
   state.currentView = options.view;
   state.currentFolderId = options.folderId || null;
+  state.currentSmartFolderId = options.smartFolderId || null;
   state.currentTagName = options.tagName || null;
   if (options.searchQuery !== undefined) state.searchQuery = options.searchQuery;
   if (options.days) state.recentDays = options.days;
@@ -197,6 +236,28 @@ function loadFolderItems(folderId, reset) {
   });
 }
 
+function findSmartFolderById(sfId, nodes) {
+  for (var i = 0; i < (nodes || []).length; i++) {
+    var node = nodes[i];
+    if (String(node.id) === String(sfId)) return node;
+    var child = findSmartFolderById(sfId, node.children || []);
+    if (child) return child;
+  }
+  return null;
+}
+
+function loadSmartFolderItems(smartFolderId, reset) {
+  var sf = findSmartFolderById(smartFolderId, state.smartFoldersData);
+  return loadIncrementalView({
+    view: 'smart-folder',
+    apiPath: '/api/smart-folders/' + encodeURIComponent(smartFolderId) + '/items',
+    title: (sf && sf.name) || '智能文件夹',
+    emptyMsg: '该智能文件夹下暂无匹配素材',
+    reset: reset,
+    smartFolderId: smartFolderId
+  });
+}
+
 function doSearch(reset) {
   var input = document.getElementById('searchInput');
   var query = String((input && input.value) || state.searchQuery || '').trim();
@@ -205,7 +266,7 @@ function doSearch(reset) {
 }
 
 function maybeLoadMoreIncrementalView() {
-  if (['all', 'recent', 'folder', 'tag', 'search'].indexOf(state.currentView) < 0 || !state.incrementalHasMore || state.incrementalLoading) return;
+  if (['all', 'recent', 'folder', 'smart-folder', 'tag', 'search'].indexOf(state.currentView) < 0 || !state.incrementalHasMore || state.incrementalLoading) return;
   var body = document.getElementById('contentBody');
   if (body && body.scrollHeight - body.scrollTop - body.clientHeight < 600) loadNextIncrementalPage();
 }
@@ -216,6 +277,7 @@ async function loadNextIncrementalPage() {
   if (state.currentView === 'all') await loadAllItems(false);
   else if (state.currentView === 'recent') await loadRecentItems(state.recentDays, false);
   else if (state.currentView === 'folder') await loadFolderItems(state.currentFolderId, false);
+  else if (state.currentView === 'smart-folder') await loadSmartFolderItems(state.currentSmartFolderId, false);
   else if (state.currentView === 'tag') await loadTagItems(state.currentTagName, false);
   else if (state.currentView === 'search') await doSearch(false);
   return state.currentItems.length > before;
@@ -223,6 +285,8 @@ async function loadNextIncrementalPage() {
 
 Object.assign(apiModule, {
   fetchTree: fetchTree,
+  fetchLibraries: fetchLibraries,
+  switchLibrary: switchLibrary,
   fetchTags: fetchTags,
   resolveItems: resolveItems,
   fetchItemDetail: fetchItemDetail,
@@ -234,6 +298,7 @@ Object.assign(apiModule, {
   loadRecentItems: loadRecentItems,
   loadTagItems: loadTagItems,
   loadFolderItems: loadFolderItems,
+  loadSmartFolderItems: loadSmartFolderItems,
   doSearch: doSearch,
   loadNextIncrementalPage: loadNextIncrementalPage,
   maybeLoadMoreIncrementalView: maybeLoadMoreIncrementalView,

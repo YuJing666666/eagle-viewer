@@ -157,6 +157,16 @@ function setupKeyboard() {
       return;
     }
     if (e.key === 'Escape') {
+      var ctPop = document.getElementById('ctSelectPopover');
+      if (ctPop && !ctPop.hidden) {
+        ctPop.hidden = true;
+        document.querySelectorAll('.ct-select-btn.is-open').forEach(function(b) {
+          b.classList.remove('is-open');
+          b.setAttribute('aria-expanded', 'false');
+        });
+        e.preventDefault();
+        return;
+      }
       var filterPop = document.getElementById('eagleFilterPopover');
       if (filterPop && !filterPop.hidden) {
         filterPop.hidden = true;

@@ -1,6 +1,12 @@
 import os
 
 VAULT_ROOT = os.environ.get("EAGLE_VAULT_ROOT", "/vault")
+# Optional parent directory containing multiple Eagle libraries (each with metadata.json)
+VAULTS_DIR = os.environ.get("EAGLE_VAULTS_DIR", "").strip()
+# Optional comma-separated list of explicit Eagle library paths
+VAULT_ROOTS = os.environ.get("EAGLE_VAULT_ROOTS", "").strip()
+# Optional display name override for the default VAULT_ROOT (useful when mounted as /vault)
+LIBRARY_NAME = os.environ.get("EAGLE_LIBRARY_NAME", "").strip()
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8000"))
 

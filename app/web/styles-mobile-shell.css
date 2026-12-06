@@ -63,7 +63,7 @@ body.inspector-open .return-current-item, body.preview-open .return-current-item
         gap:2px;
         height:calc(60px + env(safe-area-inset-bottom));
         padding:6px 5px calc(6px + env(safe-area-inset-bottom));
-        background:rgba(29,30,34,.94);
+        background:rgba(28, 28, 30,.94);
         border-top:1px solid rgba(255,255,255,.08);
         box-shadow:0 -18px 42px rgba(0,0,0,.36);
         backdrop-filter:blur(18px) saturate(1.15);
@@ -81,7 +81,7 @@ body.inspector-open .return-current-item, body.preview-open .return-current-item
         border:0;
         border-radius:8px;
         background:transparent;
-        color:#868a93;
+        color:#8e8e93;
         font:inherit;
         font-size:10px;
         line-height:1.1;
@@ -115,14 +115,14 @@ body.inspector-open .return-current-item, body.preview-open .return-current-item
         font-style:normal;
         font-size:10px;
         line-height:14px;
-        box-shadow:0 0 0 2px rgba(29,30,34,.96);
+        box-shadow:0 0 0 2px rgba(28, 28, 30,.96);
       }
 .mobile-tab-badge:empty, .mobile-tab-badge[hidden] {
         display:none;
       }
 .mobile-tab:hover {
-        color:#dfe1e6;
-        background:rgba(255,255,255,.045);
+        color:#dedee2;
+        background:rgba(255, 255, 255, 0.06);
       }
 .mobile-tab:active {
         transform:translateY(1px);
@@ -146,7 +146,7 @@ body.inspector-open .return-current-item, body.preview-open .return-current-item
         stroke-width:1.7;
       }
 .mobile-tab.active {
-        color:#f3f5f8;
+        color:#f5f5f7;
       }
 .mobile-tab.active span:first-child {
         color:var(--accent-text);
@@ -179,8 +179,8 @@ body.inspector-open .return-current-item, body.preview-open .return-current-item
         align-items:center;
         border:1px solid rgba(255,255,255,.10);
         border-radius:18px;
-        background:linear-gradient(135deg,rgba(39,41,47,.96),rgba(28,30,35,.92));
-        color:#f4f6fb;
+        background:linear-gradient(135deg,rgba(39, 39, 42,.96),rgba(28, 28, 30,.92));
+        color:#f5f5f7;
         box-shadow:0 18px 52px rgba(0,0,0,.42),0 1px 0 rgba(255,255,255,.08) inset;
         backdrop-filter:blur(18px) saturate(1.16);
       }
@@ -212,7 +212,7 @@ body.inspector-open .return-current-item, body.preview-open .return-current-item
         letter-spacing:-.01em;
       }
 .install-coach-copy span {
-        color:#aeb4c0;
+        color:#aeaeb2;
         font-size:11px;
         line-height:1.42;
       }
@@ -227,8 +227,8 @@ body.inspector-open .return-current-item, body.preview-open .return-current-item
         display:flex;
         align-items:center;
         justify-content:center;
-        background:rgba(255,255,255,.06);
-        color:#b7bdc7;
+        background:rgba(255, 255, 255, 0.06);
+        color:#c7c7cc;
       }
 .install-coach-close svg {
         width:14px;
@@ -236,7 +236,7 @@ body.inspector-open .return-current-item, body.preview-open .return-current-item
       }
 .install-coach-close:active {
         transform:translateY(1px);
-        background:rgba(255,255,255,.10);
+        background:rgba(255, 255, 255, 0.10);
       }
 body.install-coach-visible .content-body {
         padding-bottom:calc(176px + env(safe-area-inset-bottom));
@@ -308,9 +308,9 @@ body.app-standalone .toolbar {
         border:1px solid rgba(255,255,255,.10);
         border-radius:18px;
         background:
-          linear-gradient(180deg,rgba(45,47,54,.98),rgba(25,27,32,.98)),
+          linear-gradient(180deg,rgba(44, 44, 46,.98),rgba(28, 28, 30,.98)),
           radial-gradient(circle at 12% 0%,color-mix(in srgb,var(--accent-text) 16%,transparent),transparent 34%);
-        color:#f4f6fb;
+        color:#f5f5f7;
         box-shadow:0 28px 80px rgba(0,0,0,.56),inset 0 1px rgba(255,255,255,.08);
         transform:translateY(22px);
         transition:transform .18s ease;
@@ -342,7 +342,7 @@ body.app-standalone .toolbar {
         text-transform:uppercase;
       }
 .mobile-search-head strong {
-        color:#f6f7fb;
+        color:#f5f5f7;
         font-size:18px;
         font-weight:760;
         letter-spacing:-.02em;
@@ -355,8 +355,8 @@ body.app-standalone .toolbar {
         height:32px;
         border:0;
         border-radius:11px;
-        background:rgba(255,255,255,.06);
-        color:#c6cbd4;
+        background:rgba(255, 255, 255, 0.06);
+        color:#c7c7cc;
       }
 .mobile-search-close::before, .mobile-search-close::after {
         content:"";
@@ -380,7 +380,7 @@ body.app-standalone .toolbar {
         padding:0 6px 0 12px;
         border:1px solid rgba(255,255,255,.11);
         border-radius:15px;
-        background:rgba(12,14,18,.56);
+        background:rgba(14, 14, 15,.56);
         box-shadow:inset 0 1px rgba(255,255,255,.05);
       }
 .mobile-search-box > span {
@@ -399,12 +399,12 @@ body.app-standalone .toolbar {
         border:0;
         outline:0;
         background:transparent;
-        color:#f7f8fb;
+        color:#fafafa;
         font:inherit;
         font-size:15px;
       }
 .mobile-search-box input::placeholder {
-        color:#777d89;
+        color:#6e6e73;
       }
 .mobile-search-box button {
         height:36px;
@@ -429,8 +429,8 @@ body.app-standalone .toolbar {
         padding:0 9px;
         border:1px solid rgba(255,255,255,.07);
         border-radius:999px;
-        background:rgba(255,255,255,.04);
-        color:#aab1bd;
+        background:rgba(255, 255, 255, 0.06);
+        color:#aeaeb2;
         font:inherit;
         font-size:11px;
         font-weight:680;
@@ -445,7 +445,7 @@ body.app-standalone .toolbar {
       }
 .mobile-search-guides button:active {
         transform:translateY(1px);
-        background:rgba(255,255,255,.075);
+        background:rgba(255, 255, 255, 0.06);
       }
 .mobile-search-types {
         display:flex;
@@ -464,8 +464,8 @@ body.app-standalone .toolbar {
         padding:0 12px;
         border:1px solid rgba(255,255,255,.08);
         border-radius:999px;
-        background:rgba(255,255,255,.045);
-        color:#aab0bc;
+        background:rgba(255, 255, 255, 0.06);
+        color:#aeaeb2;
         font:inherit;
         font-size:12px;
         font-weight:620;
@@ -473,7 +473,7 @@ body.app-standalone .toolbar {
 .mobile-search-types button.active {
         border-color:color-mix(in srgb,var(--accent-text) 46%,transparent);
         background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 32%,transparent),color-mix(in srgb,var(--accent-text) 18%,transparent));
-        color:#f5f9ff;
+        color:#fafafa;
         box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 18%,transparent),inset 0 1px rgba(255,255,255,.10);
       }
 .mobile-search-types button:active {
@@ -498,7 +498,7 @@ body.app-standalone .toolbar {
 .mobile-search-sort > span {
         flex:0 0 auto;
         padding:0 5px 0 7px;
-        color:#7e8794;
+        color:#8e8e93;
         font-size:10px;
         font-weight:760;
         letter-spacing:.1em;
@@ -510,14 +510,14 @@ body.app-standalone .toolbar {
         border:0;
         border-radius:10px;
         background:transparent;
-        color:#aab0bc;
+        color:#aeaeb2;
         font:inherit;
         font-size:11px;
         font-weight:640;
       }
 .mobile-search-sort button.active {
-        background:rgba(255,255,255,.09);
-        color:#f4f7fb;
+        background:rgba(255, 255, 255, 0.10);
+        color:#f5f5f7;
         box-shadow:inset 0 1px rgba(255,255,255,.06);
       }
 .mobile-search-sort [data-mobile-dir-toggle] {
@@ -538,7 +538,7 @@ body.app-standalone .toolbar {
         padding:3px;
         border:1px solid rgba(255,255,255,.07);
         border-radius:14px;
-        background:rgba(255,255,255,.035);
+        background:rgba(255, 255, 255, 0.06);
         scrollbar-width:none;
       }
 .mobile-search-view::-webkit-scrollbar {
@@ -547,7 +547,7 @@ body.app-standalone .toolbar {
 .mobile-search-view > span {
         flex:0 0 auto;
         padding:0 5px 0 7px;
-        color:#7e8794;
+        color:#8e8e93;
         font-size:10px;
         font-weight:760;
         letter-spacing:.1em;
@@ -559,7 +559,7 @@ body.app-standalone .toolbar {
         border:0;
         border-radius:10px;
         background:transparent;
-        color:#aab0bc;
+        color:#aeaeb2;
         font:inherit;
         font-size:11px;
         font-weight:640;
@@ -573,8 +573,8 @@ body.app-standalone .toolbar {
         background:rgba(0,0,0,.13);
       }
 .mobile-search-view [data-mobile-density].active {
-        background:rgba(255,255,255,.10);
-        color:#f4f7fb;
+        background:rgba(255, 255, 255, 0.10);
+        color:#f5f5f7;
       }
 .mobile-search-view button:active {
         transform:translateY(1px);
@@ -594,15 +594,15 @@ body.app-standalone .toolbar {
         padding:8px;
         border:1px solid color-mix(in srgb,var(--accent-text) 15%,transparent);
         border-radius:14px;
-        background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 13%,transparent),rgba(255,255,255,.035));
+        background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 13%,transparent),rgba(255, 255, 255, 0.06));
       }
 .mobile-search-status-card[data-state="offline"] {
         border-color:rgba(251,146,60,.22);
-        background:linear-gradient(135deg,rgba(180,83,9,.16),rgba(255,255,255,.035));
+        background:linear-gradient(135deg,rgba(180,83,9,.16),rgba(255, 255, 255, 0.06));
       }
 .mobile-search-status-card[data-state="checking"] {
         border-color:rgba(250,204,21,.18);
-        background:linear-gradient(135deg,rgba(161,98,7,.12),rgba(255,255,255,.035));
+        background:linear-gradient(135deg,rgba(161,98,7,.12),rgba(255, 255, 255, 0.06));
       }
 .mobile-search-status-card > span {
         width:10px;
@@ -626,7 +626,7 @@ body.app-standalone .toolbar {
         gap:2px;
       }
 .mobile-search-status-card strong {
-        color:#f4f7fb;
+        color:#f5f5f7;
         font-size:12px;
         font-weight:760;
         white-space:nowrap;
@@ -634,7 +634,7 @@ body.app-standalone .toolbar {
         text-overflow:ellipsis;
       }
 .mobile-search-status-card small {
-        color:#8f97a5;
+        color:#8e8e93;
         font-size:10px;
         white-space:nowrap;
         overflow:hidden;
@@ -645,41 +645,41 @@ body.app-standalone .toolbar {
         padding:0 9px;
         border:1px solid rgba(255,255,255,.08);
         border-radius:10px;
-        background:rgba(255,255,255,.06);
-        color:#dce3ee;
+        background:rgba(255, 255, 255, 0.06);
+        color:#e5e5ea;
         font:inherit;
         font-size:10px;
         font-weight:700;
       }
 .mobile-search-status-card button:active {
         transform:translateY(1px);
-        background:rgba(255,255,255,.09);
+        background:rgba(255, 255, 255, 0.10);
       }
 .mobile-search-quick-group {
         padding:7px;
         border:1px solid rgba(255,255,255,.06);
         border-radius:14px;
-        background:rgba(255,255,255,.03);
+        background:rgba(255, 255, 255, 0.06);
       }
 .mobile-search-quick-group[data-quick-group="continue"] {
         border-color:color-mix(in srgb,var(--accent-text) 16%,transparent);
-        background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,transparent),rgba(255,255,255,.03));
+        background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,transparent),rgba(255, 255, 255, 0.06));
       }
 .mobile-search-quick-group[data-quick-group="organize"] {
         border-color:rgba(34,197,94,.13);
-        background:linear-gradient(135deg,rgba(22,163,74,.10),rgba(255,255,255,.03));
+        background:linear-gradient(135deg,rgba(22,163,74,.10),rgba(255, 255, 255, 0.06));
       }
 .mobile-search-quick-group[data-quick-group="saved"] {
         border-color:rgba(168,85,247,.15);
-        background:linear-gradient(135deg,rgba(88,28,135,.13),rgba(255,255,255,.03));
+        background:linear-gradient(135deg,rgba(88,28,135,.13),rgba(255, 255, 255, 0.06));
       }
 .mobile-search-quick-group[data-quick-group="source"] {
         border-color:rgba(251,191,36,.14);
-        background:linear-gradient(135deg,rgba(146,94,23,.12),rgba(255,255,255,.03));
+        background:linear-gradient(135deg,rgba(146,94,23,.12),rgba(255, 255, 255, 0.06));
       }
 .mobile-search-quick-group[data-quick-group="color"] {
         border-color:rgba(192,132,252,.15);
-        background:linear-gradient(135deg,rgba(88,28,135,.13),rgba(255,255,255,.03));
+        background:linear-gradient(135deg,rgba(88,28,135,.13),rgba(255, 255, 255, 0.06));
       }
 .mobile-search-quick-title {
         display:flex;
@@ -689,13 +689,13 @@ body.app-standalone .toolbar {
         padding:0 2px 7px;
       }
 .mobile-search-quick-title span {
-        color:#f0f3f8;
+        color:#f2f2f4;
         font-size:12px;
         font-weight:760;
       }
 .mobile-search-quick-title em {
         min-width:0;
-        color:#7d8491;
+        color:#8e8e93;
         font-size:10px;
         font-style:normal;
         white-space:nowrap;

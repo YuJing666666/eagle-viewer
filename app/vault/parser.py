@@ -5,14 +5,15 @@ images/*.info/metadata.json (items). Build in-memory cache for API.
 import hashlib
 import json
 import logging
+import re
 import threading
 import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from app.config import VAULT_ROOT
-from app.vault.models import FolderNode, ItemInfo
+from app.config import LIBRARY_NAME, VAULT_ROOT, VAULT_ROOTS, VAULTS_DIR
+from app.vault.models import FolderNode, ItemInfo, SmartFolderNode
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +31,13 @@ except Exception:  # pragma: no cover - 未安装包时从 pyproject.toml 读取
         APP_VERSION = "0.0.0"
 
 # In-memory cache (filled on first request or startup)
+_active_vault_root: Path | None = None
 _folder_tree: list[FolderNode] = []
 _folder_by_id: dict[str, FolderNode] = {}  # folder_id -> node (for path lookup)
+_smart_folder_tree: list[SmartFolderNode] = []
+_smart_folders_by_id: dict[str, SmartFolderNode] = {}
+_items_by_smart_folder: dict[str, list[ItemInfo]] = {}
+_smart_folder_counts: dict[str, int] = {}
 _items_by_id: dict[str, ItemInfo] = {}
 _items_by_folder: dict[str, list[ItemInfo]] = {}  # folder_id -> items
 _items_by_tag: dict[str, list[ItemInfo]] = {}
@@ -45,6 +51,150 @@ _loaded = False
 _load_lock = threading.RLock()
 
 
+def _is_eagle_library_dir(path: Path) -> bool:
+    try:
+        return path.is_dir() and (path / "metadata.json").is_file()
+    except OSError:
+        return False
+
+
+def _library_id_for_path(path: Path) -> str:
+    try:
+        key = str(path.resolve())
+    except OSError:
+        key = str(path)
+    return hashlib.sha1(key.encode("utf-8", errors="surrogatepass")).hexdigest()[:12]
+
+
+def _library_name_for_path(path: Path) -> str:
+    try:
+        if LIBRARY_NAME and path.resolve() == Path(VAULT_ROOT).resolve():
+            return LIBRARY_NAME
+    except OSError:
+        if LIBRARY_NAME and str(path) == str(VAULT_ROOT):
+            return LIBRARY_NAME
+    name = path.name or str(path)
+    if name.lower().endswith(".library"):
+        name = name[:-8]
+    if name.lower() == "vault":
+        return LIBRARY_NAME or "Eagle 资源库"
+    return name
+
+
+def _candidate_library_paths() -> list[Path]:
+    candidates: list[Path] = []
+    seen: set[str] = set()
+
+    def add(p: Path) -> None:
+        try:
+            key = str(p.resolve())
+        except OSError:
+            key = str(p)
+        if key in seen:
+            return
+        if _is_eagle_library_dir(p):
+            seen.add(key)
+            candidates.append(p)
+
+    # 1. Explicit comma/semicolon separated list
+    if VAULT_ROOTS:
+        for raw in re.split(r"[,;]", VAULT_ROOTS):
+            raw = raw.strip()
+            if raw:
+                add(Path(raw))
+
+    # 2. Parent directory containing multiple Eagle libraries
+    if VAULTS_DIR:
+        parent = Path(VAULTS_DIR)
+        if parent.is_dir():
+            try:
+                for child in sorted(parent.iterdir(), key=lambda p: p.name.lower()):
+                    add(child)
+            except OSError:
+                pass
+
+    # 3. Default VAULT_ROOT
+    if VAULT_ROOT:
+        add(Path(VAULT_ROOT))
+
+    return candidates
+
+
+def _get_active_vault_root() -> Path:
+    if _active_vault_root is not None:
+        return _active_vault_root
+    default_root = Path(VAULT_ROOT)
+    if _is_eagle_library_dir(default_root):
+        return default_root
+    candidates = _candidate_library_paths()
+    if candidates:
+        return candidates[0]
+    return default_root
+
+
+def discover_libraries() -> list[dict[str, Any]]:
+    """Discover available Eagle libraries from VAULT_ROOTS, VAULTS_DIR, and VAULT_ROOT."""
+    active_root = _get_active_vault_root()
+    try:
+        active_resolved = str(active_root.resolve())
+    except OSError:
+        active_resolved = str(active_root)
+    libs: list[dict[str, Any]] = []
+    for p in _candidate_library_paths():
+        try:
+            resolved = str(p.resolve())
+        except OSError:
+            resolved = str(p)
+        libs.append({
+            "id": _library_id_for_path(p),
+            "name": _library_name_for_path(p),
+            "path": str(p),
+            "active": resolved == active_resolved,
+        })
+    if not libs:
+        libs.append({
+            "id": _library_id_for_path(active_root),
+            "name": _library_name_for_path(active_root),
+            "path": str(active_root),
+            "active": True,
+        })
+    return libs
+
+
+def get_active_library() -> dict[str, Any]:
+    for lib in discover_libraries():
+        if lib.get("active"):
+            return lib
+    root = _get_active_vault_root()
+    return {
+        "id": _library_id_for_path(root),
+        "name": _library_name_for_path(root),
+        "path": str(root),
+        "active": True,
+    }
+
+
+def switch_library(library_id: str) -> dict[str, Any]:
+    """Switch the active Eagle library and reload the in-memory index."""
+    global _active_vault_root
+    target = None
+    for lib in discover_libraries():
+        if lib["id"] == library_id:
+            target = lib
+            break
+    if target is None:
+        raise ValueError(f"Unknown library id: {library_id}")
+    with _load_lock:
+        _active_vault_root = Path(target["path"])
+        load_vault()
+    return {
+        "ok": True,
+        "library": get_active_library(),
+        "stats": get_cache_stats(),
+        "status": get_library_status(deep=False),
+    }
+
+
 def _source_revision(deep: bool = False) -> str:
     """Return a read-only fingerprint of the mounted Eagle library.
 
@@ -52,7 +202,7 @@ def _source_revision(deep: bool = False) -> str:
     deep form also includes every item metadata file and is used less often to
     catch tag or note edits that do not add a new ``.info`` folder.
     """
-    root = Path(VAULT_ROOT)
+    root = _get_active_vault_root()
     images_dir = root / "images"
     digest = hashlib.sha256()
 
@@ -98,7 +248,7 @@ VALID_SORT_DIR = {"asc", "desc"}
 
 
 def _load_library_metadata() -> dict[str, Any]:
-    path = Path(VAULT_ROOT) / "metadata.json"
+    path = _get_active_vault_root() / "metadata.json"
     if not path.exists():
         return {"folders": []}
     with open(path, "r", encoding="utf-8") as f:
@@ -215,7 +365,7 @@ def _build_folder_tree(folders_data: list[dict], locked_folder_ids: set[str]) ->
 
 def _find_main_file(info_dir: Path, meta: dict) -> tuple[str, str]:
     """Return (main_file_path, thumbnail_path). Any file except metadata/thumbnail is valid as main."""
-    vault_root = Path(VAULT_ROOT).resolve()
+    vault_root = _get_active_vault_root().resolve()
     main_path = ""
     main_candidate_media = ""  # prefer image/video for "main" if multiple
     thumb_path = ""
@@ -284,8 +434,9 @@ def _nonnegative_float(value: Any) -> float:
 
 
 def _load_items(locked_folder_ids: set[str]) -> tuple[dict[str, ItemInfo], dict[str, list[ItemInfo]], dict[str, int]]:
-    images_dir = Path(VAULT_ROOT) / "images"
-    vault_root = Path(VAULT_ROOT).resolve()
+    active_root = _get_active_vault_root()
+    images_dir = active_root / "images"
+    vault_root = active_root.resolve()
     by_id: dict[str, ItemInfo] = {}
     by_folder: dict[str, list[ItemInfo]] = {}
     stats = {
@@ -362,6 +513,7 @@ def _load_items(locked_folder_ids: set[str]) -> tuple[dict[str, ItemInfo], dict[
             annotation=meta.get("annotation", ""),
             duration=_nonnegative_float(meta.get("duration")),
             bpm=_nonnegative_float(meta.get("bpm")),
+            star=int(meta.get("star") or 0),
             btime=meta.get("btime", meta.get("creationTime", 0)),
             mtime=meta.get("modificationTime", meta.get("mtime", 0)),
             main_file_path=main_path,
@@ -504,10 +656,183 @@ def _compute_folder_counts(
     return counts
 
 
+def _build_smart_folder_tree(raw_list: Any) -> list[SmartFolderNode]:
+    if not isinstance(raw_list, list):
+        return []
+    nodes: list[SmartFolderNode] = []
+    for entry in raw_list:
+        if not isinstance(entry, dict) or not entry.get("id"):
+            continue
+        nodes.append(
+            SmartFolderNode(
+                id=str(entry["id"]),
+                name=str(entry.get("name") or "(未命名)"),
+                description=str(entry.get("description") or ""),
+                conditions=entry.get("conditions") if isinstance(entry.get("conditions"), list) else [],
+                children=_build_smart_folder_tree(entry.get("children") or []),
+            )
+        )
+    return nodes
+
+
+def _eval_smart_rule(item: ItemInfo, rule: dict[str, Any]) -> bool:
+    prop = str(rule.get("property") or "").strip().lower()
+    method = str(rule.get("method") or "equal").strip()
+    val = rule.get("value")
+
+    def str_match(actual: str, expected: Any) -> bool:
+        a = (actual or "").lower()
+        e = str(expected or "").lower()
+        if method in ("equal", "is"):
+            return a == e
+        if method in ("notEqual", "isNot"):
+            return a != e
+        if method in ("contain", "include"):
+            return e in a
+        if method in ("notContain", "exclude"):
+            return e not in a
+        if method == "startWith":
+            return a.startswith(e)
+        if method == "endWith":
+            return a.endswith(e)
+        if method == "empty":
+            return a == ""
+        if method == "notEmpty":
+            return a != ""
+        if method == "regex":
+            try:
+                return bool(re.search(str(expected or ""), actual or "", re.IGNORECASE))
+            except re.error:
+                return False
+        return False
+
+    def num_match(actual: float, expected: Any) -> bool:
+        if method == "between" and isinstance(expected, (list, tuple)) and len(expected) >= 2:
+            try:
+                return float(expected[0]) <= actual <= float(expected[1])
+            except (TypeError, ValueError):
+                return False
+        try:
+            e = float(expected)
+        except (TypeError, ValueError):
+            return False
+        if method == "equal":
+            return actual == e
+        if method == "notEqual":
+            return actual != e
+        if method in ("greater", "gt"):
+            return actual > e
+        if method in ("greaterOrEqual", "gte"):
+            return actual >= e
+        if method in ("less", "lt"):
+            return actual < e
+        if method in ("lessOrEqual", "lte"):
+            return actual <= e
+        return False
+
+    if prop in ("type", "ext"):
+        if isinstance(val, list):
+            lows = {str(v).lower().lstrip(".") for v in val}
+            ext = (item.ext or "").lower().lstrip(".")
+            return (ext in lows) if method not in ("notEqual", "notContain", "exclude") else (ext not in lows)
+        return str_match((item.ext or "").lstrip("."), str(val or "").lstrip("."))
+    if prop == "name":
+        return str_match(item.name, val)
+    if prop == "url":
+        return str_match(item.url, val)
+    if prop in ("annotation", "note"):
+        return str_match(item.annotation, val)
+    if prop in ("tags", "tag"):
+        tags_lower = [str(t).lower() for t in (item.tags or [])]
+        if method == "empty":
+            return len(tags_lower) == 0
+        if method == "notEmpty":
+            return len(tags_lower) > 0
+        expected_list = [str(v).lower() for v in (val if isinstance(val, list) else [val]) if v is not None]
+        if method in ("equal", "include", "contain", "union"):
+            return any(t in tags_lower for t in expected_list)
+        if method == "intersection":
+            return all(t in tags_lower for t in expected_list)
+        if method in ("notEqual", "notContain", "exclude"):
+            return all(t not in tags_lower for t in expected_list)
+        return False
+    if prop in ("folders", "folder"):
+        fids = [str(f) for f in (item.folders or [])]
+        if method == "empty":
+            return len(fids) == 0
+        if method == "notEmpty":
+            return len(fids) > 0
+        expected_list = [str(v) for v in (val if isinstance(val, list) else [val]) if v is not None]
+        if method in ("equal", "include", "contain", "union"):
+            return any(f in fids for f in expected_list)
+        if method in ("notEqual", "notContain", "exclude"):
+            return all(f not in fids for f in expected_list)
+        return False
+    if prop == "width":
+        return num_match(float(item.width or 0), val)
+    if prop == "height":
+        return num_match(float(item.height or 0), val)
+    if prop in ("size", "fileSize".lower()):
+        return num_match(float(item.size or 0), val)
+    if prop in ("star", "rating"):
+        return num_match(float(item.star or 0), val)
+    if prop == "duration":
+        return num_match(float(item.duration or 0), val)
+    if prop == "btime":
+        return num_match(float(item.btime or 0), val)
+    if prop == "mtime":
+        return num_match(float(item.mtime or 0), val)
+    return False
+
+
+def _match_smart_conditions(item: ItemInfo, conditions: list[dict[str, Any]]) -> bool:
+    if not conditions:
+        return False
+    for group in conditions:
+        if not isinstance(group, dict):
+            continue
+        rules = group.get("rules")
+        if not isinstance(rules, list) or not rules:
+            continue
+        match_mode = str(group.get("match") or "AND").upper()
+        if match_mode == "OR":
+            matched = any(_eval_smart_rule(item, r) for r in rules if isinstance(r, dict))
+        else:
+            matched = all(_eval_smart_rule(item, r) for r in rules if isinstance(r, dict))
+        if str(group.get("boolean") or "TRUE").upper() == "FALSE":
+            matched = not matched
+        if not matched:
+            return False
+    return True
+
+
+def _build_smart_folder_index(
+    nodes: list[SmartFolderNode],
+    items: list[ItemInfo],
+) -> tuple[dict[str, SmartFolderNode], dict[str, list[ItemInfo]], dict[str, int]]:
+    by_id: dict[str, SmartFolderNode] = {}
+    items_by_sf: dict[str, list[ItemInfo]] = {}
+    counts: dict[str, int] = {}
+
+    def walk(node: SmartFolderNode) -> None:
+        by_id[node.id] = node
+        matched = [it for it in items if _match_smart_conditions(it, node.conditions)]
+        items_by_sf[node.id] = matched
+        counts[node.id] = len(matched)
+        for child in node.children:
+            walk(child)
+
+    for n in nodes:
+        walk(n)
+    return by_id, items_by_sf, counts
+
+
 def load_vault() -> None:
     """Load vault from disk and populate global cache."""
-    global _folder_tree, _folder_by_id, _items_by_id, _items_by_folder, _items_by_tag, _tag_summary, _folder_counts, _folder_path_cache, _sort_cache, _locked_folder_ids, _last_load_stats, _loaded
+    global _folder_tree, _folder_by_id, _smart_folder_tree, _smart_folders_by_id, _items_by_smart_folder, _smart_folder_counts
+    global _items_by_id, _items_by_folder, _items_by_tag, _tag_summary, _folder_counts, _folder_path_cache, _sort_cache, _locked_folder_ids, _last_load_stats, _loaded
     started = time.time()
+    active_root = _get_active_vault_root()
     lib = _load_library_metadata()
     folders_data = _normalize_folders_data(lib)
     locked_folder_ids = _collect_locked_folder_ids(folders_data)
@@ -517,10 +842,16 @@ def load_vault() -> None:
     items_by_id, items_by_folder, load_stats = _load_items(locked_folder_ids)
     items_by_tag, tag_summary = _build_tag_index(items_by_id)
     folder_counts = _compute_folder_counts(folder_tree, items_by_folder)
+    smart_folder_tree = _build_smart_folder_tree(lib.get("smartFolders", []))
+    smart_folders_by_id, items_by_smart_folder, smart_folder_counts = _build_smart_folder_index(
+        smart_folder_tree, list(items_by_id.values())
+    )
     elapsed_ms = int((time.time() - started) * 1000)
     logger.info(
-        "Vault loaded: %d folders, %d items, %d tags, %d locked folders in %dms (skipped: %s)",
+        "Vault loaded (%s): %d folders, %d smart folders, %d items, %d tags, %d locked folders in %dms (skipped: %s)",
+        active_root,
         len(folder_by_id),
+        len(smart_folders_by_id),
         len(items_by_id),
         len(items_by_tag),
         len(locked_folder_ids),
@@ -529,6 +860,7 @@ def load_vault() -> None:
     )
     cache_stats = {
         "folders": len(folder_by_id),
+        "smartFolders": len(smart_folders_by_id),
         "items": len(items_by_id),
         "tags": len(items_by_tag),
         "lockedFolders": len(locked_folder_ids),
@@ -537,6 +869,10 @@ def load_vault() -> None:
     with _load_lock:
         _folder_tree = folder_tree
         _folder_by_id = folder_by_id
+        _smart_folder_tree = smart_folder_tree
+        _smart_folders_by_id = smart_folders_by_id
+        _items_by_smart_folder = items_by_smart_folder
+        _smart_folder_counts = smart_folder_counts
         _items_by_id = items_by_id
         _items_by_folder = items_by_folder
         _items_by_tag = items_by_tag
@@ -550,7 +886,8 @@ def load_vault() -> None:
             **load_stats,
             "loadDurationMs": elapsed_ms,
             "loadedAt": int(time.time() * 1000),
-            "vaultRoot": str(VAULT_ROOT),
+            "vaultRoot": str(active_root),
+            "libraryName": _library_name_for_path(active_root),
             "sourceRevision": _source_revision(deep=True),
             "sourceShallowRevision": _source_revision(deep=False),
         }
@@ -741,6 +1078,35 @@ def folder_tree_to_dict(nodes: list[FolderNode]) -> list[dict]:
             "children": [] if n.locked else folder_tree_to_dict(n.children),
             "count": 0 if n.locked else _folder_counts.get(n.id, 0),
             "locked": n.locked,
+        }
+        for n in nodes
+    ]
+
+
+def get_smart_folder_tree() -> list[SmartFolderNode]:
+    ensure_loaded()
+    return _smart_folder_tree
+
+
+def get_smart_folder(smart_folder_id: str) -> SmartFolderNode | None:
+    ensure_loaded()
+    return _smart_folders_by_id.get(str(smart_folder_id))
+
+
+def get_items_in_smart_folder(smart_folder_id: str) -> list[ItemInfo]:
+    ensure_loaded()
+    return list(_items_by_smart_folder.get(str(smart_folder_id), []))
+
+
+def smart_folder_tree_to_dict(nodes: list[SmartFolderNode]) -> list[dict]:
+    ensure_loaded()
+    return [
+        {
+            "id": n.id,
+            "name": n.name,
+            "description": n.description or "",
+            "count": _smart_folder_counts.get(n.id, 0),
+            "children": smart_folder_tree_to_dict(n.children),
         }
         for n in nodes
     ]

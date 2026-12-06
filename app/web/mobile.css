@@ -11,43 +11,43 @@
   --font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
   /* 浅色为默认（与 [data-theme="light"] 一致），防 data-theme 未就绪 */
-  --bg:#f2f2f7; --bg2:#ffffff; --bg3:rgba(118,118,128,.12);
-  --bg-fill:#787880;
-  --border:rgba(60,60,67,.12);
-  --border-strong:rgba(60,60,67,.29);
-  --text:#1d1d1f; --text-muted:#6e6e73; --mut2:#8e8e93;
+  --bg:#f2f2f4; --bg2:#ffffff; --bg3:rgba(110, 110, 115,.12);
+  --bg-fill:#6e6e73;
+  --border:rgba(58, 58, 60,.12);
+  --border-strong:rgba(58, 58, 60,.29);
+  --text:#1c1c1e; --text-muted:#6e6e73; --mut2:#8e8e93;
   --accent:#007aff; --accent-text:#0066d6;
   --accent-solid:#007aff; --accent-solid-fg:#ffffff;
   --ok:#34c759; --warn:#ff9500; --bad:#ff3b30;
   --scrim:rgba(0,0,0,.4);
-  --separator:rgba(60,60,67,.29);
-  --card-separator:rgba(60,60,67,.18);
+  --separator:rgba(58, 58, 60,.29);
+  --card-separator:rgba(58, 58, 60,.18);
 }
 [data-theme="light"] {
-  --bg:#f2f2f7; --bg2:#ffffff; --bg3:rgba(118,118,128,.12);
-  --bg-fill:#787880;
-  --border:rgba(60,60,67,.12);
-  --border-strong:rgba(60,60,67,.29);
-  --text:#1d1d1f; --text-muted:#6e6e73; --mut2:#8e8e93;
+  --bg:#f2f2f4; --bg2:#ffffff; --bg3:rgba(110, 110, 115,.12);
+  --bg-fill:#6e6e73;
+  --border:rgba(58, 58, 60,.12);
+  --border-strong:rgba(58, 58, 60,.29);
+  --text:#1c1c1e; --text-muted:#6e6e73; --mut2:#8e8e93;
   --accent:#007aff; --accent-text:#0066d6;
   --accent-solid:#007aff; --accent-solid-fg:#ffffff;
   --ok:#34c759; --warn:#ff9500; --bad:#ff3b30;
   --scrim:rgba(0,0,0,.4);
-  --separator:rgba(60,60,67,.29);
-  --card-separator:rgba(60,60,67,.18);
+  --separator:rgba(58, 58, 60,.29);
+  --card-separator:rgba(58, 58, 60,.18);
 }
 [data-theme="dark"] {
-  --bg:#000000; --bg2:#1c1c1e; --bg3:rgba(118,118,128,.24);
+  --bg:#000000; --bg2:#1c1c1e; --bg3:rgba(110, 110, 115,.24);
   --bg-fill:#8e8e93;
-  --border:rgba(84,84,88,.45);
-  --border-strong:rgba(84,84,88,.6);
+  --border:rgba(92, 92, 98,.45);
+  --border-strong:rgba(92, 92, 98,.6);
   --text:#f5f5f7; --text-muted:#8e8e93; --mut2:#6e6e73;
   --accent:#0a84ff; --accent-text:#3894ff;
   --accent-solid:#0a84ff; --accent-solid-fg:#ffffff;
   --ok:#30d158; --warn:#ff9f0a; --bad:#ff453a;
   --scrim:rgba(0,0,0,.6);
-  --separator:rgba(84,84,88,.6);
-  --card-separator:rgba(84,84,88,.55);
+  --separator:rgba(92, 92, 98,.6);
+  --card-separator:rgba(92, 92, 98,.55);
 }
 
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -115,8 +115,8 @@ a { color:var(--accent-text); }
    由 html 画布填充。规则必须放在 display-mode 查询外，因为部分 WebKit 版本
    不会稳定命中 display-mode / navigator.standalone 检测。 */
 html { background:var(--bg2); }
-html.pv-open { background:#0d0c0b; }
-html.pv-open body { background:#0d0c0b; }
+html.pv-open { background:#0e0e0f; }
+html.pv-open body { background:#0e0e0f; }
 
 /* display-mode 兜底：独立模式下给底部控件保留 Home Indicator 安全区。 */
 @media (display-mode: standalone), (display-mode: fullscreen) {
@@ -124,7 +124,7 @@ html.pv-open body { background:#0d0c0b; }
   .pv-bottom { padding-bottom:calc(max(env(safe-area-inset-bottom), 20px) + 16px); }
 }
 html.pwa-standalone { background:var(--bg2); }
-html.pwa-standalone.pv-open { background:#0d0c0b; }
+html.pwa-standalone.pv-open { background:#0e0e0f; }
 
 /* ===== 顶栏（iOS 导航条） =====
    44pt 内容 + safe-area 顶部 + 毛玻璃。发丝底边仅在折叠态出现。
@@ -330,26 +330,26 @@ html.pwa-standalone.pv-open { background:#0d0c0b; }
 }
 .mobile-file-tile i:nth-of-type(2) { width:88%; }
 .mobile-file-tile i:nth-of-type(3) { width:58%; }
-.th[data-ext="pdf"] .mobile-file-tile { background:#f6ebe8; }
+.th[data-ext="pdf"] .mobile-file-tile { background:#eaeaec; }
 .th[data-ext="txt"] .mobile-file-tile,
-.th[data-ext="md"] .mobile-file-tile { background:#efedf6; }
+.th[data-ext="md"] .mobile-file-tile { background:#eaeaec; }
 .th[data-ext="doc"] .mobile-file-tile,
 .th[data-ext="docx"] .mobile-file-tile,
 .th[data-ext="xlsx"] .mobile-file-tile,
-.th[data-ext="pptx"] .mobile-file-tile { background:#edf2f8; }
+.th[data-ext="pptx"] .mobile-file-tile { background:#f2f2f4; }
 .th[data-ext="wav"] .mobile-file-tile,
 .th[data-ext="mp3"] .mobile-file-tile,
-.th[data-ext="mp4"] .mobile-file-tile { background:#ececee; }
-[data-theme="dark"] .th[data-ext="pdf"] .mobile-file-tile { background:#2d2424; }
+.th[data-ext="mp4"] .mobile-file-tile { background:#eaeaec; }
+[data-theme="dark"] .th[data-ext="pdf"] .mobile-file-tile { background:#27272a; }
 [data-theme="dark"] .th[data-ext="txt"] .mobile-file-tile,
-[data-theme="dark"] .th[data-ext="md"] .mobile-file-tile { background:#292635; }
+[data-theme="dark"] .th[data-ext="md"] .mobile-file-tile { background:#27272a; }
 [data-theme="dark"] .th[data-ext="doc"] .mobile-file-tile,
 [data-theme="dark"] .th[data-ext="docx"] .mobile-file-tile,
 [data-theme="dark"] .th[data-ext="xlsx"] .mobile-file-tile,
-[data-theme="dark"] .th[data-ext="pptx"] .mobile-file-tile { background:#222c38; }
+[data-theme="dark"] .th[data-ext="pptx"] .mobile-file-tile { background:#2c2c2e; }
 [data-theme="dark"] .th[data-ext="wav"] .mobile-file-tile,
 [data-theme="dark"] .th[data-ext="mp3"] .mobile-file-tile,
-[data-theme="dark"] .th[data-ext="mp4"] .mobile-file-tile { background:#292a2e; }
+[data-theme="dark"] .th[data-ext="mp4"] .mobile-file-tile { background:#2c2c2e; }
 .th .ext {
   position:absolute; top:8px; left:8px;
   padding:3px 8px;
@@ -579,7 +579,7 @@ html.pwa-standalone.pv-open { background:#0d0c0b; }
 .pv-top .ix { font-family:var(--mono); font-size:13px; letter-spacing:.02em; opacity:.8; }
 .pv-top .spacer { flex:1; }
 .pv-top button {
-  width:36px; height:36px; border:none; background:rgba(255,255,255,.1); color:#fff;
+  width:36px; height:36px; border:none; background:rgba(255, 255, 255, 0.10); color:#fff;
   border-radius:50%;
   display:inline-flex; align-items:center; justify-content:center;
   backdrop-filter:blur(10px);
@@ -635,7 +635,7 @@ html.pwa-standalone.pv-open { background:#0d0c0b; }
   flex:1; min-height:50px;
   display:flex; align-items:center; justify-content:center; gap:7px;
   border-radius:14px; border:none;
-  background:rgba(255,255,255,.12); color:#fff;
+  background:rgba(255, 255, 255, 0.10); color:#fff;
   backdrop-filter:blur(10px);
   -webkit-backdrop-filter:blur(10px);
   font-size:16px; font-weight:600; text-decoration:none;
@@ -672,29 +672,29 @@ html.pwa-standalone.pv-open { background:#0d0c0b; }
    The phone surface is a focused reading tool: quiet cards, clear type, and
    only the three actions people need on the move. */
 :root {
-  --mobile-paper:#f6f2eb;
-  --mobile-ink:#25221e;
-  --mobile-line:rgba(54,44,34,.16);
+  --mobile-paper:#f2f2f4;
+  --mobile-ink:#212124;
+  --mobile-line:rgba(44, 44, 46,.16);
 }
 [data-theme="light"] {
   --bg:var(--mobile-paper);
-  --bg2:#fffdf8;
+  --bg2:#ffffff;
   --bg3:rgba(104,82,56,.09);
   --text:var(--mobile-ink);
   --border:var(--mobile-line);
-  --border-strong:rgba(54,44,34,.28);
+  --border-strong:rgba(44, 44, 46,.28);
   --accent-solid:#b35f3f;
-  --accent-solid-fg:#fffaf4;
+  --accent-solid-fg:#fafafa;
 }
 [data-theme="dark"] {
-  --bg:#151311;
-  --bg2:#211e1a;
+  --bg:#141416;
+  --bg2:#1c1c1e;
   --bg3:rgba(238,220,197,.09);
-  --text:#f4ede4;
+  --text:#eaeaec;
   --border:rgba(238,220,197,.16);
   --border-strong:rgba(238,220,197,.28);
   --accent-solid:#d58b65;
-  --accent-solid-fg:#201610;
+  --accent-solid-fg:#18181a;
 }
 body { letter-spacing:0; }
 .top {
@@ -901,11 +901,11 @@ body { letter-spacing:0; }
 .tb svg { width:22px; height:22px; }
 .tb.active { color:var(--accent); }
 .tb.active::before { width:26px; background:var(--accent); }
-.overlay { background:#0d0c0b; }
+.overlay { background:#0e0e0f; }
 /* 状态栏与导航按钮之间留足呼吸空间，避免贴脸 */
 .pv-top { padding:calc(env(safe-area-inset-top) + 16px) 16px 9px; }
 .pv-top button { border-radius:10px; }
-.pv-bottom { background:linear-gradient(transparent,rgba(13,12,11,.88)); }
+.pv-bottom { background:linear-gradient(transparent,rgba(14, 14, 15,.88)); }
 .pv-actions a, .pv-actions button { border-radius:11px; }
 [data-theme="dark"] .th { box-shadow:none; }
 

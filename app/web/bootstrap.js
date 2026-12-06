@@ -44,6 +44,8 @@ async function init() {
   interactions.bindEvents();
 
   try {
+    await api.fetchLibraries();
+    if (render.renderLibrarySwitcher) render.renderLibrarySwitcher();
     await api.fetchTree();
     render.renderSidebar();
     await api.fetchTags();
@@ -55,6 +57,10 @@ async function init() {
       render.syncActiveNavigationState();
       if (state.currentView === 'folder' && state.currentFolderId) {
         await api.loadFolderItems(state.currentFolderId);
+      } else if (state.currentView === 'smart-folder' && state.currentSmartFolderId) {
+        await api.loadSmartFolderItems(state.currentSmartFolderId);
+      } else if (state.currentView === 'tags-manager') {
+        if (render.openTagManager) render.openTagManager();
       } else if (state.currentView === 'tag' && state.currentTagName) {
         await api.loadTagItems(state.currentTagName);
       } else if (state.currentView === 'recent') {
@@ -72,7 +78,7 @@ async function init() {
     if (window.innerWidth >= 1100 && !state.inspectorItem) {
       var prefsBoot = EagleViewer.prefs ? EagleViewer.prefs.get() : {};
       var inspPref = null;
-      try { inspPref = localStorage.getItem('eagle-viewer-inspector-open'); } catch (e) {}
+      try { inspPref = localStorage.getItem('eagle-viewer-inspector-pinned'); } catch (e) {}
       var shouldOpen = inspPref !== null ? inspPref !== 'false' : (prefsBoot.defaultInspectorOpen !== false);
       if (shouldOpen) {
         if (state.currentItems && state.currentItems.length && render.openInspector) {

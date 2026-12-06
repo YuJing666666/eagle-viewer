@@ -3,7 +3,8 @@ import hmac
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request, Form
+from fastapi import FastAPI, HTTPException, Request, Form
+from pydantic import BaseModel
 from fastapi.responses import FileResponse, Response, RedirectResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
@@ -12,7 +13,15 @@ from starlette.types import ASGIApp
 from app.config import VIEWER_API_TOKEN, VIEWER_PASSWORD, VIEWER_SECRET_KEY
 from app.api.folders import router as folders_router
 from app.api.items import router as items_router
-from app.vault import APP_VERSION, load_vault, get_cache_stats, get_library_status
+from app.vault import (
+    APP_VERSION,
+    discover_libraries,
+    get_active_library,
+    get_cache_stats,
+    get_library_status,
+    load_vault,
+    switch_library,
+)
 
 if VIEWER_PASSWORD and not VIEWER_SECRET_KEY:
     raise RuntimeError("VIEWER_SECRET_KEY must be set when VIEWER_PASSWORD is enabled")
@@ -155,6 +164,26 @@ def api_info():
         "features": ["browse", "search", "preview", "download", "bearerAuth", "protectedFolders"],
         "auth": {"session": bool(VIEWER_PASSWORD), "bearer": bool(VIEWER_API_TOKEN)},
     }
+
+class LibrarySwitchRequest(BaseModel):
+    id: str
+
+
+@app.get("/api/libraries")
+def api_libraries():
+    return {
+        "libraries": discover_libraries(),
+        "active": get_active_library(),
+    }
+
+
+@app.post("/api/libraries/switch")
+def api_switch_library(payload: LibrarySwitchRequest):
+    try:
+        return switch_library(payload.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
 
 @app.post("/api/library/reload")
 def reload_library():

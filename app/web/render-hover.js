@@ -61,6 +61,10 @@ function hideHoverPreview() {
 
 Object.assign(renderModule, {
   renderSidebar: renderSidebar,
+  renderSmartFolders: renderSmartFolders,
+  renderLibrarySwitcher: renderLibrarySwitcher,
+  openTagManager: openTagManager,
+  renderTagManager: renderTagManager,
   showLockedFolderNotice: showLockedFolderNotice,
   renderTagList: renderTagList,
   syncActiveNavigationState: syncActiveNavigationState,

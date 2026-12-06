@@ -25,9 +25,116 @@ function syncToolbarSelects() {
     var el = document.getElementById(id);
     if (el) el.value = map[id];
   });
+  syncCustomSelectLabels();
   document.querySelectorAll('.quick-filter').forEach(function(btn) {
     btn.classList.toggle('active', btn.dataset.type === state.listType);
   });
+}
+
+function syncCustomSelectLabels() {
+  ['ctSortSelect', 'ctSortDirSelect', 'ctTypeSelect'].forEach(function(id) {
+    var sel = document.getElementById(id);
+    var btn = document.querySelector('.ct-select-btn[data-select-for="' + id + '"]');
+    if (!sel || !btn) return;
+    var opt = sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+    var labelEl = btn.querySelector('.ct-select-label');
+    if (labelEl && opt) labelEl.textContent = opt.textContent;
+  });
+}
+
+function setupToolbarDropdowns() {
+  var ids = ['ctSortSelect', 'ctSortDirSelect', 'ctTypeSelect'];
+  var mainArea = document.getElementById('mainArea');
+  if (!mainArea) return;
+  var popover = document.getElementById('ctSelectPopover');
+  if (!popover) {
+    popover = document.createElement('div');
+    popover.id = 'ctSelectPopover';
+    popover.className = 'ct-select-popover';
+    popover.setAttribute('role', 'listbox');
+    popover.hidden = true;
+    mainArea.appendChild(popover);
+  }
+  var activeSelectId = '';
+
+  function closeDropdown() {
+    if (popover) popover.hidden = true;
+    activeSelectId = '';
+    document.querySelectorAll('.ct-select-btn.is-open').forEach(function(b) {
+      b.classList.remove('is-open');
+      b.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function openDropdown(sel, btn) {
+    var filterPop = document.getElementById('eagleFilterPopover');
+    if (filterPop && !filterPop.hidden) filterPop.hidden = true;
+    if (!popover.hidden && activeSelectId === sel.id) {
+      closeDropdown();
+      return;
+    }
+    closeDropdown();
+    activeSelectId = sel.id;
+    btn.classList.add('is-open');
+    btn.setAttribute('aria-expanded', 'true');
+    popover.innerHTML = '';
+    Array.prototype.forEach.call(sel.options, function(opt) {
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'ct-select-option' + (opt.value === sel.value ? ' is-selected' : '');
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', opt.value === sel.value ? 'true' : 'false');
+      row.innerHTML =
+        '<span class="ct-select-option-label">' + escapeHtml(opt.textContent) + '</span>' +
+        '<span class="ct-select-option-check">' + (opt.value === sel.value ? '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-6.5"/></svg>' : '') + '</span>';
+      row.onclick = function() {
+        sel.value = opt.value;
+        syncCustomSelectLabels();
+        closeDropdown();
+        if (typeof sel.onchange === 'function') sel.onchange.call(sel);
+      };
+      popover.appendChild(row);
+    });
+    popover.hidden = false;
+    var mainRect = mainArea.getBoundingClientRect();
+    var btnRect = btn.getBoundingClientRect();
+    var popW = Math.max(btnRect.width + 24, popover.offsetWidth || 132);
+    popover.style.minWidth = popW + 'px';
+    var left = btnRect.right - mainRect.left - popW;
+    left = Math.max(12, Math.min(mainRect.width - popW - 12, left));
+    popover.style.left = left + 'px';
+    popover.style.top = (btnRect.bottom - mainRect.top + 6) + 'px';
+  }
+
+  ids.forEach(function(id) {
+    var sel = document.getElementById(id);
+    if (!sel || sel.dataset.customDropdownReady === '1') return;
+    sel.dataset.customDropdownReady = '1';
+    sel.classList.add('ct-select-native');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ct-select-btn';
+    btn.dataset.selectFor = id;
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML =
+      '<span class="ct-select-label"></span>' +
+      '<svg class="ct-select-chevron" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>';
+    btn.onclick = function(e) {
+      e.stopPropagation();
+      openDropdown(sel, btn);
+    };
+    sel.insertAdjacentElement('afterend', btn);
+  });
+
+  syncCustomSelectLabels();
+
+  document.addEventListener('click', function(e) {
+    if (!popover.hidden && !e.target.closest('#ctSelectPopover') && !e.target.closest('.ct-select-btn')) {
+      closeDropdown();
+    }
+  });
+  window.addEventListener('resize', closeDropdown);
 }
 
 function onSortChange(val) { state.listSort = val; interactionModule.syncToolbarSelects(); api.refreshCurrentView(); }
@@ -42,6 +149,63 @@ function bindEvents() {
     state.currentTagName = null;
     api.loadAllItems(true);
   };
+  var tagManagerBtn = document.getElementById('tagManagerBtn');
+  if (tagManagerBtn) {
+    tagManagerBtn.onclick = function() {
+      document.getElementById('searchInput').value = '';
+      if (render.openTagManager) render.openTagManager();
+    };
+  }
+  var libBtn = document.getElementById('sidebarLibBtn');
+  var libPop = document.getElementById('librarySwitcherPopover');
+  if (libBtn && libPop) {
+    libBtn.onclick = function(e) {
+      e.stopPropagation();
+      var willOpen = libPop.hidden;
+      libPop.hidden = !willOpen;
+      libBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (willOpen && api.fetchLibraries) {
+        api.fetchLibraries().then(function() {
+          if (render.renderLibrarySwitcher) render.renderLibrarySwitcher();
+        });
+      }
+    };
+    libPop.onclick = async function(e) {
+      var itemBtn = e.target.closest('.lib-pop-item[data-lib-id]');
+      if (itemBtn) {
+        var targetId = itemBtn.dataset.libId;
+        libPop.hidden = true;
+        libBtn.setAttribute('aria-expanded', 'false');
+        if (state.activeLibrary && state.activeLibrary.id === targetId) return;
+        try {
+          if (window.showToast) window.showToast('正在切换资源库…');
+          await api.switchLibrary(targetId);
+          if (window.showToast) window.showToast('已切换到 ' + ((state.activeLibrary && state.activeLibrary.name) || '新资源库'), 'success');
+        } catch (err) {
+          if (window.showToast) window.showToast('切换资源库失败');
+        }
+        return;
+      }
+      var actionBtn = e.target.closest('.lib-pop-action[data-lib-action="reload"]');
+      if (actionBtn) {
+        libPop.hidden = true;
+        libBtn.setAttribute('aria-expanded', 'false');
+        try {
+          if (window.showToast) window.showToast('正在刷新资源库索引…');
+          await api.reloadLibrary();
+          if (window.showToast) window.showToast('资源库已刷新', 'success');
+        } catch (err) {
+          if (window.showToast) window.showToast('刷新失败');
+        }
+      }
+    };
+    document.addEventListener('click', function(e) {
+      if (!libPop.hidden && !e.target.closest('#sidebarLibHeader')) {
+        libPop.hidden = true;
+        libBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
   document.getElementById('recent7').onclick = function() {
     document.getElementById('searchInput').value = '';
     state.currentTagName = null;
@@ -603,6 +767,7 @@ function bindEvents() {
   document.getElementById('ctSortSelect').onchange = function() { onSortChange(this.value); };
   document.getElementById('ctSortDirSelect').onchange = function() { onDirChange(this.value); };
   document.getElementById('ctTypeSelect').onchange = function() { onTypeChange(this.value); };
+  setupToolbarDropdowns();
   document.querySelectorAll('.quick-filter').forEach(function(btn) {
     btn.onclick = function() { onTypeChange(btn.dataset.type || 'all'); };
   });
@@ -860,6 +1025,8 @@ function setupEagleFilterBar() {
     bar.onclick = function(e) {
       var pill = e.target.closest('.ef-pill[data-ef-menu]');
       if (pill && pop) {
+        var ctPop = document.getElementById('ctSelectPopover');
+        if (ctPop && !ctPop.hidden) ctPop.hidden = true;
         var kind = pill.dataset.efMenu;
         if (!pop.hidden && activeEfMenuKind === kind) {
           pop.hidden = true;

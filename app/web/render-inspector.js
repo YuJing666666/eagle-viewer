@@ -86,7 +86,7 @@ function openInspector(item) {
   panel.classList.remove('mobile-expanded');
   document.body.classList.add('inspector-open');
   syncInspectorToggleBtn(true);
-  try { localStorage.setItem('eagle-viewer-inspector-open', 'true'); } catch (e) {}
+  try { localStorage.setItem(INSPECTOR_PINNED_KEY, 'true'); } catch (e) {}
   setupInspectorSwipe();
   requestAnimationFrame(refreshMasonryLayout);
   setTimeout(refreshMasonryLayout, 270);
@@ -111,6 +111,13 @@ window._previewInspectorItem = function() {
     renderModule.previewItem(state.inspectorItem, fileUrl);
   }
 };
+
+var INSPECTOR_PINNED_KEY = 'eagle-viewer-inspector-pinned';
+
+function isInspectorPanelOpen() {
+  var panel = document.getElementById('inspector');
+  return !!(panel && panel.classList.contains('open'));
+}
 
 function syncInspectorToggleBtn(isOpen) {
   var btn = document.getElementById('inspectorToggleBtn');
@@ -142,7 +149,7 @@ function openInspectorEmpty() {
   panel.classList.remove('mobile-expanded');
   document.body.classList.add('inspector-open');
   syncInspectorToggleBtn(true);
-  try { localStorage.setItem('eagle-viewer-inspector-open', 'true'); } catch (e) {}
+  try { localStorage.setItem(INSPECTOR_PINNED_KEY, 'true'); } catch (e) {}
   requestAnimationFrame(refreshMasonryLayout);
   setTimeout(refreshMasonryLayout, 270);
   updateInspectorNav();
@@ -169,7 +176,7 @@ function closeInspector() {
   panel.style.transform = '';
   document.body.classList.remove('inspector-open');
   syncInspectorToggleBtn(false);
-  try { localStorage.setItem('eagle-viewer-inspector-open', 'false'); } catch (e) {}
+  try { localStorage.setItem(INSPECTOR_PINNED_KEY, 'false'); } catch (e) {}
   var summary = document.getElementById('inspectorMobileSummary');
   if (summary) summary.innerHTML = '';
   state.inspectorItem = null;
