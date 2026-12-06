@@ -103,13 +103,24 @@ def _candidate_library_paths() -> list[Path]:
             if raw:
                 add(Path(raw))
 
-    # 2. Parent directory containing multiple Eagle libraries
+    # 2. Parent directory containing multiple Eagle libraries (supports 1 or 2 levels deep,
+    # e.g. /vaults/LibA/metadata.json or /vaults/LibB/LibB.library/metadata.json)
     if VAULTS_DIR:
         parent = Path(VAULTS_DIR)
         if parent.is_dir():
             try:
                 for child in sorted(parent.iterdir(), key=lambda p: p.name.lower()):
-                    add(child)
+                    if not child.is_dir() or child.name.startswith("."):
+                        continue
+                    if _is_eagle_library_dir(child):
+                        add(child)
+                    else:
+                        try:
+                            for grand in sorted(child.iterdir(), key=lambda p: p.name.lower()):
+                                if grand.is_dir() and not grand.name.startswith(".") and grand.name != "images":
+                                    add(grand)
+                        except OSError:
+                            pass
             except OSError:
                 pass
 
