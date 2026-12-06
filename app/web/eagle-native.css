@@ -1417,11 +1417,25 @@ body.hide-card-meta .card-details-pills {
   align-items: center !important;
   gap: 3px !important;
   min-width: 0 !important;
+  flex: 0 1 auto !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
   font-size: 10px !important;
   color: var(--text-muted) !important;
+  text-decoration: none !important;
+}
+a.card-details-source {
+  cursor: pointer !important;
+}
+a.card-details-source:hover {
+  color: var(--text) !important;
+  text-decoration: underline !important;
+}
+.card-details-source span {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
 .card-details-source svg {
   width: 10px !important;
@@ -1456,6 +1470,9 @@ body.hide-card-meta .card-details-pills {
 }
 
 .card-details-ext {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  line-height: 1.45 !important;
   font-size: 9px !important;
   font-weight: 700 !important;
   padding: 1px 4px !important;
@@ -1469,12 +1486,21 @@ body.hide-card-meta .card-details-pills {
 }
 
 .card-details-tag {
+  display: inline-block !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  max-width: 78px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  line-height: 1.45 !important;
   font-size: 9.5px !important;
   padding: 1px 5px !important;
   border-radius: 3px !important;
   background: rgba(0, 122, 255, 0.12) !important;
   color: var(--accent-text) !important;
   border: none !important;
+  cursor: pointer !important;
 }
 
 /* Quick Action Overlay */

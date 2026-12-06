@@ -76,17 +76,24 @@ function renderItemCard(item, container) {
     details.className = 'card-details';
     var meta = [];
     var sourceDomain = getItemSourceDomain(item);
+    var sourceHref = item.url ? safeExternalUrl(item.url) : '';
     var folderLink = getItemFolderLinks(item, 1)[0];
     if (item.duration) meta.push(formatMediaDuration(item.duration));
     if (item.width && item.height) meta.push(item.width + ' × ' + item.height);
     else if (item.size) meta.push(formatSize(item.size));
+    var sourceHtml = '';
+    if (sourceDomain) {
+      sourceHtml = sourceHref
+        ? '<a class="card-details-source" href="' + escapeHtml(sourceHref) + '" target="_blank" rel="noopener noreferrer" data-source-domain="1" title="打开来源：' + escapeHtml(sourceHref) + '">' + iconExternalLink() + '<span>' + escapeHtml(sourceDomain) + '</span></a>'
+        : '<span class="card-details-source">' + iconExternalLink() + '<span>' + escapeHtml(sourceDomain) + '</span></span>';
+    }
     details.innerHTML = '<div class="card-details-name">' + escapeHtml(item.name || '未命名') + '</div>' +
       '<div class="card-details-meta">' + escapeHtml(meta.join(' · ') || '素材') + '</div>' +
       '<div class="card-details-pills">' +
         (folderLink && folderLink.id ? '<button type="button" class="card-details-folder" data-item-folder="' + escapeHtml(folderLink.id) + '" data-item-focus-id="' + escapeHtml(item.id) + '" title="打开文件夹：' + escapeHtml(folderLink.path || folderLink.label) + '">' + iconFolder() + escapeHtml(folderLink.label) + '</button>' : '') +
         (item.ext ? '<button type="button" class="card-details-ext" data-item-ext="' + escapeHtml(item.ext) + '" title="筛选格式：' + escapeHtml(item.ext) + '">' + escapeHtml(String(item.ext).toUpperCase()) + '</button>' : '') +
         ((item.tags && item.tags.length) ? '<button type="button" class="card-details-tag" data-item-tag="' + escapeHtml(item.tags[0]) + '" title="打开标签：' + escapeHtml(item.tags[0]) + '"># ' + escapeHtml(item.tags[0]) + '</button>' : '') +
-        (sourceDomain ? '<span class="card-details-source">' + iconExternalLink() + escapeHtml(sourceDomain) + '</span>' : '') +
+        sourceHtml +
       '</div>';
     card.appendChild(details);
   }
