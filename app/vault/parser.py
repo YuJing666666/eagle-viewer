@@ -32,6 +32,7 @@ except Exception:  # pragma: no cover - 未安装包时从 pyproject.toml 读取
 
 # In-memory cache (filled on first request or startup)
 _active_vault_root: Path | None = None
+_vault_snapshots: dict[str, dict[str, Any]] = {}
 _folder_tree: list[FolderNode] = []
 _folder_by_id: dict[str, FolderNode] = {}  # folder_id -> node (for path lookup)
 _smart_folder_tree: list[SmartFolderNode] = []
@@ -185,8 +186,42 @@ def get_active_library() -> dict[str, Any]:
     }
 
 
+def _restore_vault_snapshot(target_root: Path) -> bool:
+    """Restore cached in-memory index for target_root if unchanged on disk."""
+    global _folder_tree, _folder_by_id, _smart_folder_tree, _smart_folders_by_id, _items_by_smart_folder, _smart_folder_counts
+    global _items_by_id, _items_by_folder, _items_by_tag, _tag_summary, _folder_counts, _folder_path_cache, _sort_cache, _locked_folder_ids, _last_load_stats, _loaded
+    try:
+        key = str(target_root.resolve())
+    except OSError:
+        key = str(target_root)
+    snap = _vault_snapshots.get(key)
+    if not snap:
+        return False
+    expected_rev = str(snap["last_load_stats"].get("sourceShallowRevision") or "")
+    if expected_rev and _source_revision(deep=False) != expected_rev:
+        return False
+    _folder_tree = snap["folder_tree"]
+    _folder_by_id = snap["folder_by_id"]
+    _smart_folder_tree = snap["smart_folder_tree"]
+    _smart_folders_by_id = snap["smart_folders_by_id"]
+    _items_by_smart_folder = snap["items_by_smart_folder"]
+    _smart_folder_counts = snap["smart_folder_counts"]
+    _items_by_id = snap["items_by_id"]
+    _items_by_folder = snap["items_by_folder"]
+    _items_by_tag = snap["items_by_tag"]
+    _tag_summary = snap["tag_summary"]
+    _folder_counts = snap["folder_counts"]
+    _folder_path_cache = snap["folder_path_cache"]
+    _sort_cache = snap["sort_cache"]
+    _locked_folder_ids = snap["locked_folder_ids"]
+    _last_load_stats = snap["last_load_stats"]
+    _loaded = True
+    logger.info("Vault switched instantaneously from cache (%s)", target_root)
+    return True
+
+
 def switch_library(library_id: str) -> dict[str, Any]:
-    """Switch the active Eagle library and reload the in-memory index."""
+    """Switch the active Eagle library (reusing in-memory snapshot when unchanged)."""
     global _active_vault_root
     target = None
     for lib in discover_libraries():
@@ -197,7 +232,8 @@ def switch_library(library_id: str) -> dict[str, Any]:
         raise ValueError(f"Unknown library id: {library_id}")
     with _load_lock:
         _active_vault_root = Path(target["path"])
-        load_vault()
+        if not _restore_vault_snapshot(_active_vault_root):
+            load_vault()
     return {
         "ok": True,
         "library": get_active_library(),
@@ -903,6 +939,27 @@ def load_vault() -> None:
             "sourceShallowRevision": _source_revision(deep=False),
         }
         _loaded = True
+        try:
+            snap_key = str(active_root.resolve())
+        except OSError:
+            snap_key = str(active_root)
+        _vault_snapshots[snap_key] = {
+            "folder_tree": _folder_tree,
+            "folder_by_id": _folder_by_id,
+            "smart_folder_tree": _smart_folder_tree,
+            "smart_folders_by_id": _smart_folders_by_id,
+            "items_by_smart_folder": _items_by_smart_folder,
+            "smart_folder_counts": _smart_folder_counts,
+            "items_by_id": _items_by_id,
+            "items_by_folder": _items_by_folder,
+            "items_by_tag": _items_by_tag,
+            "tag_summary": _tag_summary,
+            "folder_counts": _folder_counts,
+            "folder_path_cache": _folder_path_cache,
+            "sort_cache": _sort_cache,
+            "locked_folder_ids": _locked_folder_ids,
+            "last_load_stats": _last_load_stats,
+        }
 
 
 def ensure_loaded() -> None:

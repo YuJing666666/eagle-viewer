@@ -31,6 +31,21 @@ async function fetchLibraries() {
 }
 
 async function switchLibrary(libraryId) {
+  var bodyEl = document.getElementById('contentBody');
+  if (bodyEl) bodyEl.innerHTML = '<div class="loading-spinner">正在切换资源库…</div>';
+  var searchEl = document.getElementById('searchInput');
+  if (searchEl) searchEl.value = '';
+  var tagSearchEl = document.getElementById('tagSearchInput');
+  if (tagSearchEl) tagSearchEl.value = '';
+  state.searchQuery = '';
+  state.uiFilters = { tags: [], shapes: [], exts: [], domains: [] };
+  state.pendingItemId = '';
+  state.lastFocusedItemId = '';
+  state.folderExpanded = {};
+  state.selectedIds.clear();
+  if (render.closeInspector) render.closeInspector();
+  if (render.updateBatchBar) render.updateBatchBar();
+
   var data = await fetchJson('/api/libraries/switch', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -38,16 +53,18 @@ async function switchLibrary(libraryId) {
   });
   if (!data) return null;
   state.activeLibrary = data.library || null;
-  state.folderExpanded = {};
-  state.selectedIds.clear();
-  if (render.closeInspector) render.closeInspector();
   await fetchLibraries();
   if (render.renderLibrarySwitcher) render.renderLibrarySwitcher();
   await fetchTree();
   render.renderSidebar();
   await fetchTags();
   render.renderTagList();
+  if (EagleViewer.modules.interactions && EagleViewer.modules.interactions.updateEagleFilterBarUI) {
+    EagleViewer.modules.interactions.updateEagleFilterBarUI();
+  }
   await loadAllItems(true);
+  if (render.updateSidebarCounts) render.updateSidebarCounts();
+  if (render.syncActiveNavigationState) render.syncActiveNavigationState();
   return data;
 }
 
