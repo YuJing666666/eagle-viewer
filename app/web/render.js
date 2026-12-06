@@ -180,9 +180,6 @@ function renderLibrarySwitcher() {
       '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>' +
       '<span>重新加载当前资源库</span>' +
     '</button>';
-  if (libs.length <= 1) {
-    html += '<div class="lib-pop-hint">将多个 Eagle 库放入同一目录并挂载到 EAGLE_VAULTS_DIR 即可一键切换</div>';
-  }
   pop.innerHTML = html;
 }
 

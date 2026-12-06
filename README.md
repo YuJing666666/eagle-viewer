@@ -149,7 +149,10 @@ The frontend uses vanilla HTML/CSS/JS — no framework. The backend is FastAPI. 
 
 | Env variable | Description | Default |
 |--------------|-------------|---------|
-| `EAGLE_VAULT_ROOT` | Path to the Eagle library inside the container (must be mounted) | `/vault` |
+| `EAGLE_VAULT_ROOT` | Path to a single Eagle library inside the container (must be mounted) | `/vault` |
+| `EAGLE_VAULTS_DIR` | Multi-library mode: parent directory containing multiple Eagle libraries (auto-discovers subdirectories with `metadata.json` for switching in the sidebar) | _(empty)_ |
+| `EAGLE_VAULT_ROOTS` | Multi-library mode: comma-separated list of explicit Eagle library paths | _(empty)_ |
+| `EAGLE_LIBRARY_NAME` | Optional display name override when a single library is mounted at `/vault` | _(folder name)_ |
 | `VIEWER_PASSWORD` | Access password — set to require login; leave empty for no auth | _(empty)_ |
 | `VIEWER_SECRET_KEY` | Required session signing key — use a random string (e.g. `openssl rand -hex 32`) when `VIEWER_PASSWORD` is set | _(empty; required with password)_ |
 | `VIEWER_API_TOKEN` | Bearer token for API clients — when set, API calls need this token or a web session | _(empty)_ |

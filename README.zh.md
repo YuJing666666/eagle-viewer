@@ -136,7 +136,10 @@ make test     # 仅运行 pytest
 
 | 环境变量 | 说明 | 默认值 |
 |----------|------|--------|
-| `EAGLE_VAULT_ROOT` | Eagle 库目录路径（容器内需挂载） | `/vault` |
+| `EAGLE_VAULT_ROOT` | 单个 Eagle 库目录路径（容器内需挂载） | `/vault` |
+| `EAGLE_VAULTS_DIR` | 多库模式：包含多个 Eagle 库的父目录路径（容器内自动扫描含 `metadata.json` 的子目录，可在左上角一键切换） | _(空)_ |
+| `EAGLE_VAULT_ROOTS` | 多库模式：逗号分隔的多个 Eagle 库路径 | _(空)_ |
+| `EAGLE_LIBRARY_NAME` | 单库挂载在 `/vault` 时的自定义显示名称 | _(目录名)_ |
 | `VIEWER_PASSWORD` | 访问密码——设置后需要登录才能查看 | _(空)_ |
 | `VIEWER_SECRET_KEY` | Session 签名密钥——设置 `VIEWER_PASSWORD` 时必须提供，并用 `openssl rand -hex 32` 生成 | _(空；设置密码时必填)_ |
 | `VIEWER_API_TOKEN` | API 客户端的 Bearer Token——设置后 API 调用需此 Token 或网页会话 | _(空)_ |
