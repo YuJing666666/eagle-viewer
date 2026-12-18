@@ -11,7 +11,7 @@
   dlg.className = 'ev-studio';
   dlg.innerHTML = `
     <form>
-      <header><div><small>EAGLE STUDIO 1.1 / 素材管理</small><h2>录入与整理</h2></div>
+      <header><div><small>EAGLE STUDIO 2.0 / 素材管理</small><h2>录入与整理</h2></div>
         <button type="button" aria-label="关闭" class="close">×</button></header>
       <section class="modes"><button type="button" data-mode="add">添加图片</button>
         <button type="button" data-mode="edit">编辑素材</button><button type="button" data-mode="folder">文件夹</button></section>
@@ -23,6 +23,14 @@
       <label class="source">来源网址<input type="url" placeholder="未选择本地图片时，填写 HTTPS 图片直链"></label>
       <label class="destination">文件夹<select multiple size="3" id="evFolder"></select><small>可多选，留空表示未分类</small></label>
       <label class="tagging">标签<input id="evTags" placeholder="用逗号分隔，如 秋冬，针织"></label>
+      <section class="ev-vision">
+        <strong>AI 打标 · Magpie</strong>
+        <button type="button" id="evModels">获取模型列表</button>
+        <select id="evModel" aria-label="选择支持图片输入的模型"><option value="">未选择模型</option></select>
+        <small>请选支持图片输入的模型。将发送去除元数据的缩略图，可能消耗模型额度。</small>
+        <label class="auto"><input type="checkbox" id="evAuto">本次录入时自动打标</label>
+        <button type="button" id="evSuggest">生成标签建议</button>
+      </section>
       <label class="rating">评分<select id="evStar"><option value="0">未评分</option></select></label>
       <label class="notes">备注<textarea rows="2" maxlength="12000"></textarea></label>
       <output aria-live="polite"></output>
@@ -88,6 +96,32 @@
       r.readAsDataURL(file);
     });
   }
+  $('#evModels').onclick=async ()=>{
+    if (busy) return;
+    const button=$('#evModels');
+    button.disabled=true;
+    try {
+      const {models}=await send('vision_models',{});
+      $('#evModel').replaceChildren(new Option('选择支持图片输入的模型',''), ...models.map(m=>new Option(m,m)));
+      msg('已读取 '+models.length+' 个候选模型，未发送图片');
+    } catch (err) { msg(err.message); }
+    finally { button.disabled=false; }
+  };
+  $('#evSuggest').onclick=async ()=>{
+    if (busy) return;
+    const model=$('#evModel').value, id=$('#evItem').value;
+    if (!id || !model) return msg('请选择素材和模型');
+    busy=true;
+    msg('正在分析缩略图…');
+    try {
+      const result=await send('autotag',{id,model,apply:false});
+      if ($('#evItem').value!==id) return msg('已切换素材，忽略上一次建议');
+      const tags=$('#evTags').value.split(/[,，]/).map(t=>t.trim()).filter(Boolean);
+      $('#evTags').value=[...new Set([...tags,...result.suggestions])].join('，');
+      msg('建议已填入标签栏，检查后点保存');
+    } catch (err) { msg(err.message); }
+    finally { busy=false; }
+  };
   $('form').onsubmit=async e=>{
     e.preventDefault();
     if (busy) return;
@@ -110,12 +144,17 @@
         msg('素材已更新');
       } else {
         if (!files.length&&!fields.url) throw new Error('请选择图片或填写图片直链');
+        if ($('#evAuto').checked) {
+          if (!$('#evModel').value) throw new Error('请先获取模型列表并选择视觉模型');
+          fields.model=$('#evModel').value;
+        }
         for (const f of files.length ? files : [null]) {
           msg('正在录入 · '+(added+duplicates+1)+' / '+(files.length||1));
           const result=await send('add',{...fields,name:name||f?.name.replace(/\.[^.]+$/,'')||'Image',image:f?await encode(f):''});
           if (result.duplicate) duplicates++; else { added++; dirty=true; }
         }
         msg('已添加 '+added+' 张，跳过重复 '+duplicates+' 张');
+        $('#evAuto').checked=false;
         choose([]);
         $('[type=file]').value='';
       }

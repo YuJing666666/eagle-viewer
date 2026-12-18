@@ -201,6 +201,6 @@ This matches the standard Eagle desktop app format. Just point `EAGLE_VAULT_ROOT
 
 [MIT](LICENSE) © 2026 hanops
 
-## Eagle Studio 1.1 (optional)
+## Eagle Studio 2.0 (optional)
 
 The original viewer is read-only by default. This fork adds a single-library Eagle 4 editor and an authenticated MCP endpoint. See [Studio setup and verification](docs/studio.md) before enabling writes.

@@ -15,6 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from app.config import VAULT_ROOT, VAULT_ROOTS, VAULTS_DIR, VIEWER_PASSWORD, VIEWER_SECRET_KEY, VIEWER_API_TOKEN
 from app.vault import writer, parser
+from app.api import vision
 
 router = APIRouter()
 ROOT = Path(VAULT_ROOT).resolve()
@@ -36,14 +37,22 @@ class Input(BaseModel):
     annotation: str = Field(default="", max_length=12000)
     star: int = Field(default=0, ge=0, le=5)
     image: str = ""
+    model: str = Field(default="", max_length=256)
+    apply: bool = Field(default=False, strict=True)
 
 
 TOOLS = {
+    "vision_models": ("读取 Magpie 候选模型目录，不检查图像能力", [], []),
+    "autotag": (
+        "将移除元数据的缩略图交给指定视觉模型。默认只返回建议，apply=true 追加到原有标签",
+        ["id", "model", "apply"],
+        ["id", "model"],
+    ),
     "search": ("查询可见素材和文件夹，最多返回 50 条", ["query"], []),
     "get": ("读取一条素材的标签、备注、来源和星级", ["id"], ["id"]),
     "add": (
         "导入图片。image 为 Base64 原图，未传时从公网 HTTPS url 获取。按文件内容去重",
-        ["image", "name", "tags", "folders", "url", "annotation", "star"],
+        ["model", "image", "name", "tags", "folders", "url", "annotation", "star"],
         ["name"],
     ),
     "edit": (
@@ -85,11 +94,19 @@ def dispatch(action, params):
     writer.check(set(params) <= set(allowed) and set(required) <= set(params), "请检查输入字段")
     data = Input.model_validate(params).model_dump(exclude_unset=True)
     writer.check(all(len(t) <= 100 for t in data.get("tags", [])), "标签过长")
+    if action == "vision_models":
+        return {"models": vision.models()}
+    writer.check(ROOT == parser._get_active_vault_root().resolve(), "图库已切换")
+    if action == "autotag":
+        return vision.autotag(ROOT, BACKUP, data)
     raw = None
     if action == "add":
         image = data.pop("image", "")
         raw = base64.b64decode(image, validate=True) if image else fetch_image(data.get("url", ""))
-    writer.check(ROOT == parser._get_active_vault_root().resolve(), "图库已切换")
+        if "model" in data:
+            tags = vision.suggest(raw, data.pop("model"))
+            data["tags"] = list(dict.fromkeys(data.get("tags", []) + tags))
+            writer.check(len(data["tags"]) <= 100, "标签总数超过 100")
     return writer.execute(ROOT, BACKUP, action, data, raw)
 
 
@@ -141,7 +158,7 @@ async def mcp(req: Request):
         result = {
             "protocolVersion": ver if ver in ("2025-03-26", "2025-06-18", "2025-11-25") else "2025-06-18",
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "eagle-studio", "version": "1.1.0"},
+            "serverInfo": {"name": "eagle-studio", "version": "2.0.0"},
         }
     elif method == "ping":
         result = {}
@@ -158,7 +175,7 @@ async def mcp(req: Request):
                         "required": required,
                         "additionalProperties": False,
                     },
-                    "annotations": {"readOnlyHint": key in ("get", "search")},
+                    "annotations": {"readOnlyHint": key in ("get", "search", "vision_models")},
                 }
                 for key, (desc, fields, required) in TOOLS.items()
             ]

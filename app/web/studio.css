@@ -20,3 +20,8 @@
 html[data-theme=dark] .ev-studio {color-scheme:dark}
 html[data-theme=light] .ev-studio {color-scheme:light}
 @media(max-width:768px){.toolbar>.ev-add{padding:6px 9px;min-height:35px;order:1;position:relative;z-index:2}}
+.ev-studio .ev-vision {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:12px;border:1px solid #6689cc60;border-radius:10px}
+.ev-vision :is(select,small,.auto,#evSuggest) {grid-column:1/-1}
+.ev-studio .ev-vision .auto {display:flex;align-items:center;gap:8px}
+.ev-studio #evAuto {width:18px;height:18px}
+.ev-studio[data-mode=folder] .ev-vision,.ev-studio[data-mode=edit] .ev-vision .auto,.ev-studio[data-mode=add] #evSuggest {display:none}

@@ -119,3 +119,66 @@ def test_external_change_blocks_write(library):
     path.write_text(path.read_text() + " ")
     with pytest.raises(ValueError, match="外部图库"):
         studio.dispatch("add", library)
+
+
+@pytest.fixture
+def mock_vision(monkeypatch):
+    from app.api import vision
+
+    calls = []
+
+    def fake_gateway(method, endpoint, **kwargs):
+        if endpoint == "models":
+            return {"data": [{"id": "test-vision"}]}
+        assert method == "POST" and endpoint == "chat/completions"
+        payload = kwargs["json"]
+        assert payload["model"] == "test-vision"
+        calls.append(payload)
+        return {"choices": [{"message": {"content": '{"tags":["配色","绿","绿","<bad>"]}'}}]}
+
+    monkeypatch.setattr(vision, "gateway", fake_gateway)
+    return calls
+
+
+def test_autotag_preview_and_merge(library, mock_vision):
+    row = studio.dispatch("add", dict(**library, tags=["人工"], annotation="private note"))
+    assert not mock_vision
+    args = {"id": row["id"], "model": "test-vision"}
+    assert studio.dispatch("vision_models", {})["models"] == ["test-vision"]
+    result = studio.dispatch("autotag", args)
+    assert result["suggestions"] == ["配色", "绿"] and not result["applied"]
+    assert parser.get_item(row["id"]).tags == ["人工"]
+    assert "private note" not in str(mock_vision)
+    studio.dispatch("autotag", dict(**args, apply=True))
+    parser.load_vault()
+    assert parser.get_item(row["id"]).tags == ["人工", "配色", "绿"]
+
+
+def test_autotag_import(library, mock_vision):
+    out = studio.dispatch("add", dict(**library, model="test-vision", tags=["人工"]))
+    assert out["tags"] == ["人工", "配色", "绿"]
+    content = mock_vision[0]["messages"][0]["content"]
+    image = content[1]["image_url"]["url"]
+    assert image.startswith("data:image/jpeg;base64,")
+    with Image.open(io.BytesIO(base64.b64decode(image.split(",")[1]))) as im:
+        assert max(im.size) <= 1024 and not im.getexif()
+
+
+def test_bad_model_or_image(library, mock_vision):
+    for model in ("", "not-in-list"):
+        with pytest.raises(ValueError):
+            studio.dispatch("add", dict(**library, model=model))
+    with pytest.raises(ValueError):
+        studio.dispatch("autotag", {"id": "missing", "model": "test-vision"})
+    assert not mock_vision and parser.get_all_items() == []
+
+
+def test_invalid_suggestions_do_not_write(library, monkeypatch):
+    from app.api import vision
+
+    row = studio.dispatch("add", dict(**library, tags=["keep"]))
+    monkeypatch.setattr(vision, "models", lambda: ["test-vision"])
+    monkeypatch.setattr(vision, "gateway", lambda *a, **kw: {"choices": []})
+    with pytest.raises(ValueError):
+        studio.dispatch("autotag", {"id": row["id"], "model": "test-vision", "apply": True})
+    assert parser.get_item(row["id"]).tags == ["keep"]
