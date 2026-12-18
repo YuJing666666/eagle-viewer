@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Form
 from pydantic import BaseModel
+from app.api import studio
 from fastapi.responses import FileResponse, Response, RedirectResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
@@ -130,6 +131,9 @@ class SecurityHeadersMiddleware:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if studio.ENABLED:
+        with studio.writer.locked(studio.ROOT, studio.BACKUP):
+            pass
     try:
         load_vault()
     except Exception:
@@ -143,11 +147,17 @@ app = FastAPI(title="Eagle Vault Viewer", description="Read-only viewer for Eagl
 if VIEWER_PASSWORD or VIEWER_API_TOKEN:
     app.add_middleware(AuthMiddleware)
 if VIEWER_PASSWORD:
-    app.add_middleware(SessionMiddleware, secret_key=VIEWER_SECRET_KEY or "eagle-viewer-session")
+    app.add_middleware(
+        SessionMiddleware,
+        session_cookie="eagle_studio" if studio.ENABLED else "session",
+        secret_key=VIEWER_SECRET_KEY or "eagle-viewer-session",
+    )
 app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(folders_router)
 app.include_router(items_router)
+if studio.ENABLED:
+    app.include_router(studio.router)
 
 
 @app.get("/health")
@@ -161,7 +171,8 @@ def api_info():
         "name": "Eagle Vault Viewer",
         "version": APP_VERSION,
         "apiVersion": 1,
-        "features": ["browse", "search", "preview", "download", "bearerAuth", "protectedFolders"],
+        "features": ["browse", "search", "preview", "download", "bearerAuth", "protectedFolders"]
+        + (["studio"] if studio.ENABLED else []),
         "auth": {"session": bool(VIEWER_PASSWORD), "bearer": bool(VIEWER_API_TOKEN)},
     }
 

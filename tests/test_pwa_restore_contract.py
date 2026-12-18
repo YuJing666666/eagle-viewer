@@ -16,6 +16,8 @@ DESKTOP_STYLE_ASSETS = (
     "styles-mobile-actions.css",
     "styles-formats.css",
     "styles-polish.css",
+    "eagle-native.css",
+    "studio.css",
 )
 RENDER_ASSETS = (
     "render.js",
@@ -61,6 +63,7 @@ def test_static_shell_uses_one_asset_revision():
         "core.js",
         "api.js",
         "bootstrap.js",
+        "studio.js",
     )
     for asset in desktop_assets:
         versioned = f"/static/{asset}?v={rev}"
@@ -85,6 +88,7 @@ def test_desktop_asset_order_preserves_cascade_and_classic_script_dependencies()
         "api.js",
         *INTERACTION_ASSETS,
         "bootstrap.js",
+        "studio.js",
     ]
     for asset in (*DESKTOP_STYLE_ASSETS, *RENDER_ASSETS, *INTERACTION_ASSETS):
         assert (ROOT / "app" / "web" / asset).is_file()
@@ -166,12 +170,16 @@ def test_collection_payload_omits_notes_until_detail_is_opened():
     assert "fetchItemDetail(item.id)" in inspector
 
 
-def test_collection_file_click_defaults_to_floating_preview():
+def test_collection_preview_honors_inspector_and_double_click():
     collection = read("app/web/render-collection.js")
 
     assert "if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);" in collection
     assert "else window.open(fileUrl, '_blank');" in collection
-    assert collection.count("renderModule.openInspector(item);") == 0
+    assert "prefs.clickBehavior === 'preview'" in collection
+    assert "card.ondblclick = function" in collection
+    assert collection.count("renderModule.openInspector(item);") == collection.count(
+        "isInspectorPanelOpen()) renderModule.openInspector(item);"
+    ) > 0
     assert "card.addEventListener('dblclick'" not in collection
 
 
@@ -224,11 +232,12 @@ def test_navigation_exposes_only_basic_product_surfaces():
         assert f'id="{element_id}"' in index
 
 
-def test_layout_preferences_are_limited_to_grid_and_list():
+def test_layout_preferences_support_justified_grid_and_list():
     api = read("app/web/api.js")
     interactions = read_web_assets(INTERACTION_ASSETS)
-    assert "stored === 'list' ? 'list' : 'grid'" in api
-    assert "['grid', 'list'].indexOf(mode)" in interactions
+    assert "if (stored === 'list') return 'list';" in api
+    assert "if (stored === 'justified') return 'justified';" in api
+    assert "['grid', 'justified', 'list'].indexOf(mode)" in interactions
 
 
 def test_search_is_plain_keyword_search():
@@ -286,7 +295,8 @@ def test_removed_viewer_state_contract_is_absent():
 def test_removed_backend_endpoints_are_not_registered():
     folders_api = read("app/api/folders.py")
     items_api = read("app/api/items.py")
-    for route in ("smart-folders", "library/stats", "duplicates", "palettes", "random"):
+    assert '@router.get("/smart-folders/{smart_folder_id}/items")' in folders_api
+    for route in ("library/stats", "duplicates", "palettes", "random"):
         assert route not in folders_api
     assert "/similar" not in items_api
     assert "/document-preview" not in items_api
@@ -411,8 +421,8 @@ def test_mobile_shell_paints_viewport_tail_for_home_and_preview():
     css = read("app/web/mobile.css")
     shell_rules = css.split("@media (display-mode: standalone)", 1)[0]
     assert "html { background:var(--bg2); }" in shell_rules
-    assert "html.pv-open { background:#0d0c0b; }" in shell_rules
-    assert "html.pv-open body { background:#0d0c0b; }" in shell_rules
+    assert "html.pv-open { background:#0e0e0f; }" in shell_rules
+    assert "html.pv-open body { background:#0e0e0f; }" in shell_rules
 
 
 def test_mobile_app_paints_large_tail_without_clipping_tabs():

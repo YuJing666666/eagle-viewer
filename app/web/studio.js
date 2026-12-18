@@ -1,0 +1,147 @@
+(() => {
+  'use strict';
+  const host = document.querySelector('.toolbar-right, #tabs');
+  if (!host) return;
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'ev-add';
+  open.textContent = '＋ 录入';
+  open.title = '添加素材或编辑所选图片';
+  const dlg = document.createElement('dialog');
+  dlg.className = 'ev-studio';
+  dlg.innerHTML = `
+    <form>
+      <header><div><small>EAGLE STUDIO 1.1 / 素材管理</small><h2>录入与整理</h2></div>
+        <button type="button" aria-label="关闭" class="close">×</button></header>
+      <section class="modes"><button type="button" data-mode="add">添加图片</button>
+        <button type="button" data-mode="edit">编辑素材</button><button type="button" data-mode="folder">文件夹</button></section>
+      <label class="choose">选择、拖入或粘贴图片<input type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif">
+        <small>支持批量添加 · 每张最大 16 MiB</small></label>
+      <label class="pick">选择素材<input type="search" placeholder="按名称、标签或备注搜索"><select id="evItem"></select></label>
+      <label class="rename">操作对象<select id="evTarget"></select></label>
+      <label class="naming">名称<input id="evName" maxlength="120" placeholder="留空使用图片文件名"></label>
+      <label class="source">来源网址<input type="url" placeholder="未选择本地图片时，填写 HTTPS 图片直链"></label>
+      <label class="destination">文件夹<select multiple size="3" id="evFolder"></select><small>可多选，留空表示未分类</small></label>
+      <label class="tagging">标签<input id="evTags" placeholder="用逗号分隔，如 秋冬，针织"></label>
+      <label class="rating">评分<select id="evStar"><option value="0">未评分</option></select></label>
+      <label class="notes">备注<textarea rows="2" maxlength="12000"></textarea></label>
+      <output aria-live="polite"></output>
+      <footer><button type="button" class="done">完成并刷新</button><button class="save">保存</button></footer>
+    </form>`;
+  const $ = s => dlg.querySelector(s);
+  let mode, files = [], dirty = false, busy = false, sequence = 0;
+  const msg = text => { $('output').textContent = text; };
+  async function send(action, data) {
+    const r = await fetch('/api/studio/' + action, {method:'POST', headers:{'Content-Type':'application/json','X-Eagle-Studio':'1'},body:JSON.stringify(data)});
+    if (!r.ok) throw new Error((await r.json().catch(()=>({}))).detail || '操作失败，请检查登录状态');
+    return r.json();
+  }
+  function options(select, list) {
+    select.replaceChildren(...list.map(i => new Option(i.name, i.id)));
+  }
+  function choose(list) {
+    files = Array.from(list);
+    $('.choose small').textContent = files.length ? files.length + ' 张 · ' + files[0].name : '支持批量添加 · 每张最大 16 MiB';
+  }
+  async function fill() {
+    const id = $('#evItem').value;
+    $('.save').disabled = !id;
+    if (!id) return;
+    const v = await send('get',{id});
+    if (mode !== 'edit' || $('#evItem').value !== id) return;
+    $('#evTags').value = v.tags.join('，');
+    $('#evStar').value = v.star;
+    $('textarea').value = v.annotation;
+    $('[type=url]').value = v.url;
+    for (const o of $('#evFolder').options) o.selected = v.folders.includes(o.value);
+  }
+  async function list() {
+    const ticket = ++sequence;
+    const data = await send('search',{query:$('[type=search]').value});
+    if (ticket !== sequence) return;
+    const selected = window.EagleViewer?.state?.selectedIds;
+    const id = selected?.size === 1 && !$('[type=search]').value ? Array.from(selected)[0] : '';
+    if (id && !data.items.some(i=>i.id===id)) data.items.unshift(await send('get',{id}));
+    options($('#evItem'),data.items);
+    if (id) $('#evItem').value=id;
+    options($('#evFolder'),data.folders);
+    options($('#evTarget'),[{id:'',name:'新建顶层文件夹'},...data.folders.map(f=>({id:f.id,name:'重命名 · '+f.name}))]);
+    if (mode==='edit') await fill();
+  }
+  async function switchMode(next) {
+    if (busy) return;
+    mode=next;
+    $('form').reset();
+    choose([]);
+    msg('');
+    dlg.dataset.mode=mode;
+    dlg.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+    $('.save').disabled=true;
+    try { await list(); $('.save').disabled=mode==='edit'&&!$('#evItem').value; } catch(e) { msg(e.message); }
+  }
+  function encode(file) {
+    if (file.size>16777216) throw new Error('图片超过 16 MiB');
+    return new Promise((resolve,reject)=>{
+      const r=new FileReader();
+      r.onload=()=>resolve(r.result.split(',')[1]);
+      r.onerror=()=>reject(new Error('读取失败'));
+      r.readAsDataURL(file);
+    });
+  }
+  $('form').onsubmit=async e=>{
+    e.preventDefault();
+    if (busy) return;
+    busy=true;
+    $('.save').disabled=true;
+    const name=$('#evName').value.trim();
+    const fields={tags:$('#evTags').value.split(/[,，]/).map(t=>t.trim()).filter(Boolean),
+      folders:Array.from($('#evFolder').selectedOptions,o=>o.value),star:Number($('#evStar').value),
+      annotation:$('textarea').value,url:$('[type=url]').value.trim()};
+    let added=0, duplicates=0;
+    try {
+      if (mode==='folder') {
+        await send('folder',{name,id:$('#evTarget').value});
+        dirty=true;
+        await list();
+        msg('文件夹已保存');
+      } else if (mode==='edit') {
+        await send('edit',{...fields,id:$('#evItem').value});
+        dirty=true;
+        msg('素材已更新');
+      } else {
+        if (!files.length&&!fields.url) throw new Error('请选择图片或填写图片直链');
+        for (const f of files.length ? files : [null]) {
+          msg('正在录入 · '+(added+duplicates+1)+' / '+(files.length||1));
+          const result=await send('add',{...fields,name:name||f?.name.replace(/\.[^.]+$/,'')||'Image',image:f?await encode(f):''});
+          if (result.duplicate) duplicates++; else { added++; dirty=true; }
+        }
+        msg('已添加 '+added+' 张，跳过重复 '+duplicates+' 张');
+        choose([]);
+        $('[type=file]').value='';
+      }
+    } catch(err) { msg((added?'已保存 '+added+' 张。':'')+err.message); }
+    finally { busy=false; $('.save').disabled=false; }
+  };
+  for (let i=1;i<=5;i++) $('#evStar').add(new Option('★'.repeat(i),i));
+  for (const b of dlg.querySelectorAll('[data-mode]')) b.onclick=()=>switchMode(b.dataset.mode);
+  $('[type=file]').onchange=e=>choose(e.target.files);
+  $('#evItem').onchange=()=>fill().catch(e=>msg(e.message));
+  $('[type=search]').oninput=()=>list().catch(e=>msg(e.message));
+  dlg.ondragover=e=>e.preventDefault();
+  dlg.ondrop=e=>{e.preventDefault();if(mode==='add') choose(e.dataTransfer.files);};
+  dlg.onpaste=e=>{if(mode==='add'&&e.clipboardData.files.length){e.preventDefault();choose(e.clipboardData.files);}};
+  dlg.onkeydown=e=>e.stopPropagation();
+  dlg.oncancel=e=>{if(busy)e.preventDefault();};
+  $('.close').onclick=$('.done').onclick=()=>{if(!busy)dlg.close();};
+  dlg.onclose=()=>{if(dirty) location.reload();};
+  open.onclick=()=>{dlg.showModal();switchMode(window.EagleViewer?.state?.selectedIds?.size===1?'edit':'add');};
+  fetch('/api/info').then(r=>r.json()).then(info=>{
+    if (!info.features?.includes('studio')) return;const narrow = matchMedia('(max-width:768px)');
+    function place() {
+      if (host.classList.contains('toolbar-right') && narrow.matches) host.before(open);
+      else host.prepend(open);
+    }
+    place();
+    narrow.addEventListener('change',place);
+    document.body.append(dlg);}).catch(()=>{});
+})();

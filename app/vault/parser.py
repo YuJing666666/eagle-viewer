@@ -245,7 +245,32 @@ def switch_library(library_id: str) -> dict[str, Any]:
     }
 
 
-def _source_revision(deep: bool = False) -> str:
+_item_stamps: dict[str, bytes] = {}
+
+
+def _stamp(label: str, path: Path) -> bytes:
+    try:
+        stat = path.stat()
+        value = f"{label}\0{stat.st_mtime_ns}\0{stat.st_size}\n"
+    except OSError:
+        value = f"{label}\0missing\n"
+    return value.encode("utf-8", errors="surrogatepass")
+
+
+def _write_revision(item_id: str | None) -> str:
+    root = _get_active_vault_root()
+    if item_id:
+        label = item_id + ".info"
+        _item_stamps[label] = _stamp(label, root / "images" / label / "metadata.json")
+    digest = hashlib.sha256()
+    digest.update(_stamp("library", root / "metadata.json"))
+    digest.update(_stamp("images", root / "images"))
+    for name in sorted(_item_stamps):
+        digest.update(_item_stamps[name])
+    return digest.hexdigest()[:24]
+
+
+def _source_revision(deep: bool = False, remember: bool = False) -> str:
     """Return a read-only fingerprint of the mounted Eagle library.
 
     The shallow form is intentionally cheap enough for foreground polling. The
@@ -256,13 +281,14 @@ def _source_revision(deep: bool = False) -> str:
     images_dir = root / "images"
     digest = hashlib.sha256()
 
+    if remember:
+        _item_stamps.clear()
+
     def add_stat(label: str, path: Path) -> None:
-        try:
-            stat = path.stat()
-            value = f"{label}\0{stat.st_mtime_ns}\0{stat.st_size}\n"
-        except OSError:
-            value = f"{label}\0missing\n"
-        digest.update(value.encode("utf-8", errors="surrogatepass"))
+        stamp = _stamp(label, path)
+        if remember and label.endswith(".info"):
+            _item_stamps[label] = stamp
+        digest.update(stamp)
 
     add_stat("library", root / "metadata.json")
     add_stat("images", images_dir)
@@ -483,7 +509,7 @@ def _nonnegative_float(value: Any) -> float:
         return 0.0
 
 
-def _load_items(locked_folder_ids: set[str]) -> tuple[dict[str, ItemInfo], dict[str, list[ItemInfo]], dict[str, int]]:
+def _load_items(locked_folder_ids: set[str], item_id: str | None = None) -> tuple[dict[str, ItemInfo], dict[str, list[ItemInfo]], dict[str, int]]:
     active_root = _get_active_vault_root()
     images_dir = active_root / "images"
     vault_root = active_root.resolve()
@@ -504,7 +530,8 @@ def _load_items(locked_folder_ids: set[str]) -> tuple[dict[str, ItemInfo], dict[
 
     # Sorted traversal keeps index order deterministic across filesystems
     # (APFS vs ext4 enumerate directories differently).
-    for subdir in sorted(images_dir.iterdir(), key=lambda entry: entry.name):
+    entries = [images_dir / f"{item_id}.info"] if item_id else sorted(images_dir.iterdir(), key=lambda entry: entry.name)
+    for subdir in entries:
         if not subdir.is_dir() or not subdir.name.endswith(".info"):
             continue
         stats["info_dirs"] += 1
@@ -877,7 +904,18 @@ def _build_smart_folder_index(
     return by_id, items_by_sf, counts
 
 
+def refresh_written_item(item_id: str | None) -> None:
+    """Rebuild derived indexes from RAM, reading only the changed item from disk."""
+    with _load_lock:
+        _publish_vault(True, item_id)
+
+
 def load_vault() -> None:
+    with _load_lock:
+        _publish_vault(False, None)
+
+
+def _publish_vault(incremental: bool, item_id: str | None) -> None:
     """Load vault from disk and populate global cache."""
     global _folder_tree, _folder_by_id, _smart_folder_tree, _smart_folders_by_id, _items_by_smart_folder, _smart_folder_counts
     global _items_by_id, _items_by_folder, _items_by_tag, _tag_summary, _folder_counts, _folder_path_cache, _sort_cache, _locked_folder_ids, _last_load_stats, _loaded
@@ -889,7 +927,22 @@ def load_vault() -> None:
     folder_tree = _build_folder_tree(folders_data, locked_folder_ids)
     folder_by_id: dict[str, FolderNode] = {}
     _collect_folder_by_id(folder_tree, folder_by_id)
-    items_by_id, items_by_folder, load_stats = _load_items(locked_folder_ids)
+    incremental = incremental and _loaded and locked_folder_ids == _locked_folder_ids
+    if incremental:
+        items_by_id = _items_by_id.copy()
+        if item_id:
+            updated, _, _ = _load_items(locked_folder_ids, item_id)
+            if item_id not in updated:
+                raise ValueError("无法从原生库读回素材")
+            items_by_id[item_id] = updated[item_id]
+        items_by_folder = {}
+        for item in items_by_id.values():
+            for folder_id in item.folders:
+                items_by_folder.setdefault(folder_id, []).append(item)
+        load_stats = {k: v for k, v in _last_load_stats.items() if k.startswith("skipped_")}
+        load_stats["loaded_items"] = len(items_by_id)
+    else:
+        items_by_id, items_by_folder, load_stats = _load_items(locked_folder_ids)
     items_by_tag, tag_summary = _build_tag_index(items_by_id)
     folder_counts = _compute_folder_counts(folder_tree, items_by_folder)
     smart_folder_tree = _build_smart_folder_tree(lib.get("smartFolders", []))
@@ -938,7 +991,7 @@ def load_vault() -> None:
             "loadedAt": int(time.time() * 1000),
             "vaultRoot": str(active_root),
             "libraryName": _library_name_for_path(active_root),
-            "sourceRevision": _source_revision(deep=True),
+            "sourceRevision": _write_revision(item_id) if incremental else _source_revision(deep=True, remember=True),
             "sourceShallowRevision": _source_revision(deep=False),
         }
         _loaded = True

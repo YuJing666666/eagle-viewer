@@ -69,7 +69,7 @@ def test_security_headers_are_applied_to_health_and_static_pages():
 
 def test_login_brand_assets_are_public_when_password_enabled(monkeypatch):
     monkeypatch.setattr(main, "VIEWER_PASSWORD", "secret")
-    client = TestClient(main.app)
+    client = TestClient(AuthMiddleware(main.app))
 
     for asset in ("/static/eagle-app-icon.png", "/static/favicon.png", "/manifest.json"):
         res = client.get(asset, follow_redirects=False)

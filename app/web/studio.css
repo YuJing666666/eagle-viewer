@@ -1,0 +1,22 @@
+.ev-add,.ev-studio button {font:inherit;cursor:pointer;border:none;border-radius:9px;padding:9px 13px;white-space:nowrap;color:inherit;background:rgba(126,136,154,.13)}
+.ev-add,.ev-studio button.save,.ev-studio button[aria-pressed=true] {background:#3267ce;color:white}
+.ev-add {font-size:13px;font-weight:600;flex-shrink:0}
+.ev-studio {color-scheme:light dark;background:Canvas;color:CanvasText;width:min(470px,94vw);border:1px solid #8884;border-radius:19px;box-shadow:0 18px 80px #0004;padding:0;margin:auto;max-height:92dvh;overflow:auto;font:14px/1.5 system-ui}
+.ev-studio::backdrop {background:#10182477;backdrop-filter:blur(4px)}
+.ev-studio form {padding:22px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.ev-studio header,.ev-studio footer,.ev-studio .modes {display:flex;justify-content:space-between;align-items:center;gap:6px}
+.ev-studio h2 {font-size:21px;margin:2px 0}
+.ev-studio small {opacity:.72;font-size:12px}
+.ev-studio label {display:grid;gap:5px;text-align:left}
+.ev-studio input,.ev-studio select,.ev-studio textarea {box-sizing:border-box;width:100%;min-width:0;padding:9px;font:inherit;color:inherit;background:transparent;border:1px solid #8894;border-radius:8px}
+.ev-studio option {color:CanvasText;background:Canvas}
+.ev-studio .choose {padding:15px;border:1px dashed #5390d9;text-align:center;border-radius:10px;background:#5797ef0d;cursor:pointer}
+.ev-studio .choose input {border:0}
+.ev-studio .modes button {flex:1;padding-inline:4px}
+.ev-studio output {overflow-wrap:anywhere;color:#5485d7}
+.ev-studio button:disabled {opacity:.55}
+.ev-studio:not([data-mode=add]) .choose,.ev-studio:not([data-mode=edit]) .pick,.ev-studio:not([data-mode=folder]) .rename,.ev-studio[data-mode=edit] .naming,.ev-studio[data-mode=folder] label:not(.rename,.naming) {display:none}
+@media(max-width:600px){.ev-studio form{padding:15px}.ev-studio input,.ev-studio textarea{font-size:16px}.ev-studio button{min-height:40px}#tabs .ev-add{margin:auto 3px;padding:9px 6px}}
+html[data-theme=dark] .ev-studio {color-scheme:dark}
+html[data-theme=light] .ev-studio {color-scheme:light}
+@media(max-width:768px){.toolbar>.ev-add{padding:6px 9px;min-height:35px;order:1;position:relative;z-index:2}}

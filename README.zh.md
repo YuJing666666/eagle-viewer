@@ -187,3 +187,7 @@ Eagle 库目录应包含：
 ## License
 
 [MIT](LICENSE) © 2026 hanops
+
+## Eagle Studio 1.1（可选）
+
+默认仍以只读模式运行。扩展支持 Eagle 4 单库写入、浏览器录入和 MCP。启用前请阅读[部署与验收说明](docs/studio.md)。
