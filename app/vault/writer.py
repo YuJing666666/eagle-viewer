@@ -64,6 +64,10 @@ def verify_path(root, rel):
 
 def restore(root, job):
     plan = load(job / "pending")
+    for src, dest in reversed(plan.get("moves", [])):
+        original, renamed = verify_path(root, src), verify_path(root, dest)
+        if not original.exists():
+            os.rename(renamed, original)
     for rel in plan["existing"]:
         atomic(verify_path(root, rel), (job / rel).read_bytes())
     for rel in plan["absent"]:
@@ -88,10 +92,10 @@ def locked(root, backup):
             yield
 
 
-def commit(root, backup, changes, new=None):
+def commit(root, backup, changes, new=None, moves=()):
     job = backup / str(time.time_ns())
     job.mkdir()
-    plan = {"existing": [], "absent": [], "new": new[0] if new else None}
+    plan = {"moves": moves, "existing": [], "absent": [], "new": new[0] if new else None}
     for rel in changes:
         path = verify_path(root, rel)
         if path.exists():
@@ -111,11 +115,14 @@ def commit(root, backup, changes, new=None):
     try:
         if new:
             os.rename(stage, target)
+        for src, dest in moves:
+            check(not verify_path(root, dest).exists(), "同名文件已存在")
+            os.rename(verify_path(root, src), verify_path(root, dest))
         for rel, value in changes.items():
             atomic(root / rel, encoded(value))
-        changed_id = Path(new[0]).stem if new else next(
-            (Path(rel).parent.stem for rel in changes if rel.startswith("images/")), None
-        )
+        changed_id = Path(new[0]).stem if new else [
+            Path(rel).parent.stem for rel in changes if rel.startswith("images/")
+        ]
         parser.refresh_written_item(changed_id)
         if new:
             check(parser.get_item(Path(new[0]).stem) is not None, "写入后无法读取，已回滚")
@@ -151,7 +158,11 @@ def image_parts(raw):
             thumb.thumbnail((512, 512))
             out = io.BytesIO()
             thumb.convert("RGB" if ext == "jpg" else "RGBA").save(out, format=im.format)
-            return ext, size, out.getvalue()
+            palette = thumb.convert("RGB").quantize(colors=5)
+            rgb = palette.getpalette()
+            colors = [dict(color=rgb[i*3:i*3+3], ratio=count/(palette.width*palette.height))
+                      for count, i in sorted(palette.getcolors(), reverse=True)]
+            return ext, size, out.getvalue(), colors
     except (Image.DecompressionBombError, UnidentifiedImageError, OSError, SyntaxError) as e:
         raise ValueError("无法解码图片") from e
 
@@ -196,7 +207,7 @@ def execute(root, backup, action, data, raw=None):
         new = None
         changes = {}
         if action == "add":
-            ext, (w, h), thumb = image_parts(raw)
+            ext, (w, h), thumb, colors = image_parts(raw)
             digest = hashlib.sha256(raw).hexdigest()
             for v in parser.get_all_items():
                 if v.size == len(raw) and hashlib.sha256(Path(v.main_file_path).read_bytes()).hexdigest() == digest:
@@ -221,7 +232,7 @@ def execute(root, backup, action, data, raw=None):
                 url="",
                 annotation="",
                 star=0,
-                palettes=[],
+                palettes=colors,
             )
         else:
             check(action in ("get", "edit") and re.fullmatch(r"[a-zA-Z0-9_-]+", item_id), "无效操作或编号")

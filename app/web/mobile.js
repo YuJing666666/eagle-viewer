@@ -32,7 +32,7 @@
       loadFailed: '加载失败：{error}', connectedChanged: '已连接 · 远程有变更',
       connected: '已连接', disconnected: '未连接', statusUnknown: '连接状态未知', vault: 'Eagle 资源库',
       items: '素材', foldersLabel: '文件夹', tags: '标签',
-      searchPlaceholder: '搜索名称、标签或备注…', recent: '最近添加',
+      searchPlaceholder: '搜索名称、标签或备注…', recent: '全部素材 · 最近修改',
       locked: '该文件夹被 Eagle 锁定，无法在远程查看',
       subfolders: '子文件夹', noFolders: '没有文件夹',
       searchStart: '输入关键词开始搜索', searchFailed: '搜索失败：{error}',
@@ -54,7 +54,7 @@
       loadFailed: 'Could not load: {error}', connectedChanged: 'Connected · Remote changes',
       connected: 'Connected', disconnected: 'Disconnected', statusUnknown: 'Connection unknown', vault: 'Eagle Vault',
       items: 'Items', foldersLabel: 'Folders', tags: 'Tags',
-      searchPlaceholder: 'Search name, tags, or notes…', recent: 'Recently added',
+      searchPlaceholder: 'Search name, tags, or notes…', recent: 'All assets · Recently modified',
       locked: 'This folder is locked in Eagle and cannot be viewed remotely.',
       subfolders: 'Subfolders', noFolders: 'No folders',
       searchStart: 'Enter a keyword to search', searchFailed: 'Search failed: {error}',
@@ -330,7 +330,7 @@
     status(deep) { return API.json('/api/library/status?deep=' + (deep ? 'true' : 'false')); },
     tree() { return API.json('/api/tree'); },
     folderItems(id, offset) { return API.json('/api/folders/' + encodeURIComponent(id) + '/items?offset=' + (offset || 0) + '&limit=120'); },
-    recent() { return API.json('/api/items?sort=mtime&dir=desc&limit=24'); },
+    recent(offset=0) { return API.json('/api/items?sort=mtime&dir=desc&limit=24&offset='+offset); },
     search(q, offset, signal) { return API.json('/api/search?q=' + encodeURIComponent(q) + '&offset=' + (offset || 0) + '&limit=120', signal ? { signal: signal } : undefined); },
     async reload() {
       const res = await fetch('/api/library/reload', { method: 'POST', credentials: 'same-origin' });
@@ -353,7 +353,7 @@
       ? '<img class="im" data-id="' + esc(it.id) + '" data-thumb="/api/items/' + it.id + '/thumbnail" style="' + ar + '" alt="' + esc(it.name) + '" onerror="this.classList.add(\'is-missing\')">'
       : '<div class="mobile-file-tile"><i></i><i></i><i></i></div>';
     const previewable = imageExt || isVideoExt(ext) || normExt(ext) === 'pdf';
-    return '<button type="button" class="th' + (previewable ? '' : ' is-download-only') + '" data-idx="' + idx + '" data-previewable="' + previewable + '" data-kind="' + (imageExt ? 'image' : 'file') + '" data-ext="' + esc(ext.toLowerCase()) + '">' +
+    return '<button type="button" data-asset="' + esc(it.id) + '" class="th' + (previewable ? '' : ' is-download-only') + '" data-idx="' + idx + '" data-previewable="' + previewable + '" data-kind="' + (imageExt ? 'image' : 'file') + '" data-ext="' + esc(ext.toLowerCase()) + '">' +
       media +
       '<span class="ext">' + esc(ext) + '</span>' +
       '<span class="nm">' + esc(it.name) + '</span>' +
@@ -419,6 +419,7 @@
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.1A8.5 8.5 0 0 1 9.9 3.6 8.5 8.5 0 1 0 20.4 14.1Z"/></svg>';
     html += '<span class="top-spacer"></span><button class="theme" id="themeBtn" aria-label="' + esc(themeLabel) + '" title="' + esc(themeLabel) + '">' + themeIcon + '</button><button class="lang" id="langBtn" aria-label="' + esc(tr('language')) + '">' + esc(tr('language')) + '</button>';
     topbar.innerHTML = html;
+    window.mountTouchSelection?.();
     const bb = topbar.querySelector('#backBtn');
     if (bb) bb.onclick = () => {
       if (S.view === 'status') { S.view = 'library'; setTabActive('library'); renderLibrary(); }
@@ -466,6 +467,14 @@
     scrollTop();
   }
 
+  window.refreshTouchGallery = async () => {
+    const offset = view.scrollTop;
+    if (S.view === 'folders') await renderFolders();
+    else if (S.view === 'search') await doSearch(true);
+    else await renderLibrary();
+    view.scrollTop = offset;
+  };
+
   // ---------- 首页（LIBRARY） ----------
   async function renderLibrary(token = S.viewGeneration) {
     renderTop();
@@ -496,6 +505,30 @@
     S.currentGallery = S.recents;
     bindThumbs(viewBody);
     hydrateThumbs(viewBody);
+    if (recent.hasMore) {
+      const more = document.createElement('button');
+      more.className = 'org-more';
+      more.textContent = '加载更多 · '+S.recents.length+' / '+recent.total;
+      viewBody.append(more);
+      more.onclick = async () => {
+        more.disabled = true;
+        const offset = S.recents.length;
+        try {
+          const page = await API.recent(offset);
+          if (!more.isConnected || token !== S.viewGeneration) return;
+          const block = document.createElement('div');
+          block.className = 'mas';
+          block.innerHTML = page.items.map((item,i)=>thumbItem(item,offset+i)).join('');
+          S.recents.push(...page.items);
+          more.before(block);
+          bindThumbs(block);
+          hydrateThumbs(viewBody);
+          more.textContent = '加载更多 · '+S.recents.length+' / '+page.total;
+          if (!page.hasMore || !page.items.length) more.remove();
+        } catch { more.textContent = '加载失败，点击重试'; }
+        finally { more.disabled = false; }
+      };
+    }
     const si = document.getElementById('srchInput');
     si.addEventListener('keydown', e => { if (e.key === 'Enter') { S.searchQuery = si.value.trim(); switchTab('search'); } });
   }
@@ -619,6 +652,7 @@
       '<div class="search-results" id="searchMas"></div>' +
       '<div class="sentinel" id="searchSentinel" style="display:none"></div>' +
       '</div>';
+    window.mountTouchSearch?.();
     const input = document.getElementById('srchInput2');
     let t;
     input.addEventListener('input', () => {
@@ -781,6 +815,12 @@
   // ---------- 预览浮层 + 手势 ----------
   const g = { mode: null, pointers: new Map(), startX: 0, startY: 0, dx: 0, dy: 0, moved: false, t0: 0, lastTap: 0, scale: 1, baseScale: 1, pinchStart: 0 };
 
+  window.previewGalleryResults = (items, index) => {
+    const old = S.currentGallery;
+    S.currentGallery = items;
+    openPreview(index);
+    S.currentGallery = old;
+  };
   function openPreview(index) {
     S.preview.list = S.currentGallery;
     S.preview.index = index;
@@ -818,6 +858,7 @@
   function showPreviewItem() {
     const list = S.preview.list, i = S.preview.index, it = list[i];
     if (!it) return;
+    window.galleryTools?.remember(it.id);
     const token = ++S.preview.token;
     g.scale = 1;
     pvIndex.textContent = (i + 1) + ' / ' + list.length;

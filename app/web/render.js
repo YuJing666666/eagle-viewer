@@ -261,12 +261,19 @@ function openTagManager() {
   updateUrlFromState();
 }
 
+function pinnedTags() {
+  try { return new Set(JSON.parse(localStorage.getItem('ev-pinned-tags') || '[]')); }
+  catch { return new Set(); }
+}
+
 function renderTagManagerGroups() {
+  var pins = pinnedTags();
   var wrap = document.getElementById('tmGroupsWrap');
   if (!wrap) return;
   var allTags = (state.tagData || []).slice();
   var q = tagManagerQuery.trim().toLowerCase();
   var filtered = allTags.filter(function(t) {
+    if (tagManagerScope === 'pinned' && !pins.has(t.name)) return false;
     if (tagManagerScope === 'popular' && (t.count || 0) < 10) return false;
     if (q && String(t.name || '').toLowerCase().indexOf(q) < 0) return false;
     return true;
@@ -300,17 +307,26 @@ function renderTagManagerGroups() {
     html += '<div class="tm-grid">';
     list.forEach(function(t) {
       html +=
+        '<div class="org-tag"><button type="button" class="org-pin" aria-label="置顶标签" aria-pressed="' + pins.has(t.name) + '">' + (pins.has(t.name) ? '★' : '☆') + '</button>' +
         '<button type="button" class="tm-item" data-tm-tag="' + escapeHtml(t.name) + '" title="' + escapeHtml(t.name) + '">' +
           '<span class="tm-dot" aria-hidden="true"></span>' +
           '<span class="tm-name">' + escapeHtml(t.name) + '</span>' +
           '<span class="tm-count">(' + escapeHtml(String(t.count || 0)) + ')</span>' +
-        '</button>';
+        '</button></div>';
     });
     html += '</div></section>';
   });
   html += '</div>';
   wrap.innerHTML = html;
 
+  wrap.querySelectorAll('.org-pin').forEach(function(pin) {
+    pin.onclick = function() {
+      var tag = pin.nextElementSibling.dataset.tmTag;
+      if (pins.has(tag)) pins.delete(tag); else pins.add(tag);
+      localStorage.setItem('ev-pinned-tags', JSON.stringify(Array.from(pins)));
+      renderTagManagerGroups();
+    };
+  });
   wrap.querySelectorAll('.tm-item[data-tm-tag]').forEach(function(btn) {
     btn.onclick = function() {
       var tagName = btn.dataset.tmTag;
@@ -333,6 +349,7 @@ function renderTagManager() {
     '<div class="tag-manager">' +
       '<div class="tm-header">' +
         '<div class="tm-tabs">' +
+          '<button type="button" class="tm-tab' + (tagManagerScope === 'pinned' ? ' active' : '') + '" data-tm-scope="pinned">已置顶</button>' +
           '<button type="button" class="tm-tab' + (tagManagerScope === 'all' ? ' active' : '') + '" data-tm-scope="all">全部 <span>' + allTags.length + '</span></button>' +
           '<button type="button" class="tm-tab' + (tagManagerScope === 'popular' ? ' active' : '') + '" data-tm-scope="popular">常用标签 <span>' + popularCount + '</span></button>' +
         '</div>' +

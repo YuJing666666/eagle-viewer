@@ -44,3 +44,4 @@ class ItemInfo:
     # Paths (resolved by parser)
     main_file_path: str = ""   # absolute path to the main media file
     thumbnail_path: str = ""  # optional thumbnail for list view
+    colors: list = field(default_factory=list)

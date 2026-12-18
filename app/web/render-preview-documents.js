@@ -184,6 +184,7 @@ function addImagePreviewTools(overlay, img) {
 }
 
 async function previewItem(item, fileUrl) {
+  window.galleryTools?.remember(item.id);
   rememberFocusedItem(item);
   if (EagleViewer.modules.interactions && EagleViewer.modules.interactions.rememberViewedItem) {
     EagleViewer.modules.interactions.rememberViewedItem(item);

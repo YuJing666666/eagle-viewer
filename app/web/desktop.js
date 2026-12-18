@@ -198,6 +198,7 @@
     search.oninput = () => menu.querySelectorAll('button').forEach(b=>b.hidden=!matches(b.textContent,search.value.toLowerCase()));
     menu.prepend(search);
     if (studio) {
+      window.galleryTools.menu(menu,()=>targets(item.id));
       for (const [kind,name,key] of [['tag','快速打标','T'],['folder','添加至文件夹','F']]) {
         const b = button('',()=>{ closeDesktopContextMenu(); open(kind,targets(item.id)); });
         b.innerHTML = iconFolder()+'<span>'+name+'</span><kbd>'+key+'</kbd>';

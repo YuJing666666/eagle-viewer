@@ -97,9 +97,9 @@ def test_locked_folder(library):
 def test_delta_index_matches_full_reload(library, monkeypatch):
     original = parser._load_items
 
-    def single_only(locked, item_id=None):
+    def single_only(locked, item_id=None, deleted=None):
         assert item_id
-        return original(locked, item_id)
+        return original(locked, item_id, deleted)
 
     with monkeypatch.context() as ctx:
         ctx.setattr(parser, "_load_items", single_only)
@@ -240,3 +240,54 @@ def test_edit_old_record_without_source(library):
     parser.load_vault()
     updated = studio.dispatch("edit", {"id": row["id"], "tags": ["ok"]})
     assert updated["tags"] == ["ok"] and updated["url"] == ""
+
+
+def test_gallery_roundtrip(library):
+    from app.api.organize import run
+
+    root, backup = studio.ROOT, studio.BACKUP
+    key = studio.dispatch("add", library)["id"]
+    assert run(root, backup, dict(op="color", color="#99aa33"))["total"] == 1
+
+    def act(op, **kwargs):
+        row = dict(id=key, mtime=parser.get_item(key).mtime)
+        return run(root, backup, dict(op=op, items=[row], **kwargs))
+
+    act("tags", add=["棉", "夏季"])
+    act("tags", remove=["棉"], add=["夏季"])
+    item = parser.get_item(key)
+    assert item.tags == ["夏季"]
+    old = dict(id=key, mtime=item.mtime, name="衬衣 01")
+    run(root, backup, dict(op="rename", items=[old]))
+    assert (root / "images" / (key + ".info") / "衬衣 01.png").is_file()
+    with pytest.raises(ValueError):
+        run(root, backup, dict(op="trash", items=[old]))
+    act("trash")
+    assert not parser.get_item(key)
+    parser.load_vault()
+    row = run(root, backup, dict(op="bin"))["items"][0]
+    assert row["name"] == "衬衣 01"
+    run(root, backup, dict(op="restore", items=[dict(id=key, mtime=row["mtime"])]))
+    assert not parser.get_deleted_items()
+    assert parser.get_item(key).tags == ["夏季"]
+    assert not parser.get_library_status(deep=True)["changed"]
+
+
+def test_gallery_rename_rollback(library, monkeypatch):
+    from app.api.organize import run
+
+    key = studio.dispatch("add", library)["id"]
+    item = parser.get_item(key)
+    original = writer.atomic
+
+    def fail_once(path, data):
+        if path == studio.ROOT / "mtime.json":
+            monkeypatch.setattr(writer, "atomic", original)
+            raise OSError("interrupted")
+        original(path, data)
+
+    monkeypatch.setattr(writer, "atomic", fail_once)
+    with pytest.raises(OSError):
+        run(studio.ROOT, studio.BACKUP, dict(op="rename", items=[dict(id=key, mtime=item.mtime, name="New")]))
+    assert parser.get_item(key).name == "Test"
+    assert parser.get_item(key).main_file_path == item.main_file_path

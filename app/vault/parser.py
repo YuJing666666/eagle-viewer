@@ -42,6 +42,7 @@ _smart_folders_by_id: dict[str, SmartFolderNode] = {}
 _items_by_smart_folder: dict[str, list[ItemInfo]] = {}
 _smart_folder_counts: dict[str, int] = {}
 _items_by_id: dict[str, ItemInfo] = {}
+_deleted_items: dict[str, dict] = {}
 _items_by_folder: dict[str, list[ItemInfo]] = {}  # folder_id -> items
 _items_by_tag: dict[str, list[ItemInfo]] = {}
 _tag_summary: list[dict] = []
@@ -191,7 +192,7 @@ def get_active_library() -> dict[str, Any]:
 def _restore_vault_snapshot(target_root: Path) -> bool:
     """Restore cached in-memory index for target_root if unchanged on disk."""
     global _folder_tree, _folder_by_id, _smart_folder_tree, _smart_folders_by_id, _items_by_smart_folder, _smart_folder_counts
-    global _items_by_id, _items_by_folder, _items_by_tag, _tag_summary, _folder_counts, _folder_path_cache, _sort_cache, _locked_folder_ids, _last_load_stats, _loaded
+    global _deleted_items, _items_by_id, _items_by_folder, _items_by_tag, _tag_summary, _folder_counts, _folder_path_cache, _sort_cache, _locked_folder_ids, _last_load_stats, _loaded
     try:
         key = str(target_root.resolve())
     except OSError:
@@ -210,6 +211,7 @@ def _restore_vault_snapshot(target_root: Path) -> bool:
     _items_by_smart_folder = snap["items_by_smart_folder"]
     _smart_folder_counts = snap["smart_folder_counts"]
     _items_by_id = snap["items_by_id"]
+    _deleted_items = snap["deleted"]
     _items_by_folder = snap["items_by_folder"]
     _items_by_tag = snap["items_by_tag"]
     _tag_summary = snap["tag_summary"]
@@ -257,10 +259,10 @@ def _stamp(label: str, path: Path) -> bytes:
     return value.encode("utf-8", errors="surrogatepass")
 
 
-def _write_revision(item_id: str | None) -> str:
+def _write_revision(item_id: str | list[str] | None) -> str:
     root = _get_active_vault_root()
-    if item_id:
-        label = item_id + ".info"
+    for key in (item_id if isinstance(item_id, list) else [item_id] if item_id else []):
+        label = key + ".info"
         _item_stamps[label] = _stamp(label, root / "images" / label / "metadata.json")
     digest = hashlib.sha256()
     digest.update(_stamp("library", root / "metadata.json"))
@@ -509,7 +511,7 @@ def _nonnegative_float(value: Any) -> float:
         return 0.0
 
 
-def _load_items(locked_folder_ids: set[str], item_id: str | None = None) -> tuple[dict[str, ItemInfo], dict[str, list[ItemInfo]], dict[str, int]]:
+def _load_items(locked_folder_ids: set[str], item_id: str | None = None, deleted=None) -> tuple[dict[str, ItemInfo], dict[str, list[ItemInfo]], dict[str, int]]:
     active_root = _get_active_vault_root()
     images_dir = active_root / "images"
     vault_root = active_root.resolve()
@@ -561,6 +563,10 @@ def _load_items(locked_folder_ids: set[str], item_id: str | None = None) -> tupl
             logger.warning("Skipping item %s: metadata has no id", subdir.name)
             continue
         if meta.get("isDeleted"):
+            if (deleted is not None and meta["id"] == subdir.stem
+                    and not locked_folder_ids.intersection(_normalize_item_folder_ids(meta.get("folders")))):
+                deleted[meta["id"]] = dict(id=meta["id"], name=meta.get("name", ""), ext=meta.get("ext", ""),
+                                           mtime=meta.get("modificationTime", meta.get("mtime", 0)))
             stats["skipped_deleted"] += 1
             logger.debug("Skipping item %s: marked deleted", subdir.name)
             continue
@@ -595,6 +601,9 @@ def _load_items(locked_folder_ids: set[str], item_id: str | None = None) -> tupl
             mtime=meta.get("modificationTime", meta.get("mtime", 0)),
             main_file_path=main_path,
             thumbnail_path=thumb_path,
+            colors=[entry["color"] for entry in (meta["palettes"][:5] if isinstance(meta.get("palettes"), list) else [])
+                    if isinstance(entry, dict) and isinstance(entry.get("color"), list)
+                    and len(entry["color"]) == 3 and all(type(c) is int and 0 <= c <= 255 for c in entry["color"])],
         )
         by_id[item.id] = item
         stats["loaded_items"] += 1
@@ -904,7 +913,7 @@ def _build_smart_folder_index(
     return by_id, items_by_sf, counts
 
 
-def refresh_written_item(item_id: str | None) -> None:
+def refresh_written_item(item_id: str | list[str] | None) -> None:
     """Rebuild derived indexes from RAM, reading only the changed item from disk."""
     with _load_lock:
         _publish_vault(True, item_id)
@@ -915,10 +924,10 @@ def load_vault() -> None:
         _publish_vault(False, None)
 
 
-def _publish_vault(incremental: bool, item_id: str | None) -> None:
+def _publish_vault(incremental: bool, item_id: str | list[str] | None) -> None:
     """Load vault from disk and populate global cache."""
     global _folder_tree, _folder_by_id, _smart_folder_tree, _smart_folders_by_id, _items_by_smart_folder, _smart_folder_counts
-    global _items_by_id, _items_by_folder, _items_by_tag, _tag_summary, _folder_counts, _folder_path_cache, _sort_cache, _locked_folder_ids, _last_load_stats, _loaded
+    global _deleted_items, _items_by_id, _items_by_folder, _items_by_tag, _tag_summary, _folder_counts, _folder_path_cache, _sort_cache, _locked_folder_ids, _last_load_stats, _loaded
     started = time.time()
     active_root = _get_active_vault_root()
     lib = _load_library_metadata()
@@ -930,11 +939,16 @@ def _publish_vault(incremental: bool, item_id: str | None) -> None:
     incremental = incremental and _loaded and locked_folder_ids == _locked_folder_ids
     if incremental:
         items_by_id = _items_by_id.copy()
-        if item_id:
-            updated, _, _ = _load_items(locked_folder_ids, item_id)
-            if item_id not in updated:
+        deleted = _deleted_items.copy()
+        for key in (item_id if isinstance(item_id, list) else [item_id] if item_id else []):
+            deleted.pop(key, None)
+            updated, _, _ = _load_items(locked_folder_ids, key, deleted)
+            if key in deleted:
+                items_by_id.pop(key, None)
+            elif key in updated:
+                items_by_id[key] = updated[key]
+            else:
                 raise ValueError("无法从原生库读回素材")
-            items_by_id[item_id] = updated[item_id]
         items_by_folder = {}
         for item in items_by_id.values():
             for folder_id in item.folders:
@@ -942,7 +956,8 @@ def _publish_vault(incremental: bool, item_id: str | None) -> None:
         load_stats = {k: v for k, v in _last_load_stats.items() if k.startswith("skipped_")}
         load_stats["loaded_items"] = len(items_by_id)
     else:
-        items_by_id, items_by_folder, load_stats = _load_items(locked_folder_ids)
+        deleted = {}
+        items_by_id, items_by_folder, load_stats = _load_items(locked_folder_ids, deleted=deleted)
     items_by_tag, tag_summary = _build_tag_index(items_by_id)
     folder_counts = _compute_folder_counts(folder_tree, items_by_folder)
     smart_folder_tree = _build_smart_folder_tree(lib.get("smartFolders", []))
@@ -976,6 +991,7 @@ def _publish_vault(incremental: bool, item_id: str | None) -> None:
         _smart_folders_by_id = smart_folders_by_id
         _items_by_smart_folder = items_by_smart_folder
         _smart_folder_counts = smart_folder_counts
+        _deleted_items = deleted
         _items_by_id = items_by_id
         _items_by_folder = items_by_folder
         _items_by_tag = items_by_tag
@@ -1007,6 +1023,7 @@ def _publish_vault(incremental: bool, item_id: str | None) -> None:
             "items_by_smart_folder": _items_by_smart_folder,
             "smart_folder_counts": _smart_folder_counts,
             "items_by_id": _items_by_id,
+            "deleted": _deleted_items,
             "items_by_folder": _items_by_folder,
             "items_by_tag": _items_by_tag,
             "tag_summary": _tag_summary,
@@ -1077,6 +1094,10 @@ def get_items_in_folder(folder_id: str) -> list[ItemInfo]:
 def is_folder_locked(folder_id: str) -> bool:
     ensure_loaded()
     return str(folder_id) in _locked_folder_ids
+
+
+def get_deleted_items():
+    return _deleted_items.copy()
 
 
 def get_all_items() -> list[ItemInfo]:
