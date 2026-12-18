@@ -250,7 +250,11 @@
     if(dialog.open)return;
     by('Status').value=status;by('Query').value='';by('Folder').value='';
     by('Vision').hidden=true;by('Model').value='';by('Tags').value='';
-    selected.clear();onlySelected=false;say('');
+    selected.clear();onlySelected=false;
+    rows=[];page=0;total=0;
+    $('tbody').replaceChildren();
+    by('Empty').hidden=true;by('Total').textContent='加载中…';by('Page').textContent='';
+    update();say('');
     dialog.showModal();
     if (status==='all') {
       const ids=Array.from(window.EagleViewer?.state?.selectedIds||[]).slice(0,100);
