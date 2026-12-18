@@ -128,6 +128,8 @@ function addImagePreviewTools(overlay, img) {
     '<button type="button" data-preview-tool="fit">适应</button>' +
     '<button type="button" data-preview-tool="zoom-in" aria-label="放大">＋</button>';
 
+  var sequence = overlay.querySelector('.preview-sequence-bar');
+  if (sequence && window.innerWidth > 768) toolbar.prepend(sequence);
   function applyScale() {
     if (scale === 1) {
       img.style.maxWidth = '100%';

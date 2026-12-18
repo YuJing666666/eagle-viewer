@@ -56,11 +56,11 @@
         select(new Set(targets().filter(id=>state.selectedIds.has(id))));
       }
     } catch { showToast('刷新失败，请重新加载页面'); }
-    finally { busy = false; }
+    finally { busy = false; if (pick.open && mode==='tag') paint(); }
   }
   function edit(list, field, additions, source) {
     if (!studio || !list.length) return;
-    if (field === 'folders') lastFolder = additions[0];
+
     batch(list, async id => {
       const item = await studio.send('get',{id});
       const old = item[field];
@@ -69,12 +69,23 @@
       additions.forEach(v => next.add(v));
       if (old.length === next.size && old.every(v => next.has(v))) return false;
       await studio.send('edit',{id,[field]:[...next]});
+      if (field==='folders') lastFolder=additions[0];
+      remember(field,additions);
       return true;
     },field === 'tags' ? '已打标' : source ? '已移动' : '已加入文件夹');
   }
-  function flatten(nodes, prefix = '') {
+  const historyKey = key=>'ev-picker:'+ (state.activeLibrary?.id || 'default')+':'+key;
+  function recent(key) {
+    try { return JSON.parse(localStorage.getItem(historyKey(key)) || '[]'); }
+    catch { return []; }
+  }
+  function remember(key, values) {
+    const next = [...new Set([...values,...recent(key)])].slice(0,12);
+    try { localStorage.setItem(historyKey(key),JSON.stringify(next)); } catch {}
+  }
+  function flatten(nodes, parents = []) {
     return nodes.flatMap(n => n.locked ? [] : [
-      {name:prefix+n.name,id:n.id}, ...flatten(n.children || [],prefix+n.name+' / ')
+      {name:n.name,id:n.id,parents}, ...flatten(n.children || [],[...parents,n.name])
     ]);
   }
   function matches(name, query) {
@@ -86,18 +97,50 @@
     return !query || fuzzy(name) || (/^[a-z]+$/.test(query) && window.EaglePinyin?.isSupported() &&
       fuzzy(EaglePinyin.convertToPinyin(name,'')));
   }
+  const label = (text, cls) => {
+    const span = document.createElement('span');
+    span.className = cls;
+    span.textContent = text;
+    return span;
+  };
+  const footer = pick.querySelector('footer');
+  const close = pick.querySelector('header button');
+  close.innerHTML = iconClose();
+  input.insertAdjacentHTML('beforebegin',iconSearch());
+  const pin = button('',()=>{
+    pinned = !pinned;
+    pin.setAttribute('aria-pressed',String(pinned));
+    input.focus();
+  });
+  pin.title = '连续添加标签';
+  pin.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="m2 14 5-5m-4-2 6 6 1-4 4-3-4-4-3 4z"/></svg>';
+  const sort = button('',()=>{
+    alpha = !alpha;
+    sort.setAttribute('aria-pressed',String(alpha));
+    input.focus();
+    paint();
+  });
+  sort.title = '按名称排序';
+  sort.innerHTML = iconSliders();
+  close.before(sort,pin);
+  let pinned = false, alpha = false, options = [];
   function activate(next) {
-    const count = results.children.length;
-    if (!count) return;
-    index = (next+count)%count;
+    if (!options.length) return;
+    index = (next+options.length)%options.length;
     results.querySelector('.active')?.classList.remove('active');
-    const row = results.children[index];
+    const row = options[index];
     row.classList.add('active');
     row.scrollIntoView({block:'nearest'});
   }
   function choose(row) {
-    pick.close();
-    if (mode === 'tag') return edit(ids,'tags',row.tags || [row.name]);
+    if (mode !== 'tag' || !pinned) pick.close();
+    if (mode === 'tag') {
+      if (busy) return;
+      const values = row.add || [row.name];
+      edit(ids,'tags',values);
+      if (pinned) { input.value=''; input.focus(); }
+      return;
+    }
     if (mode === 'folder') return edit(ids,'folders',[row.id]);
     select(new Set());
     if (tab === 0) return loadFolderItems(row.id,true);
@@ -105,22 +148,71 @@
     if (tab === 2) return loadSmartFolderItems(row.id,true);
     window.open('/api/items/'+encodeURIComponent(row.id)+'/file','_blank','noopener');
   }
+  function tagGroups(rows) {
+    const selected = new Set(ids);
+    const folders = new Set(state.currentItems.filter(i=>selected.has(i.id)).flatMap(i=>i.folders || []));
+    const scores = new Map();
+    for (const item of state.currentItems) {
+      if (selected.has(item.id) || !item.folders?.some(id=>folders.has(id))) continue;
+      for (const tag of item.tags || []) scores.set(tag,(scores.get(tag)||0)+1);
+    }
+    const pins = pinnedTags();
+    const pool = new Map(rows.map(r=>[r.name,r]));
+    const take = keys => keys.flatMap(k=>{
+      const r=pool.get(k);
+      return pool.delete(k)?[r]:[];
+    });
+    const added = take(rows.filter(r=>r.add).map(r=>r.name));
+    const used = take(recent('tags'));
+    const ranked = [...scores.keys()].sort((a,b)=>scores.get(b)-scores.get(a));
+    const assigned = new Set(rows.filter(r=>r.assigned).map(r=>r.name));
+    const suggested = take([...new Set([...pins,...ranked])].filter(t=>pool.has(t) && !assigned.has(t)).slice(0,6));
+    return [['',added,'＋'],['最近使用',used,'◷'],['推荐',suggested,'✦'],['其他',[...pool.values()],'•']];
+  }
   function paint() {
     const token = ++revision;
     clearTimeout(timer);
+    options = [];
     const text = input.value.trim();
     const query = text.toLowerCase().replace(/\s/g,'');
     const folders = flatten(state.treeData);
-    const tags = state.tagData;
+    const selectedIds = new Set(ids);
+    const chosen = state.currentItems.filter(i=>selectedIds.has(i.id));
     let rows;
     function display(list) {
       if (token !== revision) return;
-      results.replaceChildren(...list.map(r => button(r.name,()=>choose(r))));
-      if (!list.length) results.textContent = '没有匹配结果';
+      results.replaceChildren();
+      results.scrollTop = 0;
+      const groups = mode==='tag' ? tagGroups(list) : [['',list,'']];
+      for (const [title,group,mark] of groups) {
+        if (!group.length) continue;
+        if (title) results.append(label(title+' ('+group.length+')','ev-group'));
+        if (alpha && mode==='tag') group.sort((a,b)=>a.name.localeCompare(b.name,'zh'));
+        for (const r of group) {
+          const b = button('',()=>choose(r));
+          if (mark) b.append(label(mark,'ev-marker'));
+          else b.innerHTML = r.parents ? iconFolder() : tab===1 ? iconTag() : iconFile();
+          if (r.parents) {
+            b.title = [...r.parents,r.name].join(' / ');
+            b.style.setProperty('--indent',Math.min(10,r.parents.length)*20+'px');
+            if (r.parents.length) b.prepend(label('','ev-branches'));
+          }
+          b.append(label(r.name,'ev-name'));
+          if (r.count != null) b.append(label('('+r.count+')','ev-count'));
+          if (r.parents?.length) b.append(label(r.parents.at(-1),'ev-parent'));
+          if (r.assigned) {
+            b.classList.add('ev-assigned');
+            b.title='已添加';
+          }
+          results.append(b);
+          options.push(b);
+        }
+      }
+      if (!options.length) results.append(label(query?'没有匹配结果':mode==='folder' && tab===1?'尚未使用过文件夹':mode==='folder' && tab===2?'尚未归入文件夹':'暂无内容','ev-empty'));
       activate(0);
     }
     if (mode === 'jump' && tab === 3) {
-      results.textContent = '正在搜索…';
+      results.replaceChildren(label('正在搜索…','ev-empty'));
       timer = setTimeout(async () => {
         try {
           const data = await fetchJson('/api/materials',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:text,limit:50})});
@@ -129,18 +221,19 @@
       },180);
       return;
     }
-    if (mode === 'folder' && tab === 1) rows = folders.filter(r=>r.id === lastFolder);
-    else if (mode === 'folder' && tab === 2) rows = folders.filter(r=>state.currentItems.some(i=>ids.includes(i.id) && i.folders?.includes(r.id)));
-    else rows = mode === 'tag' || tab === 1 ? tags : tab === 2 ? flatten(state.smartFoldersData) : folders;
-    rows = rows.filter(r=>matches(r.name,query));
+    if (mode === 'folder' && tab === 1) rows = recent('folders').map(id=>folders.find(r=>r.id===id)).filter(Boolean);
+    else if (mode === 'folder' && tab === 2) rows = folders.filter(r=>chosen.some(i=>i.folders?.includes(r.id)));
+    else rows = mode === 'tag' || tab === 1 ? state.tagData : tab === 2 ? flatten(state.smartFoldersData) : folders;
+    rows = rows.filter(r=>matches(r.name,query) || r.parents?.some(p=>matches(p,query)));
+    if (mode === 'tag') rows = rows.map(r=>({...r,assigned:chosen.length && chosen.every(i=>i.tags?.includes(r.name))}));
     if (mode === 'tag' && text && !rows.some(r=>r.name===text)) {
       const values = text.split(/[,，]/).map(v=>v.trim()).filter(Boolean);
-      if (values.length) rows.push({name:'添加「'+values.join('、')+'」',tags:values});
+      if (values.length) rows.push({name:'添加「'+values.join('、')+'」',add:values});
     }
     display(rows);
   }
   function changeTab(next) {
-    tab = (next+tabs.children.length)%tabs.children.length;
+    tab = tabs.children.length ? (next+tabs.children.length)%tabs.children.length : 0;
     [...tabs.children].forEach((b,i)=>b.classList.toggle('active',i===tab));
     input.focus();
     paint();
@@ -149,24 +242,65 @@
     if (kind !== 'jump' && !list.length) return showToast('请先选择素材');
     ids = list;
     mode = kind;
+    pick.dataset.mode=kind;
+    pick.style.removeProperty('margin');
+    pick.style.removeProperty('left');
+    pick.style.removeProperty('top');
+    pin.setAttribute('aria-pressed',String(pinned));
+    pin.hidden=sort.hidden=kind!=='tag';
+    close.hidden=kind!=='jump';
     input.value = '';
-    input.placeholder = kind === 'jump' ? '搜索文件夹或标签，支持拼音和模糊匹配' :
-      (kind === 'tag' ? '搜索或输入新标签，多个用逗号分隔' : '添加至文件夹')+' · '+ids.length+' 项';
+    input.placeholder = kind === 'jump' ? '搜索（支持拼音、模糊关键字）' : '搜索…';
+    input.setAttribute('aria-label',kind==='jump'?'快速查找':(kind==='tag'?'搜索或新建标签':'添加至文件夹')+' · '+ids.length+' 项');
     const names = kind === 'jump' ? ['文件夹','标签','智能文件夹','文档'] :
-      kind === 'folder' ? ['全部','最近使用','已归属'] : ['添加标签'];
-    tabs.replaceChildren(...names.map((n,i)=>button(n,()=>changeTab(i))));
+      kind === 'folder' ? ['全部','最近使用','已归属'] : [];
+    tabs.replaceChildren(...names.map((n,i)=>{
+      const b=button(n,()=>changeTab(i));
+      if (kind==='folder') {
+        b.innerHTML=[iconList(),iconClock(),iconCheck()][i];
+        b.title=n;
+        b.setAttribute('aria-label',n);
+      }
+      return b;
+    }));
+    footer.innerHTML=(kind==='tag'?'':'切换 <kbd>Tab</kbd>　')+'移动 <kbd>↑</kbd><kbd>↓</kbd>'+
+      (kind==='tag'?'<kbd>←</kbd><kbd>→</kbd>':'')+'　选中 <kbd>↵</kbd><span>关闭 <kbd>ESC</kbd></span>';
     pick.showModal();
     changeTab(0);
+    if (kind==='tag' && innerWidth>768) {
+      const anchor = gallery.querySelector('[data-item-id="'+CSS.escape(ids[0])+'"]')?.getBoundingClientRect();
+      if (anchor) {
+        const left=anchor.right+6+pick.offsetWidth<innerWidth?anchor.right+6:anchor.left-pick.offsetWidth-6;
+        pick.style.margin='0';
+        pick.style.left=Math.max(8,Math.min(left,innerWidth-pick.offsetWidth-8))+'px';
+        pick.style.top=Math.max(8,Math.min(anchor.top,innerHeight-pick.offsetHeight-8))+'px';
+      }
+    }
   }
+  pick.addEventListener('pointerdown',e=>{
+    if (e.target!==pick) return;
+    const r=pick.getBoundingClientRect();
+    if (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) pick.close();
+  });
   input.oninput = paint;
-  pick.onclose = () => { revision++; clearTimeout(timer); };
+  pick.onclose = () => { if (!pick.open) { revision++; clearTimeout(timer); } };
   pick.onkeydown = e => {
     e.stopPropagation();
     if (e.isComposing) return;
     if (e.key === 'Escape') pick.close();
-    else if (e.key === 'Tab') changeTab(tab+(e.shiftKey?-1:1));
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') activate(index+(e.key==='ArrowDown'?1:-1));
-    else if (e.key === 'Enter') results.querySelector('.active')?.click();
+    else if (e.key === 'Tab' && tabs.children.length) changeTab(tab+(e.shiftKey?-1:1));
+    else if (mode==='tag' && !input.value && ['ArrowLeft','ArrowRight'].includes(e.key)) activate(index+(e.key==='ArrowRight'?1:-1));
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const step=e.key==='ArrowDown'?1:-1;
+      let target = index+step;
+      if (mode==='tag' && options.length) {
+        const active = options[index];
+        if (options[target]?.offsetTop===active.offsetTop) target+=step;
+        const neighbor=options[target+step];
+        if (neighbor && options[target]?.offsetTop===neighbor.offsetTop && neighbor.offsetLeft===active.offsetLeft) target+=step;
+      }
+      activate(target);
+    } else if (e.key === 'Enter' && e.target===input) options[index]?.click();
     else return;
     e.preventDefault();
   };
@@ -193,15 +327,19 @@
   },true);
   window.extendGalleryMenu = (menu,item) => {
     const search = document.createElement('input');
-    search.placeholder = '搜索操作…';
+    search.placeholder = '搜索…';
     search.type = 'search';
     search.oninput = () => menu.querySelectorAll('button').forEach(b=>b.hidden=!matches(b.textContent,search.value.toLowerCase()));
-    menu.prepend(search);
+    const line=document.createElement('label');
+    line.className='ev-menu-search';
+    line.innerHTML=iconSearch();
+    line.append(search);
+    menu.prepend(line);
     if (studio) {
       window.galleryTools.menu(menu,()=>targets(item.id));
       for (const [kind,name,key] of [['tag','快速打标','T'],['folder','添加至文件夹','F']]) {
         const b = button('',()=>{ closeDesktopContextMenu(); open(kind,targets(item.id)); });
-        b.innerHTML = iconFolder()+'<span>'+name+'</span><kbd>'+key+'</kbd>';
+        b.innerHTML = (kind==='tag'?iconTag():iconFolder())+'<span>'+name+'</span><kbd>'+key+'</kbd>';
         menu.querySelector('.item-context-separator').before(b);
       }
     }

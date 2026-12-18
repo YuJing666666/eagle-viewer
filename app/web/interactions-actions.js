@@ -67,10 +67,6 @@ function openDesktopContextMenu(item, x, y, sourceEl, options) {
   closeDesktopContextMenu();
   options = options || {};
   var inPreview = !!options.inPreview;
-  var meta = [];
-  if (item.ext) meta.push(String(item.ext).toUpperCase());
-  if (item.width && item.height) meta.push(item.width + ' × ' + item.height);
-  else if (item.size) meta.push(formatSize(item.size));
   var primaryFolder = getPrimaryItemFolder(item);
   var menu = document.createElement('div');
   menu.id = 'itemContextMenu';
@@ -79,10 +75,6 @@ function openDesktopContextMenu(item, x, y, sourceEl, options) {
   menu.setAttribute('role', 'menu');
   menu.setAttribute('aria-label', '素材快捷菜单');
   menu.innerHTML =
-    '<div class="item-context-head">' +
-      '<strong>' + escapeHtml(item.name || '未命名素材') + '</strong>' +
-      '<span>' + escapeHtml(meta.join(' · ') || '素材') + '</span>' +
-    '</div>' +
     (inPreview
       ? '<button type="button" role="menuitem" data-context-action="close-preview">' + iconClose() + '<span>关闭预览</span><kbd>Esc</kbd></button>'
       : '<button type="button" role="menuitem" data-context-action="preview">' + iconEye() + '<span>大图预览</span><kbd>Enter</kbd></button>') +
