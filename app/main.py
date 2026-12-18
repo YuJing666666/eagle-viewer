@@ -1,11 +1,13 @@
 import logging
+import os
+import json
 import hmac
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Form
 from pydantic import BaseModel
-from app.api import studio
+from app.api import review
 from fastapi.responses import FileResponse, Response, RedirectResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
@@ -23,6 +25,11 @@ from app.vault import (
     load_vault,
     switch_library,
 )
+
+STUDIO_ENABLED = False
+if os.getenv("EAGLE_WRITE") == "1":
+    from app.api import studio
+    STUDIO_ENABLED = studio.ENABLED
 
 if VIEWER_PASSWORD and not VIEWER_SECRET_KEY:
     raise RuntimeError("VIEWER_SECRET_KEY must be set when VIEWER_PASSWORD is enabled")
@@ -65,6 +72,11 @@ class AuthMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        if _alias and scope.get("method") == "GET" and scope["path"] in ("/", "/index.html", "/mobile.html", "/login"):
+            host = dict(scope.get("headers", [])).get(b"host", b"").decode("latin1")
+            if host == _alias["from"]:
+                await RedirectResponse(_alias["to"], status_code=307)(scope, receive, send)
+                return
         path = scope.get("path", "")
         if path == "/health":
             await self.app(scope, receive, send)
@@ -93,10 +105,14 @@ class AuthMiddleware:
             response = Response(status_code=401, content="Unauthorized")
             await response(scope, receive, send)
             return
-        from starlette.responses import RedirectResponse
         response = RedirectResponse(url="/login", status_code=302)
         await response(scope, receive, send)
         return
+
+
+# Optional local alias for installations retaining a legacy LAN bookmark.
+_alias_file = Path(__file__).with_name("studio-entry.json")
+_alias = json.loads(_alias_file.read_bytes()) if _alias_file.is_file() else {}
 
 
 class SecurityHeadersMiddleware:
@@ -131,7 +147,7 @@ class SecurityHeadersMiddleware:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    if studio.ENABLED:
+    if STUDIO_ENABLED:
         with studio.writer.locked(studio.ROOT, studio.BACKUP):
             pass
     try:
@@ -149,14 +165,14 @@ if VIEWER_PASSWORD or VIEWER_API_TOKEN:
 if VIEWER_PASSWORD:
     app.add_middleware(
         SessionMiddleware,
-        session_cookie="eagle_studio" if studio.ENABLED else "session",
+        session_cookie="eagle_studio" if STUDIO_ENABLED else "session",
         secret_key=VIEWER_SECRET_KEY or "eagle-viewer-session",
     )
 app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(folders_router)
 app.include_router(items_router)
-if studio.ENABLED:
+if STUDIO_ENABLED:
     app.include_router(studio.router)
 
 
@@ -165,14 +181,19 @@ def health():
     return {"ok": True}
 
 
+@app.post("/api/materials")
+def materials(payload: review.Page):
+    return review.page(payload.model_dump(), studio.BACKUP if STUDIO_ENABLED else None)
+
+
 @app.get("/api/info")
 def api_info():
     return {
         "name": "Eagle Vault Viewer",
         "version": APP_VERSION,
         "apiVersion": 1,
-        "features": ["browse", "search", "preview", "download", "bearerAuth", "protectedFolders"]
-        + (["studio"] if studio.ENABLED else []),
+        "features": ["browse", "search", "preview", "download", "bearerAuth", "protectedFolders", "materials"]
+        + (["studio"] if STUDIO_ENABLED else []),
         "auth": {"session": bool(VIEWER_PASSWORD), "bearer": bool(VIEWER_API_TOKEN)},
     }
 

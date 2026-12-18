@@ -98,12 +98,17 @@ def autotag(root, backup, data):
         writer.check(item and item.ext.lower() in ("png", "jpg", "jpeg", "gif", "webp"), "找不到可见的图片素材")
         path = Path(item.main_file_path).resolve(strict=True)
         writer.check(path.is_relative_to(root) and path.stat().st_size <= writer.MAX_BYTES, "无法读取图片或图片过大")
-        stamp = path.stat()
+
+        def stamp():
+            value = path.stat()
+            return (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
+
+        before = stamp()
         raw = path.read_bytes()
     tags = suggest(raw, data["model"])
     with writer.LOCK, parser._load_lock:
         latest = parser.get_item(item_id)
-        writer.check(latest and latest.main_file_path == str(path) and path.stat() == stamp, "图片已变化，请重试")
+        writer.check(latest and latest.main_file_path == str(path) and stamp() == before, "图片已变化，请重试")
         merged = list(dict.fromkeys(latest.tags + tags))
         apply = data.get("apply", False)
         if apply and merged != latest.tags:

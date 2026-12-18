@@ -234,6 +234,9 @@ def execute(root, backup, action, data, raw=None):
             check(record["id"] == item_id and not record.get("isDeleted"), "素材已变化")
             check(record.get("modificationTime", record.get("mtime", 0)) == v.mtime, "外部素材已变化，请重新加载")
             changes[rel] = record
+        for optional, fallback in (("tags", []), ("folders", []), ("url", "")):
+            if record.get(optional) is None:
+                record[optional] = fallback
         for field in ["tags", "folders", "url", "annotation", "star"]:
             if field in data:
                 record[field] = data[field]

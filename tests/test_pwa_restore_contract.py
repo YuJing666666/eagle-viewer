@@ -64,6 +64,7 @@ def test_static_shell_uses_one_asset_revision():
         "api.js",
         "bootstrap.js",
         "studio.js",
+        "review.js",
     )
     for asset in desktop_assets:
         versioned = f"/static/{asset}?v={rev}"
@@ -89,6 +90,7 @@ def test_desktop_asset_order_preserves_cascade_and_classic_script_dependencies()
         *INTERACTION_ASSETS,
         "bootstrap.js",
         "studio.js",
+        "review.js",
     ]
     for asset in (*DESKTOP_STYLE_ASSETS, *RENDER_ASSETS, *INTERACTION_ASSETS):
         assert (ROOT / "app" / "web" / asset).is_file()

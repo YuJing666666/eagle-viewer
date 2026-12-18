@@ -15,7 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from app.config import VAULT_ROOT, VAULT_ROOTS, VAULTS_DIR, VIEWER_PASSWORD, VIEWER_SECRET_KEY, VIEWER_API_TOKEN
 from app.vault import writer, parser
-from app.api import vision
+from app.api import vision, review
 
 router = APIRouter()
 ROOT = Path(VAULT_ROOT).resolve()
@@ -132,6 +132,8 @@ async def studio(action: str, req: Request):
     if req.headers.get("origin") and req.headers["origin"] != str(req.base_url).rstrip("/"):
         raise HTTPException(403)
     try:
+        if action == "review":
+            return await run_in_threadpool(review.batch, ROOT, BACKUP, await body(req))
         return await run_in_threadpool(dispatch, action, await body(req))
     except (ValueError, OSError, httpx.HTTPError) as e:
         raise HTTPException(400, str(e) if type(e) is ValueError else "输入或写入失败，请检查图片和图库") from e
@@ -158,7 +160,7 @@ async def mcp(req: Request):
         result = {
             "protocolVersion": ver if ver in ("2025-03-26", "2025-06-18", "2025-11-25") else "2025-06-18",
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "eagle-studio", "version": "2.0.0"},
+            "serverInfo": {"name": "eagle-studio", "version": "2.1.0"},
         }
     elif method == "ping":
         result = {}

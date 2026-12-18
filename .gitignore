@@ -20,3 +20,4 @@ build/
 .trae/
 apple-restyle-preview/
 docs/mockups/web-desktop-redesign.html
+/app/studio-entry.json

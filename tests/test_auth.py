@@ -51,6 +51,7 @@ def test_api_info_declares_native_capabilities(monkeypatch):
         "download",
         "bearerAuth",
         "protectedFolders",
+        "materials",
     }
     assert "sharedState" not in info["features"]
 
@@ -78,3 +79,21 @@ def test_login_brand_assets_are_public_when_password_enabled(monkeypatch):
     protected = client.get("/static/core.js", follow_redirects=False)
     assert protected.status_code == 302
     assert protected.headers["location"] == "/login"
+
+
+def test_alias_redirects_only_the_legacy_host(monkeypatch):
+    monkeypatch.setattr(main, "_alias", {"from": "legacy.test:8000", "to": "https://studio.test/"})
+    monkeypatch.setattr(main, "VIEWER_PASSWORD", "test")
+    client = TestClient(AuthMiddleware(main.app), follow_redirects=False)
+    assert client.get("http://legacy.test:8000/").headers["location"] == "https://studio.test/"
+    assert client.get("https://public.test/").headers["location"] == "/login"
+    assert client.get("http://legacy.test:8000/health").status_code == 200
+    assert client.post("http://legacy.test:8000/api/studio/review", json={}).status_code == 401
+
+
+def test_readonly_routes_have_no_studio_writes():
+    if not main.STUDIO_ENABLED:
+        routes = {route.path for route in main.app.routes}
+        assert "/api/materials" in routes
+        assert "/api/studio/{action}" not in routes
+        assert "/api/eagle-mcp" not in routes

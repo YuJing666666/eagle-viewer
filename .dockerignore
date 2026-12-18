@@ -20,3 +20,4 @@ docs/
 *.tar
 
 AGENTS.md
+app/studio-entry.json

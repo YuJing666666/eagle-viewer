@@ -182,3 +182,61 @@ def test_invalid_suggestions_do_not_write(library, monkeypatch):
     with pytest.raises(ValueError):
         studio.dispatch("autotag", {"id": row["id"], "model": "test-vision", "apply": True})
     assert parser.get_item(row["id"]).tags == ["keep"]
+
+
+def test_review_queue_and_stale_requests(library):
+    from app.api import review
+
+    db = studio.BACKUP
+    item = studio.dispatch("add", dict(library, tags=["keep"]))
+
+    def current():
+        return review.page({}, db)["items"][0]
+
+    def decision(action, v, tags=None):
+        return review.batch(studio.ROOT, db, dict(action=action, items=[dict(id=item["id"], version=v, tags=tags)]))[
+            "results"
+        ][0]
+
+    initial = current()
+    assert decision("stage", initial["version"], ["red", "red"])["status"] == "pending"
+    assert current()["tags"] == ["keep"]
+    assert "error" in decision("approve", initial["version"])
+    assert review.page({"status": "pending"}, db)["total"] == 1
+    assert decision("reject", current()["version"])["status"] == "rejected"
+    assert current()["tags"] == ["keep"]
+    decision("stage", current()["version"], ["blue"])
+    studio.dispatch("edit", dict(id=item["id"], annotation="external"))
+    assert current()["stale"]
+    assert "error" in decision("approve", current()["version"])
+    decision("stage", current()["version"], ["blue"])
+    assert decision("approve", current()["version"])["status"] == "approved"
+    parser.load_vault()
+    assert current()["tags"] == ["keep", "blue"]
+    assert review.page({}, None)["items"][0]["suggestions"] == []
+
+
+def test_review_partial_failure_and_paging(library):
+    from app.api import review
+
+    root, db = studio.ROOT, studio.BACKUP
+    studio.dispatch("add", library)
+    item = review.page({"status": "untagged", "limit": 1}, db)["items"][0]
+    assert review.page({"offset": 1}, db)["items"] == []
+    assert review.page({"status": "unclassified"}, db)["total"] == 1
+    actions = [dict(id=item["id"], version=item["version"], tags=["coat"]), dict(id="missing", version="bad")]
+    results = review.batch(root, db, dict(action="stage", items=actions))["results"]
+    assert results[0]["status"] == "pending" and "error" in results[1]
+    assert review.page({"query": "coat"}, db)["total"] == 1
+    assert review.page({"status": "approved"}, db)["total"] == 0
+
+
+def test_edit_old_record_without_source(library):
+    row = studio.dispatch("add", library)
+    path = studio.ROOT / "images" / (row["id"] + ".info") / "metadata.json"
+    data = json.loads(path.read_bytes())
+    data.pop("url")
+    path.write_text(json.dumps(data))
+    parser.load_vault()
+    updated = studio.dispatch("edit", {"id": row["id"], "tags": ["ok"]})
+    assert updated["tags"] == ["ok"] and updated["url"] == ""
