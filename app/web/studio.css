@@ -130,3 +130,29 @@ html .sidebar-footer-dot {background:var(--ev-ring)!important;box-shadow:none!im
   .ev-table .rv-grid th,.ev-table .rv-grid td{padding-inline:7px}
   .ev-table footer #rvPrev{margin-left:auto}
 }
+
+/* Gallery tools */
+.ev-picker,.ev-settings {
+  margin:auto; padding:0; width:min(460px,94vw); color:var(--rv-ink); background:var(--rv-bg);
+  border:1px solid var(--rv-rule); border-radius:12px; box-shadow:0 16px 48px #0005; font:13px/1.5 system-ui;
+}
+.ev-picker::backdrop,.ev-settings::backdrop {background:#0005}
+.ev-picker header,.ev-picker nav,.ev-tools {display:flex;align-items:center;gap:5px;padding:8px;flex-wrap:wrap}
+.ev-picker header {padding:12px 12px 0}
+.ev-picker input,.item-context-menu input {min-width:0;flex:1;background:transparent;color:inherit;border:none;padding:7px;font:inherit}
+.ev-picker button,.ev-settings button,.ev-mobile-settings,.batch-actions button:not([id]) {
+  font:inherit;color:inherit;cursor:pointer;background:transparent;border:0;border-radius:6px;padding:6px 10px;
+}
+.ev-picker button:is(.active,:hover),.ev-settings button,.batch-actions button:not([id]):hover {background:var(--ev-pick)}
+.ev-picker section {overflow:auto;max-height:48vh;min-height:72px;padding:8px;border-block:1px solid var(--rv-rule)}
+.ev-picker section button {display:block;width:100%;text-align:left;overflow-wrap:anywhere}
+.ev-picker footer,#studioTools p {padding:10px 14px;font-size:12px;opacity:.7}
+.ev-settings {padding:18px}
+.ev-settings>button {float:right}
+.ev-mobile-settings {font-size:12px;display:grid;justify-items:center;flex:1}
+.item-context-menu {max-height:calc(100vh - 16px);overflow:auto}
+.item-context-menu button[hidden] {display:none!important}
+.ev-marquee {position:fixed;z-index:4000;pointer-events:none;background:var(--ev-pick);border:1px solid var(--ev-ring)}
+.folder-card.ev-drop,.folder-row.ev-drop,#contentBody.ev-import {outline:2px solid var(--ev-ring);outline-offset:-3px;background:var(--ev-pick)!important}
+#contentBody [draggable=true] {user-select:none}
+.ev-write-hint[hidden] {display:none!important}

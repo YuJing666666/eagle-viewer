@@ -94,6 +94,7 @@ function openDesktopContextMenu(item, x, y, sourceEl, options) {
     (canCopyImage(item.ext) ? '<button type="button" role="menuitem" data-context-action="copy">' + iconCopy() + '<span>复制图片</span></button>' : '') +
     '<div class="item-context-separator"></div>' +
     '<button type="button" role="menuitem" data-context-action="download">' + iconDownload() + '<span>下载文件</span></button>';
+  if (!inPreview) window.extendGalleryMenu?.(menu, item);
   document.body.appendChild(menu);
   if (sourceEl) sourceEl.classList.add('context-active');
   updateDesktopContextMenuState(menu, item);

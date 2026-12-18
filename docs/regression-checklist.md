@@ -96,3 +96,13 @@
 - All Items, Recent, Folders, Tags, Search, detail, multi-select, download, and preview each work at least once.
 - Desktop and mobile surfaces show no traces of removed features (organization queues, smart views, smart folders, tools).
 - No obvious layout breakage, low-contrast text, or interaction regressions.
+
+## Studio 2.2 画廊回归
+
+写入操作只在独立测试库执行。准备三个普通文件夹、至少三张同时属于第一个和第三个文件夹的图片。
+
+- [ ] 桌面工具栏与侧栏没有录入或审核入口。Ctrl / ⌘ + 逗号打开常用设置。窄屏「更多」与独立移动版「设置」可访问管理面板。
+- [ ] 单击再 Ctrl / ⌘ 点选、Shift 连选、从空白处框选。右键可搜索操作。T 输入两个标签并回车，旧标签仍在。退出后立即打开设置。
+- [ ] 从第一个文件夹拖到第二个，第三个归属不变。按住 Ctrl / ⌘ 重试应保留源归属。F 和 Shift + D 只追加。
+- [ ] 将图片文件拖到文件夹、在画廊粘贴截图、再次粘贴查重。在文本输入框粘贴不会触发导入。
+- [ ] J 输入拼音首字母，Tab 切换分类，方向键和回车选择，Esc 一次关闭。公开只读入口允许检索，不能写入。

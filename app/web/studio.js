@@ -1,3 +1,16 @@
+window.studioToolMenu = {
+  add(button) {
+    const tools = document.querySelector('.ev-tools');
+    if (!tools) return;
+    tools.append(button);
+    const card = tools.closest('#studioTools');
+    if (card) card.hidden = false;
+    button.addEventListener('click', () => {
+      document.getElementById('prefsCloseBtn')?.click();
+      tools.closest('dialog')?.close();
+    }, true);
+  }
+};
 (() => {
   'use strict';
   const host = document.querySelector('.toolbar-right, #tabs');
@@ -5,13 +18,13 @@
   const open = document.createElement('button');
   open.type = 'button';
   open.className = 'ev-add';
-  open.textContent = '＋ 录入';
+  open.textContent = '录入与整理';
   open.title = '添加素材或编辑所选图片';
   const dlg = document.createElement('dialog');
   dlg.className = 'ev-studio';
   dlg.innerHTML = `
     <form>
-      <header><div><small>EAGLE STUDIO 2.1 / 素材管理</small><h2>录入与整理</h2></div>
+      <header><div><small>EAGLE STUDIO 2.2 / 素材管理</small><h2>录入与整理</h2></div>
         <button type="button" aria-label="关闭" class="close">×</button></header>
       <section class="modes"><button type="button" data-mode="add">添加图片</button>
         <button type="button" data-mode="edit">编辑素材</button><button type="button" data-mode="folder">文件夹</button></section>
@@ -175,12 +188,9 @@
   dlg.onclose=()=>{if(dirty) location.reload();};
   open.onclick=()=>{dlg.showModal();switchMode(window.EagleViewer?.state?.selectedIds?.size===1?'edit':'add');};
   fetch('/api/info').then(r=>r.json()).then(info=>{
-    if (!info.features?.includes('studio')) return;const narrow = matchMedia('(max-width:768px)');
-    function place() {
-      if (host.classList.contains('toolbar-right') && narrow.matches) host.before(open);
-      else host.prepend(open);
-    }
-    place();
-    narrow.addEventListener('change',place);
-    document.body.append(dlg);}).catch(()=>{});
+    if (!info.features?.includes('studio')) return;
+    window.studioToolMenu.add(open);
+    document.body.append(dlg);
+    window.desktopStudio?.({send,encode});
+  }).catch(()=>{});
 })();

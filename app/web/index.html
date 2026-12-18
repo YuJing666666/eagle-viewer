@@ -13,20 +13,20 @@
   <title>Eagle</title>
   <link rel="icon" type="image/png" href="/static/favicon.png" />
   <link rel="shortcut icon" href="/static/favicon.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=1.170" />
-  <link rel="stylesheet" href="/static/styles-collection.css?v=1.170" />
-  <link rel="stylesheet" href="/static/styles-detail.css?v=1.170" />
-  <link rel="stylesheet" href="/static/styles-desktop.css?v=1.170" />
-  <link rel="stylesheet" href="/static/styles-mobile-shell.css?v=1.170" />
-  <link rel="stylesheet" href="/static/styles-mobile-search.css?v=1.170" />
-  <link rel="stylesheet" href="/static/styles-mobile-preview.css?v=1.170" />
-  <link rel="stylesheet" href="/static/styles-mobile-actions.css?v=1.170" />
-  <link rel="stylesheet" href="/static/styles-formats.css?v=1.170" />
-  <link rel="stylesheet" href="/static/styles-polish.css?v=1.170" />
-  <link rel="stylesheet" href="/static/eagle-native.css?v=1.170" />
+  <link rel="stylesheet" href="/static/styles.css?v=1.172" />
+  <link rel="stylesheet" href="/static/styles-collection.css?v=1.172" />
+  <link rel="stylesheet" href="/static/styles-detail.css?v=1.172" />
+  <link rel="stylesheet" href="/static/styles-desktop.css?v=1.172" />
+  <link rel="stylesheet" href="/static/styles-mobile-shell.css?v=1.172" />
+  <link rel="stylesheet" href="/static/styles-mobile-search.css?v=1.172" />
+  <link rel="stylesheet" href="/static/styles-mobile-preview.css?v=1.172" />
+  <link rel="stylesheet" href="/static/styles-mobile-actions.css?v=1.172" />
+  <link rel="stylesheet" href="/static/styles-formats.css?v=1.172" />
+  <link rel="stylesheet" href="/static/styles-polish.css?v=1.172" />
+  <link rel="stylesheet" href="/static/eagle-native.css?v=1.172" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/static/studio.css?v=1.170">
+  <link rel="stylesheet" href="/static/studio.css?v=1.172">
 </head>
 <body>
 
@@ -426,6 +426,10 @@
         </header>
         <div class="prefs-body">
           <div class="prefs-pane active" data-prefs-pane="general">
+            <div class="prefs-card" id="studioTools" hidden>
+              <div class="prefs-row"><strong>素材管理</strong><div class="ev-tools"></div></div>
+              <p>J 快速跳转<span class="ev-write-hint" hidden> · Ctrl / ⌘ + V 粘贴图片 · T 打标签 · F 分类</span></p>
+            </div>
             <div class="prefs-card">
               <div class="prefs-row">
                 <div><strong>外观主题</strong><small>选择深色或浅色 Eagle 蓝色系界面</small></div>
@@ -516,7 +520,10 @@
             <div class="prefs-card prefs-shortcuts-card">
               <div class="prefs-shortcut-row"><span>全屏预览 / 关闭预览</span><kbd>Space</kbd></div>
               <div class="prefs-shortcut-row"><span>二维网格方向移动</span><kbd>↑ ↓ ← →</kbd></div>
-              <div class="prefs-shortcut-row"><span>显示/隐藏卡片信息</span><kbd>T</kbd></div>
+              <div class="prefs-shortcut-row"><span>显示/隐藏卡片信息</span><kbd>Shift + T</kbd></div>
+              <div class="prefs-shortcut-row"><span>快速跳转</span><kbd>J</kbd></div>
+              <div class="prefs-shortcut-row ev-write-hint" hidden><span>快速打标 / 添加至文件夹</span><kbd>T / F</kbd></div>
+              <div class="prefs-shortcut-row ev-write-hint" hidden><span>添加至上次使用的文件夹</span><kbd>Shift + D</kbd></div>
               <div class="prefs-shortcut-row"><span>显示/隐藏右侧属性栏</span><kbd>I</kbd></div>
               <div class="prefs-shortcut-row"><span>聚焦顶部搜索框</span><kbd>/</kbd></div>
               <div class="prefs-shortcut-row"><span>打开偏好设置</span><kbd>Ctrl + ,</kbd></div>
@@ -529,29 +536,31 @@
     </div>
   </div>
 
-  <script src="/static/core.js?v=1.170"></script>
-  <script src="/static/render.js?v=1.170"></script>
-  <script src="/static/render-selection.js?v=1.170"></script>
-  <script src="/static/render-inspector.js?v=1.170"></script>
-  <script src="/static/render-collection.js?v=1.170"></script>
-  <script src="/static/render-content.js?v=1.170"></script>
-  <script src="/static/render-preview.js?v=1.170"></script>
-  <script src="/static/render-preview-media.js?v=1.170"></script>
-  <script src="/static/render-preview-navigation.js?v=1.170"></script>
-  <script src="/static/render-preview-documents.js?v=1.170"></script>
-  <script src="/static/render-hover.js?v=1.170"></script>
-  <script src="/static/api.js?v=1.170"></script>
-  <script src="/static/interactions.js?v=1.170"></script>
-  <script src="/static/interactions-filters.js?v=1.170"></script>
-  <script src="/static/interactions-layout.js?v=1.170"></script>
-  <script src="/static/interactions-mobile.js?v=1.170"></script>
-  <script src="/static/interactions-remote.js?v=1.170"></script>
-  <script src="/static/interactions-install.js?v=1.170"></script>
-  <script src="/static/interactions-items.js?v=1.170"></script>
-  <script src="/static/interactions-actions.js?v=1.170"></script>
-  <script src="/static/interactions-bindings.js?v=1.170"></script>
-  <script src="/static/bootstrap.js?v=1.170"></script>
-  <script src="/static/studio.js?v=1.170"></script>
-  <script src="/static/review.js?v=1.170"></script>
+  <script src="/static/core.js?v=1.172"></script>
+  <script src="/static/render.js?v=1.172"></script>
+  <script src="/static/render-selection.js?v=1.172"></script>
+  <script src="/static/render-inspector.js?v=1.172"></script>
+  <script src="/static/render-collection.js?v=1.172"></script>
+  <script src="/static/render-content.js?v=1.172"></script>
+  <script src="/static/render-preview.js?v=1.172"></script>
+  <script src="/static/render-preview-media.js?v=1.172"></script>
+  <script src="/static/render-preview-navigation.js?v=1.172"></script>
+  <script src="/static/render-preview-documents.js?v=1.172"></script>
+  <script src="/static/render-hover.js?v=1.172"></script>
+  <script src="/static/api.js?v=1.172"></script>
+  <script src="/static/interactions.js?v=1.172"></script>
+  <script src="/static/interactions-filters.js?v=1.172"></script>
+  <script src="/static/interactions-layout.js?v=1.172"></script>
+  <script src="/static/interactions-mobile.js?v=1.172"></script>
+  <script src="/static/interactions-remote.js?v=1.172"></script>
+  <script src="/static/interactions-install.js?v=1.172"></script>
+  <script src="/static/interactions-items.js?v=1.172"></script>
+  <script src="/static/interactions-actions.js?v=1.172"></script>
+  <script src="/static/interactions-bindings.js?v=1.172"></script>
+  <script src="/static/bootstrap.js?v=1.172"></script>
+  <script src="/static/studio.js?v=1.172"></script>
+  <script src="/static/tiny-pinyin.js?v=1.172"></script>
+  <script src="/static/desktop.js?v=1.172"></script>
+  <script src="/static/review.js?v=1.172"></script>
 </body>
 </html>

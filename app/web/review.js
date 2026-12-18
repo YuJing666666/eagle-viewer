@@ -291,14 +291,7 @@
     const button=el('button', '表格', 'ev-table-open');
     button.title='素材表格与批量审核';
     button.onclick=()=>open('all');
-    document.querySelector('.toolbar-center, #tabs')?.append(button);
-    const before=document.getElementById('tagManagerBtn');
-    for(const [id,name] of Object.entries({all:'素材表格',unclassified:'未分类',untagged:'无标签',pending:'待审核'})) {
-      if(!before||(!writable&&id==='pending'))continue;
-      const b=el('button',null,'sidebar-item rv-entry');
-      const icon=el('span',({all:'▦',unclassified:'▱',untagged:'◇',pending:'◷'})[id],'sidebar-item-icon');
-      b.append(icon,el('span',name,'sidebar-item-name'));
-      b.onclick=()=>open(id);before.before(b);
-    }
+    button.textContent='素材表格'+(writable?'与审核':'');
+    window.studioToolMenu.add(button);
   }).catch(()=>{});
 })();

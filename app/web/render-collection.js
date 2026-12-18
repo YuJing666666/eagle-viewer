@@ -16,6 +16,7 @@ function renderItemCard(item, container) {
   var card = document.createElement('div');
   card.className = 'card' + (state.selectedIds.has(item.id) ? ' selected' : '');
   card.dataset.itemId = item.id;
+  card.draggable = true;
   card.dataset.mediaKind = getViewMediaKind(item);
   var rawAspect = item.width && item.height ? Number(item.width) / Number(item.height) : (getViewMediaKind(item) === 'document' ? 0.78 : 1);
   var clampedAspect = Math.max(0.42, Math.min(2.5, rawAspect || 1));
@@ -157,6 +158,7 @@ function renderItemCard(item, container) {
 
 function renderFolderCard(sub, container) {
   var card = document.createElement('div');
+  card.dataset.destination = sub.id;
   card.className = 'folder-card' + (sub.locked ? ' locked' : '');
   card.dataset.aspectRatio = '1.45';
   var node = (typeof findFolderNodeById === 'function' ? findFolderNodeById(sub.id, state.treeData) : null);
@@ -235,6 +237,7 @@ function renderListRow(item, tbody) {
   var tr = document.createElement('tr');
   tr.className = 'item-row' + (state.selectedIds.has(item.id) ? ' selected' : '');
   tr.dataset.itemId = item.id;
+  tr.draggable = true;
 
   var checkCell = document.createElement('td');
   checkCell.className = 'col-check';
