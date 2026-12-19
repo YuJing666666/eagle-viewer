@@ -11,7 +11,7 @@ function setupMobileMenu() {
     overlay.classList.add('visible');
     var hBtn = document.getElementById('sidebarHeaderToggleBtn');
     if (hBtn) hBtn.classList.add('active');
-    if (window.innerWidth <= 768) setMobileTabActive('mobileMoreBtn');
+    if (window.innerWidth <= 768) setMobileTabActive('mobileSidebarBtn');
   }
   function closeSidebar() {
     wrap.classList.remove('mobile-open');
@@ -72,9 +72,7 @@ function openSourceDomainView(domain) {
 }
 
 function getMobileSearchQuickItems() {
-  return [
-    { key: 'recent7', group: 'browse', title: '最近 7 天', hint: '新增素材', run: function() { api.loadRecentItems(7); } }
-  ];
+  return [];
 }
 
 function renderMobileSearchQuick() {
@@ -125,7 +123,12 @@ function syncMobileSearchTypes() {
   var wrap = document.getElementById('mobileSearchTypes');
   if (!wrap) return;
   wrap.querySelectorAll('[data-mobile-type]').forEach(function(btn) {
-    var active = btn.dataset.mobileType === state.listType;
+    var active = state.currentView !== 'recent' && btn.dataset.mobileType === state.listType;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  wrap.querySelectorAll('[data-mobile-quick-recent]').forEach(function(btn) {
+    var active = state.currentView === 'recent' && String(state.recentDays || 7) === btn.dataset.mobileQuickRecent;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
@@ -408,6 +411,13 @@ function setupMobileSearchSheet() {
       input.setSelectionRange(input.value.length, input.value.length);
       return;
     }
+    var recentBtn = e.target.closest('[data-mobile-quick-recent]');
+    if (recentBtn) {
+      var days = Number(recentBtn.dataset.mobileQuickRecent || 7);
+      closeMobileSearchSheet();
+      api.loadRecentItems(days);
+      return;
+    }
     var typeBtn = e.target.closest('[data-mobile-type]');
     if (typeBtn) {
       state.listType = typeBtn.dataset.mobileType || 'all';
@@ -519,7 +529,7 @@ function setupMobileMoreSheet() {
       return;
     }
     if (e.target.closest('#mobileRemoteRefresh')) {
-      checkRemoteStatus({ reload: false, quietStrip: false, message: '正在检查远程 Vault…' });
+      checkRemoteStatus({ reload: true, quietStrip: true, message: '正在刷新权限与连接…' });
       return;
     }
     var actionEl = e.target.closest('[data-mobile-more-action]');

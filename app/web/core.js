@@ -108,6 +108,9 @@ function iconInspectorPanel() {
 function iconSidebarPanel() {
   return '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M6.5 3v12"/></svg>';
 }
+function iconHome() {
+  return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>';
+}
 function iconCardInfo() {
   return '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M3.5 14.5h11"/></svg>';
 }
@@ -166,11 +169,12 @@ function injectIcons() {
   el = document.getElementById('exportListBtn'); if (el) el.innerHTML = iconExport();
   el = document.getElementById('inspectorClose'); if (el) el.innerHTML = iconClose();
   el = document.getElementById('iconAllItems'); if (el) el.innerHTML = iconCollection();
-  el = document.getElementById('iconMobileLibrary'); if (el) el.innerHTML = iconCollection();
+  el = document.getElementById('iconMobileSidebar'); if (el) el.innerHTML = iconSidebarPanel();
+  el = document.getElementById('iconMobileLibrary'); if (el) el.innerHTML = iconHome();
   el = document.getElementById('iconMobileSearch'); if (el) el.innerHTML = iconSearch();
   el = document.getElementById('iconMobileSearchSheet'); if (el) el.innerHTML = iconSearch();
-  el = document.getElementById('iconMobileMore'); if (el) el.innerHTML = iconMenu();
-  el = document.getElementById('iconMobileMoreSidebar'); if (el) el.innerHTML = iconMenu();
+  el = document.getElementById('iconMobileMore'); if (el) el.innerHTML = iconSettings();
+  el = document.getElementById('iconMobileMoreSidebar'); if (el) el.innerHTML = iconSidebarPanel();
   el = document.getElementById('iconMobileMoreOffline'); if (el) el.innerHTML = iconDownload();
   el = document.getElementById('iconMobileMoreRefresh'); if (el) el.innerHTML = iconRefresh();
   el = document.getElementById('iconMobileMoreTheme'); if (el) el.innerHTML = iconMoon();

@@ -20,21 +20,21 @@
   <title>Eagle</title>
   <link rel="icon" type="image/png" href="/static/favicon.png" />
   <link rel="shortcut icon" href="/static/favicon.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=1.186" />
-  <link rel="stylesheet" href="/static/styles-collection.css?v=1.186" />
-  <link rel="stylesheet" href="/static/styles-detail.css?v=1.186" />
-  <link rel="stylesheet" href="/static/styles-desktop.css?v=1.186" />
-  <link rel="stylesheet" href="/static/styles-mobile-shell.css?v=1.186" />
-  <link rel="stylesheet" href="/static/styles-mobile-search.css?v=1.186" />
-  <link rel="stylesheet" href="/static/styles-mobile-preview.css?v=1.186" />
-  <link rel="stylesheet" href="/static/styles-mobile-actions.css?v=1.186" />
-  <link rel="stylesheet" href="/static/styles-formats.css?v=1.186" />
-  <link rel="stylesheet" href="/static/styles-polish.css?v=1.186" />
-  <link rel="stylesheet" href="/static/eagle-native.css?v=1.186" />
+  <link rel="stylesheet" href="/static/styles.css?v=1.187" />
+  <link rel="stylesheet" href="/static/styles-collection.css?v=1.187" />
+  <link rel="stylesheet" href="/static/styles-detail.css?v=1.187" />
+  <link rel="stylesheet" href="/static/styles-desktop.css?v=1.187" />
+  <link rel="stylesheet" href="/static/styles-mobile-shell.css?v=1.187" />
+  <link rel="stylesheet" href="/static/styles-mobile-search.css?v=1.187" />
+  <link rel="stylesheet" href="/static/styles-mobile-preview.css?v=1.187" />
+  <link rel="stylesheet" href="/static/styles-mobile-actions.css?v=1.187" />
+  <link rel="stylesheet" href="/static/styles-formats.css?v=1.187" />
+  <link rel="stylesheet" href="/static/styles-polish.css?v=1.187" />
+  <link rel="stylesheet" href="/static/eagle-native.css?v=1.187" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/static/studio.css?v=1.186">
-  <link rel="stylesheet" href="/static/discovery.css?v=1.186">
+  <link rel="stylesheet" href="/static/studio.css?v=1.187">
+  <link rel="stylesheet" href="/static/discovery.css?v=1.187">
 </head>
 <body>
 
@@ -320,9 +320,10 @@
   </div>
 
   <nav class="mobile-tabbar" data-i18n-aria="mobile_tab_library">
-    <button type="button" class="mobile-tab active" id="mobileLibraryBtn" aria-label="资料库" title="资料库"><span id="iconMobileLibrary"></span><span data-i18n="mobile_tab_library">资料库</span></button>
+    <button type="button" class="mobile-tab" id="mobileSidebarBtn" aria-label="侧边栏" title="侧边栏"><span id="iconMobileSidebar"></span><span>侧边栏</span></button>
+    <button type="button" class="mobile-tab active" id="mobileLibraryBtn" aria-label="首页" title="首页"><span id="iconMobileLibrary"></span><span data-i18n="mobile_tab_library">首页</span></button>
     <button type="button" class="mobile-tab" id="mobileSearchBtn" aria-label="搜索" title="搜索"><span id="iconMobileSearch"></span><span data-i18n="mobile_tab_search">搜索</span></button>
-    <button type="button" class="mobile-tab" id="mobileMoreBtn" aria-label="更多" title="更多"><span id="iconMobileMore"></span><span data-i18n="mobile_tab_more">更多</span><em class="mobile-tab-badge" id="mobileMoreBadge"></em></button>
+    <button type="button" class="mobile-tab" id="mobileMoreBtn" aria-label="设置" title="设置"><span id="iconMobileMore"></span><span data-i18n="mobile_tab_more">设置</span><em class="mobile-tab-badge" id="mobileMoreBadge"></em></button>
   </nav>
 
   <div class="mobile-search-overlay" id="mobileSearchOverlay" aria-hidden="true">
@@ -339,9 +340,6 @@
         <input type="search" id="mobileSearchInput" placeholder="搜索名称、标签或备注" autocomplete="off" />
         <button type="button" id="mobileSearchSubmit">搜索</button>
       </div>
-      <div class="mobile-search-guides" aria-label="搜索提示">
-        <button type="button" data-mobile-search-template="">关键词</button>
-      </div>
       <div class="mobile-search-types" id="mobileSearchTypes" aria-label="类型筛选">
         <button type="button" data-mobile-type="all">全部</button>
         <button type="button" data-mobile-type="image">图片</button>
@@ -349,6 +347,7 @@
         <button type="button" data-mobile-type="audio">音频</button>
         <button type="button" data-mobile-type="document">文档</button>
         <button type="button" data-mobile-type="other">其他</button>
+        <button type="button" data-mobile-quick-recent="7">最近 7 天</button>
       </div>
       <div class="mobile-search-sort" id="mobileSearchSort" aria-label="排序">
         <span>排序</span>
@@ -376,16 +375,16 @@
     <section class="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="更多设置">
       <div class="quick-action-grabber"></div>
       <div class="mobile-more-head">
-        <strong data-i18n="mobile_more_settings">远程资源库设置</strong>
-        <span data-i18n="mobile_more_sub">浏览、显示和外观</span>
+        <strong data-i18n="mobile_more_settings">设置</strong>
+        <span data-i18n="mobile_more_sub">权限、网络与外观</span>
       </div>
       <div class="mobile-remote-card" id="mobileRemoteCard" data-state="checking">
         <div class="mobile-remote-orb"></div>
         <div class="mobile-remote-copy">
-          <strong id="mobileRemoteTitle">Checking connection…</strong>
-          <span id="mobileRemoteMeta">Eagle Vault · 只读挂载</span>
+          <strong id="mobileRemoteTitle">检查权限与连接…</strong>
+          <span id="mobileRemoteMeta">Eagle Vault</span>
         </div>
-        <button type="button" id="mobileRemoteRefresh">重连</button>
+        <button type="button" id="mobileRemoteRefresh">刷新重连</button>
 
       </div>
 
@@ -535,38 +534,38 @@
     </div>
   </div>
 
-  <script src="/static/core.js?v=1.186"></script>
-  <script src="/static/render.js?v=1.186"></script>
-  <script src="/static/render-selection.js?v=1.186"></script>
-  <script src="/static/render-inspector.js?v=1.186"></script>
-  <script src="/static/render-collection.js?v=1.186"></script>
-  <script src="/static/render-content.js?v=1.186"></script>
-  <script src="/static/render-preview.js?v=1.186"></script>
-  <script src="/static/render-preview-media.js?v=1.186"></script>
-  <script src="/static/render-preview-navigation.js?v=1.186"></script>
-  <script src="/static/render-preview-documents.js?v=1.186"></script>
-  <script src="/static/render-hover.js?v=1.186"></script>
-  <script src="/static/api.js?v=1.186"></script>
-  <script src="/static/interactions.js?v=1.186"></script>
-  <script src="/static/interactions-filters.js?v=1.186"></script>
-  <script src="/static/interactions-layout.js?v=1.186"></script>
-  <script src="/static/interactions-mobile.js?v=1.186"></script>
-  <script src="/static/interactions-remote.js?v=1.186"></script>
-  <script src="/static/interactions-install.js?v=1.186"></script>
-  <script src="/static/interactions-items.js?v=1.186"></script>
-  <script src="/static/interactions-actions.js?v=1.186"></script>
-  <script src="/static/interactions-bindings.js?v=1.186"></script>
-  <script src="/static/bootstrap.js?v=1.186"></script>
-  <script src="/static/workspace.js?v=1.186"></script>
-  <script src="/static/curation.js?v=1.186"></script>
-  <script src="/static/transfer.js?v=1.186"></script>
-  <script src="/static/rules.js?v=1.186"></script>
-  <script src="/static/visual.js?v=1.186"></script>
-  <script src="/static/discovery.js?v=1.186"></script>
-  <script src="/static/organize.js?v=1.186"></script>
-  <script src="/static/studio.js?v=1.186"></script>
-  <script src="/static/tiny-pinyin.js?v=1.186"></script>
-  <script src="/static/desktop.js?v=1.186"></script>
-  <script src="/static/review.js?v=1.186"></script>
+  <script src="/static/core.js?v=1.187"></script>
+  <script src="/static/render.js?v=1.187"></script>
+  <script src="/static/render-selection.js?v=1.187"></script>
+  <script src="/static/render-inspector.js?v=1.187"></script>
+  <script src="/static/render-collection.js?v=1.187"></script>
+  <script src="/static/render-content.js?v=1.187"></script>
+  <script src="/static/render-preview.js?v=1.187"></script>
+  <script src="/static/render-preview-media.js?v=1.187"></script>
+  <script src="/static/render-preview-navigation.js?v=1.187"></script>
+  <script src="/static/render-preview-documents.js?v=1.187"></script>
+  <script src="/static/render-hover.js?v=1.187"></script>
+  <script src="/static/api.js?v=1.187"></script>
+  <script src="/static/interactions.js?v=1.187"></script>
+  <script src="/static/interactions-filters.js?v=1.187"></script>
+  <script src="/static/interactions-layout.js?v=1.187"></script>
+  <script src="/static/interactions-mobile.js?v=1.187"></script>
+  <script src="/static/interactions-remote.js?v=1.187"></script>
+  <script src="/static/interactions-install.js?v=1.187"></script>
+  <script src="/static/interactions-items.js?v=1.187"></script>
+  <script src="/static/interactions-actions.js?v=1.187"></script>
+  <script src="/static/interactions-bindings.js?v=1.187"></script>
+  <script src="/static/bootstrap.js?v=1.187"></script>
+  <script src="/static/workspace.js?v=1.187"></script>
+  <script src="/static/curation.js?v=1.187"></script>
+  <script src="/static/transfer.js?v=1.187"></script>
+  <script src="/static/rules.js?v=1.187"></script>
+  <script src="/static/visual.js?v=1.187"></script>
+  <script src="/static/discovery.js?v=1.187"></script>
+  <script src="/static/organize.js?v=1.187"></script>
+  <script src="/static/studio.js?v=1.187"></script>
+  <script src="/static/tiny-pinyin.js?v=1.187"></script>
+  <script src="/static/desktop.js?v=1.187"></script>
+  <script src="/static/review.js?v=1.187"></script>
 </body>
 </html>

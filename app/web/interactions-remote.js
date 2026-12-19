@@ -5,35 +5,24 @@ function updateMobileRemoteCard(status, message) {
   if (!card) return;
   var title = document.getElementById('mobileRemoteTitle');
   var meta = document.getElementById('mobileRemoteMeta');
-  var networkChip = document.getElementById('mobileRemoteNetwork');
-  var modeChip = document.getElementById('mobileRemoteMode');
-  var snapshotChip = document.getElementById('mobileRemoteSnapshot');
   var refresh = document.getElementById('mobileRemoteRefresh');
-  var pwa = isStandaloneDisplay() ? 'PWA' : (isIosLikeDevice() ? 'Safari' : '浏览器');
-  var sync = document.getElementById('syncStatus');
-  var syncText = sync ? sync.textContent : '本机';
+  var writable = document.body.classList.contains('studio-enabled');
+  var permLabel = writable ? '可写权限' : '只读权限';
+  var permDesc = writable ? '支持编辑与整理' : '仅浏览与下载';
+  var netText = navigator.onLine !== false ? '网络在线' : '网络离线';
   card.dataset.state = status || 'checking';
   if (title) {
-    title.textContent = message || (status === 'online' ? '远程 Vault 在线' : status === 'changed' ? '发现 Vault 更新' : status === 'offline' ? '远程连接不可用' : '检查远程连接…');
+    if (status === 'offline') title.textContent = permLabel + ' · 连接不可用';
+    else if (status === 'checking') title.textContent = message || (permLabel + ' · 正在刷新…');
+    else if (status === 'changed') title.textContent = permLabel + ' · 发现更新';
+    else title.textContent = permLabel + ' · 已连接';
   }
   if (meta) {
-    meta.textContent = status === 'changed' ? '挂载目录已变化 · 载入后保留当前工作位置' : (navigator.onLine ? '网络在线' : '系统离线') + ' · 只读挂载 · ' + pwa + ' · ' + syncText;
+    meta.textContent = status === 'offline'
+      ? (permDesc + ' · ' + netText + ' · 点击右侧重连')
+      : (permDesc + ' · ' + netText);
   }
-  if (networkChip) {
-    networkChip.textContent = status === 'offline' ? '网络 · 离线' : (status === 'checking' ? '网络 · 检查中' : status === 'changed' ? 'Vault · 有更新' : '网络 · 在线');
-    networkChip.dataset.state = status === 'offline' ? 'offline' : (status === 'checking' ? 'checking' : 'online');
-  }
-  if (refresh) refresh.textContent = status === 'changed' ? '载入更新' : '重连';
-  if (modeChip) {
-    modeChip.textContent = '模式 · ' + pwa + ' · 只读';
-    modeChip.dataset.state = isStandaloneDisplay() ? 'online' : 'checking';
-  }
-  if (snapshotChip) {
-    var snapshot = getOfflineSnapshotMeta();
-    snapshotChip.textContent = snapshot ? ('快照 · ' + formatSnapshotAge(snapshot.savedAt) + ' · ' + (snapshot.ok || 0) + '项') : '快照 · 未保存';
-    snapshotChip.dataset.state = snapshot ? 'online' : 'checking';
-    snapshotChip.title = snapshot ? ((snapshot.title || '当前视图') + ' · ' + new Date(snapshot.savedAt).toLocaleString('zh-CN')) : '尚未保存离线快照';
-  }
+  if (refresh) refresh.textContent = status === 'checking' ? '刷新中…' : '刷新重连';
   if (render && render.updateMobileWorkbar) render.updateMobileWorkbar();
 }
 
@@ -200,14 +189,20 @@ async function checkRemoteStatus(options) {
     var response = await fetch(API + '/health', { cache: 'no-store' });
     if (handleAuthResponse(response)) return false;
     if (!response.ok) throw new Error('health failed');
-    updateMobileRemoteCard('online', '远程 Vault 在线');
+    try {
+      var infoRes = await fetch(API + '/api/info', { cache: 'no-store' });
+      if (infoRes.ok) {
+        var infoData = await infoRes.json();
+        document.body.classList.toggle('studio-enabled', !!(infoData.features && infoData.features.indexOf('studio') >= 0));
+      }
+    } catch (e) {}
+    updateMobileRemoteCard('online', '');
     if (!opts.quietStrip) updateRemoteStatusStrip('online', '远程 Vault 已恢复');
-    flushPendingViewerState();
     if (opts.reload) api.reloadLibrary();
     return true;
   } catch (err) {
-    updateMobileRemoteCard('offline', '远程连接不可用');
-    updateRemoteStatusStrip('offline', '远程连接不可用');
+    updateMobileRemoteCard('offline', '');
+    if (!opts.quietStrip) updateRemoteStatusStrip('offline', '远程连接不可用');
     return false;
   }
 }

@@ -218,10 +218,11 @@ function bindEvents() {
   };
   document.getElementById('tagSearchInput').oninput = function() { render.renderTagList(); };
 
+  var mobileSidebarBtn = document.getElementById('mobileSidebarBtn');
   var mobileLibraryBtn = document.getElementById('mobileLibraryBtn');
   var mobileSearchBtn = document.getElementById('mobileSearchBtn');
   var mobileMoreBtn = document.getElementById('mobileMoreBtn');
-  [mobileLibraryBtn, mobileSearchBtn, mobileMoreBtn].forEach(function(btn) {
+  [mobileSidebarBtn, mobileLibraryBtn, mobileSearchBtn, mobileMoreBtn].forEach(function(btn) {
     if (!btn || btn._tabFeedbackBound) return;
     btn._tabFeedbackBound = true;
     btn.addEventListener('pointerdown', function() { pulseMobileTab(btn); });
@@ -229,7 +230,20 @@ function bindEvents() {
       if (e.key === 'Enter' || e.key === ' ') pulseMobileTab(btn);
     });
   });
+  if (mobileSidebarBtn) mobileSidebarBtn.onclick = function() {
+    var wrap = document.getElementById('sidebarWrap');
+    if (wrap && wrap.classList.contains('mobile-open')) {
+      if (window._closeMobileSidebar) window._closeMobileSidebar();
+    } else if (window._openMobileSidebar) {
+      if (window._closeMobileSearchSheet) window._closeMobileSearchSheet();
+      if (window._closeMobileMoreSheet) window._closeMobileMoreSheet();
+      window._openMobileSidebar();
+    }
+  };
   if (mobileLibraryBtn) mobileLibraryBtn.onclick = function() {
+    if (window._closeMobileSidebar) window._closeMobileSidebar();
+    if (window._closeMobileSearchSheet) window._closeMobileSearchSheet();
+    if (window._closeMobileMoreSheet) window._closeMobileMoreSheet();
     document.getElementById('searchInput').value = '';
     state.currentTagName = null;
     api.loadAllItems(true);
