@@ -2110,7 +2110,7 @@ body.studio-enabled .mobile-search-modes {
   background: var(--border) !important;
 }
 
-/* Fullscreen Preview: translucent top HUD, hide 1:1 button, hide bottom action bar */
+/* Fullscreen Preview: translucent top HUD, equal-height close button, hide 1:1 button, hide bottom action bar */
 .preview-overlay .preview-info-hud {
   background: rgba(24, 24, 24, 0.48) !important;
   background-image: none !important;
@@ -2118,6 +2118,42 @@ body.studio-enabled .mobile-search-modes {
   -webkit-backdrop-filter: blur(12px) saturate(120%) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24) !important;
+}
+.preview-overlay .preview-close {
+  background: rgba(24, 24, 24, 0.48) !important;
+  backdrop-filter: blur(12px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(120%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24) !important;
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 8px !important;
+  z-index: 16 !important;
+}
+.preview-overlay .preview-close:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+@media (max-width: 768px) {
+  .preview-overlay .preview-info-hud {
+    top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+    left: 10px !important;
+    right: 80px !important;
+    min-height: 62px !important;
+    padding: 8px 12px !important;
+    box-sizing: border-box !important;
+    justify-content: center !important;
+  }
+  .preview-overlay .preview-close {
+    top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+    right: 10px !important;
+    width: 62px !important;
+    height: 62px !important;
+    border-radius: 8px !important;
+  }
+  .preview-overlay .preview-close svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
 }
 .preview-overlay .preview-info-meta > span,
 .preview-overlay .preview-info-meta > button {
