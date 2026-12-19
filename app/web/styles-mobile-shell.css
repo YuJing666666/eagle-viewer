@@ -38,20 +38,6 @@ body {
         padding-bottom:calc(92px + env(safe-area-inset-bottom));
         scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom));
       }
-.return-current-item {
-        right:12px;
-        bottom:calc(74px + env(safe-area-inset-bottom));
-        z-index:var(--z-fab-raised);
-        height:36px;
-        max-width:154px;
-        padding:0 11px;
-        background:rgba(0,0,0,.88);
-        box-shadow:0 12px 32px rgba(0,0,0,.34), inset 0 1px rgba(255,255,255,.08);
-      }
-body.inspector-open .return-current-item, body.preview-open .return-current-item {
-        opacity:0;
-        pointer-events:none;
-      }
 .mobile-tabbar {
         position:fixed;
         left:0;

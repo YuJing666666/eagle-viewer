@@ -131,3 +131,10 @@
 - [ ] 预览大图，验证滚轮定位、拖动、原始尺寸和复位。按左右键切换时缩放应独立，关闭后不拦截画廊快捷键。
 - [ ] 选择 2、3、4 张图片对比，切换联动和独立模式，验证比例、平移、关闭。只读入口无属性写入和树编辑入口。
 - [ ] 手机单选打开属性，保存后重开验证，更换素材不串用草稿。写入仅在测试库执行。
+
+## Studio 2.5
+
+- On a 1440×900 desktop, fit a 1672×941 image, verify 1:1 width, drag and zoom by wheel. No sequence counter, selection byte total or floating locator.
+- Preview an item. Check Recent and Trash in the main area, switch to Random, preview a result and return. At 390×844 check mobile Random fits the viewport.
+- Use a temporary library with four byte-identical pairs. Expect four groups, eight images. Apply a name rule, save a smart folder, verify the sidebar after reload. Never test writes on production.
+- Additional device checks: two-finger pinch in the desktop shell, restore a selection across pages, cancel during a large scan, verify saved rules in Eagle desktop on a copy.

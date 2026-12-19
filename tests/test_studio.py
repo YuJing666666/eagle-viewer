@@ -348,3 +348,55 @@ def test_folder_changes_reject_protected_or_stale_tree(library):
     with pytest.raises(ValueError):
         run(root, backup, dict(op="move", folder="other"))
     assert path.read_bytes() == before + b" "
+
+
+def test_discovery_rules_and_stale_edit(library):
+    from app.api import discovery
+
+    def run(op, **payload):
+        return discovery.run(studio.ROOT, studio.BACKUP, dict(op=op, **payload))
+
+    item = studio.dispatch("add", library)
+    rules = [
+        dict(
+            match="OR",
+            rules=[
+                dict(property="width", method="greater", value=60),
+                dict(property="name", method="equal", value="Other"),
+            ],
+        ),
+        dict(match="AND", boolean="FALSE", rules=[dict(property="type", method="equal", value="jpg")]),
+    ]
+    assert run("search", conditions=rules)["items"][0]["id"] == item["id"]
+    assert run("random", seed=4, offset=1)["items"] == []
+    revision = run("list")["revision"]
+    key = run("save", conditions=rules, name="Demo", revision=revision)["id"]
+    assert parser.get_items_in_smart_folder(key)[0].id == item["id"]
+    with pytest.raises(ValueError):
+        run("save", id=key, conditions=rules, name="Stale", revision=revision)
+    rules[0]["rules"][0]["value"] = 120
+    run("save", id=key, conditions=rules, name="Updated", revision=run("list")["revision"])
+    assert not parser.get_items_in_smart_folder(key)
+    assert run("list")["entries"][0]["name"] == "Updated"
+
+
+def test_duplicate_scan_compares_contents(library, monkeypatch):
+    from app.api import duplicates
+    from types import SimpleNamespace
+
+    items = []
+    for key, content in zip("ABCD", [b"123", b"321", b"123", b"1"]):
+        path = studio.ROOT / "images" / (key + ".info") / "file.png"
+        path.parent.mkdir()
+        path.write_bytes(content)
+        items.append(SimpleNamespace(id=key, main_file_path=path, ext="png"))
+    monkeypatch.setattr(duplicates, "_state", dict(status="running"))
+    monkeypatch.setattr(duplicates, "_groups", [])
+    monkeypatch.setattr(parser, "get_all_items", lambda: items)
+    monkeypatch.setattr(parser, "item_to_dict", lambda i: dict(id=i.id))
+    duplicates._scan(studio.ROOT, items)
+    result = duplicates.scan(studio.ROOT, "status", 0)
+    assert result["groups"] == 1
+    assert [i["id"] for i in result["items"]] == ["A", "C"]
+    items.pop(0)
+    assert duplicates.scan(studio.ROOT, "status", 0)["groups"] == 0

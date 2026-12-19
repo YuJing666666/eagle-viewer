@@ -1,0 +1,168 @@
+window.discovery=(()=>{
+  const titles={history:'最近使用',bin:'回收站',color:'颜色筛选',search:'高级筛选',smart:'智能文件夹规则',random:'随机浏览',duplicates:'重复图片'};
+  let active, context;
+  function close() {
+    if (!active) return;
+    active.remove();
+    active=null;
+    document.querySelectorAll('[data-page].ds-active').forEach(b=>b.classList.remove('ds-active'));
+    if (history.state?.discovery) history.replaceState(null,'');
+  }
+  window.addEventListener('popstate',e=>{
+    if (document.querySelector('.preview-overlay') || e.state?.pv) return;
+    if (e.state?.discovery && context && active?.dataset.mode!==e.state.discovery) open(e.state.discovery,context,false);
+    else if (!e.state?.discovery) close();
+  });
+  document.addEventListener('click',e=>{
+    if (active && e.target.closest('#sidebar,#tabs,#topbar,.toolbar') && !e.target.closest('[data-page]')) close();
+  },true);
+  document.addEventListener('keydown',e=>{
+    if (!active || document.querySelector('.preview-overlay,dialog[open]')) return;
+    if (e.key==='Escape') {e.preventDefault();close();}
+    if (!e.target.closest('.ds-page input,.ds-page select')) e.stopImmediatePropagation();
+  },true);
+  function open(mode,ui,push=true) {
+    context=ui;
+    const {mobile,el,btn,input,historyIds,historyKey,send}=ui;
+    active?.remove();
+    const page=active=el('section',null,'ds-page');
+    page.dataset.mode=mode;
+    page.items=[];
+    if (push) history[history.state?.discovery?'replaceState':'pushState']({discovery:mode},'');
+    document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('ds-active',b.dataset.page===mode));
+    if (!mobile) {
+      state.selectedIds.clear();
+      updateBatchBar();
+      window.EagleViewer.modules.render?.closeInspector?.();
+    }
+    const header=el('header',null,'ds-row'), editor=el('div'), status=el('output'), grid=el('div',null,'ds-grid');
+    const footer=el('footer',null,'ds-row');
+    header.append(btn('‹ 返回',close),el('strong',titles[mode]));
+    page.append(header,editor,status,grid,footer);
+    document.getElementById(mobile?'view':'mainArea').append(page);
+    const query=input('搜索名称'),color=input('选择颜色','#cc4949');
+    const marked=new Map();
+    let offset=0, serial=0, timer, conditions=[], seed=0, op=mode;
+    const report=msg=>{status.textContent=msg;};
+    const restore=btn('恢复',async()=>{
+      restore.disabled=true;
+      try {
+        await send('organize',{op:'restore',items:[...marked.values()]});
+        if (mobile) await window.refreshTouchGallery();
+        else {await Promise.all([fetchTree(),fetchTags()]);await refreshCurrentView();}
+        reset();
+      } catch(e){report(e.message);restore.disabled=false;}
+    });
+    restore.disabled=true;
+    function renderRows(data) {
+      grid.replaceChildren();
+      footer.replaceChildren();
+      page.items=data.items;
+      let last;
+      data.items.forEach((row,i)=>{
+        if (row.group && row.group!==last) {
+          last=row.group;
+          grid.append(el('strong','第 '+last+' 组'));
+        }
+        const card=btn('',()=>{
+          if (mode==='bin') {
+            if (marked.has(row.id)) marked.delete(row.id);
+            else marked.set(row.id,{id:row.id,mtime:row.mtime});
+            card.classList.toggle('marked',marked.has(row.id));
+            restore.disabled=!marked.size;
+            restore.textContent='恢复 '+marked.size+' 项';
+          } else if (mobile) window.previewGalleryResults(data.items,i);
+          else previewItem(row,'/api/items/'+encodeURIComponent(row.id)+'/file');
+        });
+        if (mode!=='bin') {
+          const img=el('img');
+          img.loading='lazy';
+          img.alt='';
+          img.src='/api/items/'+encodeURIComponent(row.id)+'/thumbnail';
+          card.append(img);
+        } else card.classList.toggle('marked',marked.has(row.id));
+        card.title=row.name+'.'+row.ext;
+        card.append(el('span',card.title));
+        grid.append(card);
+      });
+      const total=data.totalItems??data.total;
+      if (mode!=='duplicates') report(total?'共 '+total+' 项':'暂无匹配素材');
+      function turn(delta) {offset+=delta;page.scrollTop=0;load();}
+      if (offset) footer.append(btn('上一页',()=>turn(-60)));
+      if (offset+data.items.length<total) footer.append(btn('下一页',()=>turn(60)));
+    }
+    async function load(action=op) {
+      const ticket=++serial;
+      clearTimeout(timer);
+      try {
+        let data;
+        if (mode==='history') {
+          const response=await fetch('/api/items/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(historyIds())});
+          if (!response.ok) throw Error('无法读取最近使用');
+          const items=(await response.json()).items.filter(i=>i.name.toLowerCase().includes(query.value.toLowerCase()));
+          data={total:items.length,items:items.slice(offset,offset+60)};
+        } else if (mode==='bin'||mode==='color') {
+          data=await send('organize',{op,offset,color:color.value,query:query.value});
+        } else data=await send('discover',{op:action,offset,seed,conditions});
+        if (ticket!==serial || page!==active) return;
+        if (mode==='duplicates') {
+          const running=data.status==='running';
+          start.disabled=running;
+          cancel.hidden=!running;
+          report(({idle:'仅检查原图内容完全相同的图片，不会删除文件。',failed:'扫描失败，请重试',cancelled:'已停止扫描',
+            running:data.phase+' · '+data.done+' / '+data.total,done:data.groups+' 组 · '+data.totalItems+' 张 · 跳过 '+data.skipped+' 张'})[data.status]);
+          if (running) timer=setTimeout(()=>{if(page===active) load();},900);
+        }
+        renderRows(data);
+      } catch(e) {if (ticket===serial) report(e.message);}
+    }
+    function reset() {
+      offset=0;
+      marked.clear();
+      restore.disabled=true;
+      restore.textContent='恢复';
+      load();
+    }
+    function shuffle() {
+      seed=crypto.getRandomValues(new Uint32Array(1))[0];
+      reset();
+    }
+    const start=btn('开始检测',()=>{offset=0;load('start');}),cancel=btn('停止',()=>load('cancel'));
+    if (mode==='duplicates') {
+      op='status';
+      cancel.hidden=true;
+      header.append(start,cancel);
+    } else if (mode==='random') {
+      header.append(btn('重新打乱',shuffle));
+      return shuffle();
+    } else if (mode==='search'||mode==='smart') {
+      window.mountRuleEditor(editor,ui,(next,rules)=>{
+        op=next;
+        conditions=rules;
+        report('查找中…');
+        if(op==='random') shuffle(); else reset();
+      },report).catch(e=>report(e.message));
+      return;
+    } else {
+      header.append(query);
+      query.oninput=()=>{serial++;clearTimeout(timer);timer=setTimeout(reset,180);};
+      if (mode==='bin') header.append(restore);
+      if (mode==='history') header.append(btn('清空本机记录',()=>{
+        if (confirm('清空本机的浏览记录？')) {localStorage.removeItem(historyKey());reset();}
+      }));
+      if (mode==='color') {
+        color.type='color';
+        color.onchange=reset;
+        header.append(color);
+        for (const value of ['#cc4949','#df8c39','#e6cc49','#549661','#477cca','#865ab9','#e59aba','#eeeeee','#888888','#222222']) {
+          const swatch=btn('',()=>{color.value=value;reset();},'org-color');
+          swatch.style.backgroundColor=value;
+          swatch.setAttribute('aria-label',value);
+          header.append(swatch);
+        }
+      }
+    }
+    load();
+  }
+  return {open,get items(){return active?.items;}};
+})();

@@ -126,8 +126,6 @@ function addImagePreviewTools(overlay, img, stage) {
     '<button data-preview-tool="fit" title="适应窗口（0）">适应</button>' +
     '<button data-preview-tool="actual" title="原始尺寸（1）">1:1</button>' +
     '<button data-preview-tool="zoom-in" title="放大（+）">＋</button>';
-  const sequence = overlay.querySelector('.preview-sequence-bar');
-  if (sequence && innerWidth>768) toolbar.prepend(sequence);
   overlay.append(toolbar);
   const fitButton=toolbar.querySelector('[data-preview-tool="fit"]');
   let fit = EagleViewer.prefs?.get()?.previewInitialZoom !== 'actual';
@@ -145,7 +143,7 @@ function addImagePreviewTools(overlay, img, stage) {
     img.style.height=h*scale+'px';
     img.style.transform='translate3d('+x+'px,'+y+'px,0)';
     img.classList.toggle('is-zoomed',!!(limitX||limitY));
-    fitButton.textContent=fit?'适应':Math.round(scale*100)+'%';
+    fitButton.textContent=(fit?'适应 ':'')+Math.round(scale*100)+'%';
     toolbar.querySelector('[data-preview-tool="actual"]').setAttribute('aria-pressed',String(scale===1));
   }
   function zoom(value,event) {
@@ -170,10 +168,32 @@ function addImagePreviewTools(overlay, img, stage) {
     }
   }
   toolbar.onclick=e=>action(e.target.dataset.previewTool);
-  stage.onwheel=e=>{
+  overlay.onwheel=e=>{
     e.preventDefault();
     if (img.naturalWidth) zoom(scale*Math.exp(-clamp(e.deltaY*(e.deltaMode?16:1),200)*.002),e);
   };
+  const points=new Map();
+  let distance=0;
+  function pinch(e) {
+    if (e.pointerType!=='touch') return;
+    points.set(e.pointerId,e);
+    if (points.size!==2) return;
+    const [a,b]=points.values();
+    const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+    drag=null;
+    if (distance && img.naturalWidth) zoom(scale*d/distance,{
+      clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2
+    });
+    distance=d;
+  }
+  stage.onpointerdown=e=>{
+    if (e.pointerType==='touch') {
+      e.target.setPointerCapture(e.pointerId);
+      pinch(e);
+    }
+  };
+  stage.onpointermove=e=>{if(points.has(e.pointerId)) pinch(e);};
+  stage.onpointerup=stage.onpointercancel=e=>{points.delete(e.pointerId);distance=0;};
   img.draggable=false;
   img.ondblclick=e=>{
     if (fit && scale!==1) zoom(1,e);

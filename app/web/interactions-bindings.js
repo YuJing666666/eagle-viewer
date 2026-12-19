@@ -221,7 +221,6 @@ function bindEvents() {
   var mobileLibraryBtn = document.getElementById('mobileLibraryBtn');
   var mobileSearchBtn = document.getElementById('mobileSearchBtn');
   var mobileMoreBtn = document.getElementById('mobileMoreBtn');
-  var returnBtn = document.getElementById('returnToCurrentItemBtn');
   [mobileLibraryBtn, mobileSearchBtn, mobileMoreBtn].forEach(function(btn) {
     if (!btn || btn._tabFeedbackBound) return;
     btn._tabFeedbackBound = true;
@@ -230,19 +229,6 @@ function bindEvents() {
       if (e.key === 'Enter' || e.key === ' ') pulseMobileTab(btn);
     });
   });
-  if (returnBtn) returnBtn.onclick = function() {
-    var itemId = state.lastFocusedItemId;
-    if (!itemId) return;
-    if (render.returnFocusToItem && render.returnFocusToItem(itemId)) return;
-    state.pendingFocusItemId = itemId;
-    state.pendingFocusLoads = 0;
-    if (render.focusPendingItemWhenLoaded && render.focusPendingItemWhenLoaded()) return;
-    if (state.currentView === 'folder' && state.currentFolderId && state.incrementalHasMore) {
-      api.loadFolderItems(state.currentFolderId, false);
-    } else if (window.showToast) {
-      window.showToast('当前素材不在这个视图里', 'error');
-    }
-  };
   if (mobileLibraryBtn) mobileLibraryBtn.onclick = function() {
     document.getElementById('searchInput').value = '';
     state.currentTagName = null;

@@ -162,84 +162,7 @@
       configure(op,rows.items,tree.folders);
     } catch(e) { if (token===generation) message.textContent=e.message; }
   }
-  function browse(op) {
-    const token = open({bin:'回收站',color:'按颜色查找',history:'最近使用'}[op]);
-    const query = input('搜索名称');
-    const color = input('自选颜色','#cc4949');
-    color.type = 'color';
-    const grid = el('div',null,'org-grid');
-    const controls = el('div',null,'org-chips');
-    const marked = new Map();
-    let offset = 0, request = 0, timer;
-    if (op==='color') {
-      for (const value of ['#cc4949','#df8c39','#e6cc49','#549661','#477cca','#865ab9','#e59aba','#eeeeee','#888888','#222222']) {
-        const b = btn('',()=>{ color.value=value; reset(); },'org-color');
-        b.style.backgroundColor = value;
-        b.setAttribute('aria-label',value);
-        controls.append(b);
-      }
-      controls.append(color);
-      body.append(controls,el('small','按色板相似度排序 · 未提取颜色的素材不参与'));
-    }
-    body.append(query,grid);
-    const restore = btn('恢复',()=>save({op:'restore',items:[...marked.values()]}),'org-primary');
-    restore.disabled = true;
-    async function load() {
-      const current = ++request;
-      message.textContent='查找中…';
-      try {
-        let data;
-        if (op==='history') {
-          const r = await fetch('/api/items/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(historyIds())});
-          const items = (await r.json()).items.filter(i=>i.name.toLowerCase().includes(query.value.toLowerCase()));
-          data = {items,total:items.length};
-        } else data = await api({op,offset,color:color.value,query:query.value});
-        if (token!==generation || request!==current) return;
-        grid.replaceChildren();
-        data.items.forEach((row,i)=>{
-          const b = btn('',()=>{
-            if (op==='bin') {
-              if (marked.has(row.id)) marked.delete(row.id);
-              else marked.set(row.id,{id:row.id,mtime:row.mtime});
-              b.classList.toggle('marked',marked.has(row.id));
-              restore.disabled=!marked.size;
-              restore.textContent='恢复 '+marked.size+' 项';
-              return;
-            }
-            dialog.close();
-            if (mobile) window.previewGalleryResults(data.items,i);
-            else previewItem(row,'/api/items/'+encodeURIComponent(row.id)+'/file');
-          });
-          if (op!=='bin') {
-            const img = el('img');
-            img.loading='lazy';
-            img.src='/api/items/'+encodeURIComponent(row.id)+'/thumbnail';
-            img.alt='';
-            b.append(img);
-          }
-          b.append(el('span',row.name+'.'+row.ext));
-          grid.append(b);
-        });
-        message.textContent = data.total ? '共 '+data.total+' 项' : '暂无匹配素材';
-        foot.replaceChildren();
-        if (op==='bin') foot.append(restore);
-        if (op==='history') foot.append(btn('清空本机记录',()=>{localStorage.removeItem(historyKey());reset();}));
-        if (offset) foot.append(btn('上一页',()=>{offset-=60;load();}));
-        if (offset+data.items.length<data.total) foot.append(btn('下一页',()=>{offset+=60;load();}));
-      } catch(e) { if (token===generation) message.textContent=e.message; }
-    }
-    function reset() {
-      request++;
-      offset=0;
-      marked.clear();
-      restore.disabled=true;
-      restore.textContent='恢复';
-      clearTimeout(timer);
-      timer=setTimeout(load,180);
-    }
-    color.onchange=query.oninput=reset;
-    load();
-  }
+  const browse = op=>window.discovery.open(op,{mobile,el,btn,input,historyIds,historyKey,send});
   function menu(menu, targets) {
     for (const [op,key] of [['tags',''],['rename','F2'],['trash','Delete']]) {
       const b=btn('',()=>{closeDesktopContextMenu();edit(op,targets());});
@@ -253,6 +176,7 @@
       document.querySelector('.ev-settings[open]')?.close();
       browse(op);
     },mobile?'org-shortcut':'sidebar-item');
+    b.dataset.page=op;
     b.append(el('span',symbol,'sidebar-item-icon'),el('span',label,'sidebar-item-name'));
     if (mobile) document.querySelector('.ev-settings').append(b);
     else document.getElementById('tagManagerBtn').after(b);
@@ -600,6 +524,10 @@
   }
   function enable(sender) {
     send=sender;
+    shortcut('duplicates','重复图片','▧');
+    shortcut('smart','智能文件夹规则','⚙');
+    shortcut('search','高级筛选','▽');
+    shortcut('random','随机浏览','⤨');
     shortcut('bin','回收站','♲');
     if (mobile) {
       shortcut('color','颜色筛选','◉');

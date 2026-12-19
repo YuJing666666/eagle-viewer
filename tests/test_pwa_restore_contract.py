@@ -18,6 +18,7 @@ DESKTOP_STYLE_ASSETS = (
     "styles-polish.css",
     "eagle-native.css",
     "studio.css",
+    "discovery.css",
 )
 RENDER_ASSETS = (
     "render.js",
@@ -63,6 +64,8 @@ def test_static_shell_uses_one_asset_revision():
         "core.js",
         "api.js",
         "bootstrap.js",
+        "rules.js",
+        "discovery.js",
         "organize.js",
         "studio.js",
         "tiny-pinyin.js",
@@ -92,6 +95,8 @@ def test_desktop_asset_order_preserves_cascade_and_classic_script_dependencies()
         "api.js",
         *INTERACTION_ASSETS,
         "bootstrap.js",
+        "rules.js",
+        "discovery.js",
         "organize.js",
         "studio.js",
         "tiny-pinyin.js",
@@ -280,7 +285,7 @@ def test_image_preview_toolbar_includes_zoom_pan_and_actual_size():
     assert render.count("function addImagePreviewTools(") == 1
     simplified = render.split("function addImagePreviewTools(", 1)[1]
     assert 'data-preview-tool="actual"' in simplified
-    assert "stage.onwheel" in simplified
+    assert "overlay.onwheel" in simplified
     assert "img.setPointerCapture" in simplified
     simplified = simplified.split("async function previewItem", 1)[0]
     assert 'data-preview-tool="zoom-out"' in simplified

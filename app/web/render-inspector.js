@@ -93,7 +93,6 @@ function openInspector(item) {
   setTimeout(refreshMasonryLayout, 270);
   updateInspectorNav();
   syncFocusedItem(item.id);
-  updateReturnToCurrentItemButton();
   updateUrlFromState();
 
   // Collection responses intentionally omit the potentially large note field.

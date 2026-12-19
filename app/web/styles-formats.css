@@ -610,7 +610,4 @@ body {font-size:14px;}
     width:24px;
     height:3px;
   }
-  .return-current-item{
-    bottom:calc(var(--mobile-tab-height) + 10px);
-  }
 }

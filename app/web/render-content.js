@@ -136,7 +136,6 @@ function renderContent() {
   }
   updateCheckboxesInView();
   focusPendingItemWhenLoaded();
-  updateReturnToCurrentItemButton();
 }
 
 function renderSubfoldersSection(subfolders, parentWrap) {

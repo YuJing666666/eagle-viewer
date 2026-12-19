@@ -91,4 +91,3 @@ Object.assign(renderModule, {
 });
 renderModule.focusPendingItemWhenLoaded = focusPendingItemWhenLoaded;
 renderModule.returnFocusToItem = returnFocusToItem;
-renderModule.updateReturnToCurrentItemButton = updateReturnToCurrentItemButton;

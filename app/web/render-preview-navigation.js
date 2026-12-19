@@ -7,13 +7,6 @@ function addPreviewNavigation(overlay, item) {
   var prevDisabled = !hasSiblingNav || idx <= 0;
   var nextDisabled = !hasSiblingNav || idx >= items.length - 1;
   if (hasSiblingNav) {
-    var sequence = document.createElement('div');
-    sequence.className = 'preview-sequence-bar';
-    var counter = document.createElement('div');
-    counter.className = 'preview-counter';
-    counter.textContent = (idx + 1) + ' / ' + items.length;
-    sequence.appendChild(counter);
-    overlay.appendChild(sequence);
     var prev = document.createElement('button');
     prev.type = 'button';
     prev.className = 'preview-nav preview-prev';
@@ -69,6 +62,11 @@ function addPreviewNavigation(overlay, item) {
     return !!(target && target.closest('img.is-zoomed, button, input, [contenteditable], .preview-tools, .preview-font-studio, .ooxml-preview-stage, video, iframe, pre, audio'));
   }
   overlay.addEventListener('touchstart', function(e) {
+    if (e.touches.length > 1) {
+      tracking = false;
+      resetPreviewSwipeOffset(overlay);
+      resetPreviewDismissOffset(overlay);
+    }
     if (window.innerWidth > 768 || e.touches.length !== 1 || shouldIgnore(e.target)) return;
     startX = e.touches[0].clientX;
     startY = e.touches[0].clientY;

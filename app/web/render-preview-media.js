@@ -58,7 +58,7 @@ function addVideoPreviewTools(overlay, video) {
 }
 
 function getPreviewableItems() {
-  return (state.currentItems || []).filter(function(item) { return isItemPreviewable(item); });
+  return (window.discovery?.items || state.currentItems || []).filter(function(item) { return isItemPreviewable(item); });
 }
 
 function getPreviewIndex(item, items) {

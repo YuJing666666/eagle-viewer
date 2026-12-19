@@ -5,16 +5,12 @@ function updateBatchBar() {
   var n = state.selectedIds.size;
   var bar = document.getElementById('batchBar');
   var countEl = document.getElementById('selectedCount');
-  var metaEl = document.getElementById('selectedMeta');
   var breakdownEl = document.getElementById('selectedBreakdown');
-  var scopeEl = document.getElementById('selectedScope');
   var hintEl = document.getElementById('selectedHint');
   var compareBtn = document.getElementById('batchCompareBtn');
   var removeCollectionBtn = document.getElementById('batchRemoveCollectionBtn');
   var selectedItems = getSelectedItems();
-  var selectedSize = selectedItems.reduce(function(sum, item) { return sum + (item.size || 0); }, 0);
   if (countEl) countEl.textContent = '已选 ' + n + ' 个';
-  if (metaEl) metaEl.textContent = '总大小 ' + (selectedSize > 0 ? formatSize(selectedSize) : '0 B');
   if (breakdownEl) {
     var counts = {};
     selectedItems.forEach(function(item) {
@@ -26,11 +22,6 @@ function updateBatchBar() {
       return label + ' ' + counts[kind];
     });
     breakdownEl.textContent = '类型分布 ' + (parts.length ? parts.join(' · ') : '-');
-  }
-  if (scopeEl) {
-    var selectedInView = selectedItems.length;
-    var loadedTotal = state.currentItems.length;
-    scopeEl.textContent = loadedTotal ? ('当前视图 ' + selectedInView + '/' + loadedTotal + ' 已载入') : '当前视图';
   }
   if (hintEl && !(bar && bar.dataset.batchFeedback === 'true')) {
     hintEl.textContent = window.innerWidth <= 768 ? '移动选择模式 · 点素材继续选择' : '⌘/Ctrl+A 全选 · Shift 范围 · Esc 取消';
@@ -146,28 +137,11 @@ function syncFocusedItem(itemId) {
   }
 }
 
-function updateReturnToCurrentItemButton() {
-  var btn = document.getElementById('returnToCurrentItemBtn');
-  if (!btn) return;
-  var itemId = state.lastFocusedItemId;
-  var target = itemId ? (document.querySelector('.card[data-item-id="' + itemId + '"]') ||
-    document.querySelector('.item-row[data-item-id="' + itemId + '"]')) : null;
-  var hasView = state.currentItems && state.currentItems.length;
-  var loadedInView = !!(itemId && (state.currentItems || []).some(function(item) { return item && item.id === itemId; }));
-  var canContinueFinding = !!(itemId && state.currentView === 'folder' && state.currentFolderId && state.incrementalHasMore);
-  btn.hidden = !(itemId && hasView && (loadedInView || canContinueFinding));
-  btn.classList.toggle('is-offscreen', !!itemId && !target);
-  var label = state.lastFocusedItemName || '\u5F53\u524D\u7D20\u6750';
-  btn.title = target ? ('\u56DE\u5230\u7D20\u6750\uFF1A' + label) : ('\u7EE7\u7EED\u52A0\u8F7D\u5E76\u5B9A\u4F4D\uFF1A' + label);
-  var strong = btn.querySelector('strong');
-  if (strong) strong.textContent = target ? '回到当前项' : '定位当前项';
-}
 
 function rememberFocusedItem(item) {
   if (!item || !item.id) return;
   state.lastFocusedItemId = item.id;
   state.lastFocusedItemName = item.name || item.id;
-  updateReturnToCurrentItemButton();
 }
 
 function returnFocusToItem(itemId) {
@@ -178,7 +152,6 @@ function returnFocusToItem(itemId) {
   if (!target) return false;
   target.classList.add('located-item');
   setTimeout(function() { target.classList.remove('located-item'); }, 1200);
-  updateReturnToCurrentItemButton();
   return true;
 }
 
@@ -194,7 +167,6 @@ function focusPendingItemWhenLoaded() {
     state.pendingFocusItemId = '';
     state.pendingFocusLoads = 0;
     if (window.showToast) window.showToast('已定位到素材', 'success');
-    updateReturnToCurrentItemButton();
     return true;
   }
   if (state.currentView === 'folder' && state.currentFolderId && state.incrementalHasMore && !state.incrementalLoading && state.pendingFocusLoads < 8) {
@@ -206,7 +178,6 @@ function focusPendingItemWhenLoaded() {
     state.pendingFocusItemId = '';
     state.pendingFocusLoads = 0;
     if (window.showToast) window.showToast('已打开文件夹，但当前排序下未定位到素材', 'error');
-    updateReturnToCurrentItemButton();
   }
   return false;
 }

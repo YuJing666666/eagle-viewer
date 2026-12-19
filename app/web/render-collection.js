@@ -764,7 +764,6 @@ function appendItemsToGrid(items) {
   renderLoadMoreStatus(body.firstElementChild || body);
   updateCheckboxesInView();
   focusPendingItemWhenLoaded();
-  updateReturnToCurrentItemButton();
   return true;
 }
 

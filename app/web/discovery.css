@@ -1,0 +1,31 @@
+#mainArea:has(.ds-page)>:not(.ds-page), #view:has(.ds-page)>:not(.ds-page) {display:none!important}
+.ds-page {flex:1;min-height:0;overflow:auto;padding:0 16px 48px;font-size:13px;color:inherit}
+.ds-row {display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:5px 0}
+.ds-page header {border-bottom:1px solid #8883;padding:10px 0;margin-bottom:8px}
+.ds-page strong {margin-right:10px;font-size:14px}
+.ds-page :is(button,input,select) {background:#8881;border:1px solid #8883;color:inherit;border-radius:6px;font:inherit;padding:6px 10px;min-width:0;max-width:100%}
+.ds-page button {cursor:pointer}
+.ds-page button:disabled {opacity:.45}
+.ds-page button:hover,.ds-page .primary,.sidebar-item.ds-active {background:#8884}
+body:has(.ds-page) .sidebar-item.active:not(.ds-active) {background:transparent!important}
+.ds-page input {flex:1 1 140px;max-width:340px}
+.ds-page option {background:Canvas;color:CanvasText}
+.ds-page fieldset {min-width:0;border:1px solid #8883;border-radius:8px;margin:6px 0}
+.ds-page output {display:block;padding:12px 0;color:inherit;opacity:.72}
+.ds-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:14px}
+.ds-grid strong {grid-column:1/-1;margin-top:12px}
+.ds-grid button {padding:4px;border-color:transparent;background:transparent}
+.ds-grid button.marked {outline:2px solid #168aff}
+.ds-grid img {width:100%;height:158px;object-fit:contain;border-radius:5px}
+.ds-grid span {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:6px 0}
+.ds-page footer {justify-content:center;margin-top:12px}
+.preview-overlay:has(.preview-image-scroll) .preview-image-scroll {width:100%!important;height:100%!important;touch-action:none}
+.preview-image-tools [data-preview-tool=fit] {width:auto!important;white-space:nowrap}
+@media(max-width:650px) {
+  .ds-page {padding:0 10px 90px}
+  .ds-page :is(button,select,input) {min-height:40px;padding:6px}
+  .ds-page input {font-size:16px}
+  .ds-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .ds-rule input {flex-basis:65px}
+  .ds-page fieldset {padding:6px}
+}

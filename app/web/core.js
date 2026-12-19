@@ -177,7 +177,6 @@ function injectIcons() {
   el = document.getElementById('iconRecent7'); if (el) el.innerHTML = iconClock();
   el = document.getElementById('iconRecent30'); if (el) el.innerHTML = iconClock();
   el = document.getElementById('emptyIcon'); if (el) el.innerHTML = iconFolderOutline();
-  el = document.getElementById('returnCurrentIcon'); if (el) el.innerHTML = iconEye();
   el = document.getElementById('installCoachClose'); if (el) el.innerHTML = iconClose();
   el = document.getElementById('sidebarToggle');
   if (el) el.innerHTML = iconChevronLeft();

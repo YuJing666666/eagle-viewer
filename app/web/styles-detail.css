@@ -754,39 +754,6 @@ body.preview-open {
       border-color:rgba(255,255,255,.14);
       box-shadow:0 10px 22px rgba(249,115,22,.18);
     }
-.preview-sequence-bar {
-      position:absolute;
-      top:18px;
-      left:50%;
-      transform:translateX(-50%);
-      display:flex;
-      align-items:center;
-      gap:5px;
-      z-index:15;
-      padding:3px;
-      border:1px solid rgba(255,255,255,.10);
-      border-radius:999px;
-      background:rgba(20, 20, 22,.60);
-      box-shadow:0 12px 34px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.06);
-      backdrop-filter:blur(16px) saturate(1.15);
-    }
-.preview-counter {
-      min-width:54px;
-      height:28px;
-      padding:0 11px;
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      border:0;
-      border-radius:999px;
-      background:transparent;
-      color:rgba(255,255,255,0.92);
-      box-shadow:none;
-      font-size:12px;
-      font-variant-numeric:tabular-nums;
-      letter-spacing:.02em;
-      user-select:none;
-    }
 .preview-slideshow-toggle, .preview-slideshow-pace {
       position:relative;
       height:28px;

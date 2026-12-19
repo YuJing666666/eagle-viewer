@@ -1681,44 +1681,6 @@ a.card-details-source:hover {
   background: var(--accent) !important;
   color: #ffffff !important;
 }
-/* Simplified Neutral/Blue Return-to-Item Pill (only visible when offscreen) */
-.return-current-item {
-  border: 1px solid var(--border) !important;
-  border-radius: 7px !important;
-  background: rgba(33, 33, 36, 0.92) !important;
-  color: var(--text) !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
-  height: 32px !important;
-  padding: 0 12px !important;
-  font-size: 11.5px !important;
-  bottom: 18px !important;
-  right: 18px !important;
-}
-.return-current-item:not(.is-offscreen) {
-  display: none !important;
-}
-.return-current-item.is-offscreen {
-  border-color: rgba(0, 122, 255, 0.45) !important;
-  background: rgba(24, 34, 52, 0.94) !important;
-  color: #dcebff !important;
-}
-[data-theme="light"] .return-current-item {
-  background: rgba(255, 255, 255, 0.96) !important;
-  color: #1c1c1e !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;
-}
-[data-theme="light"] .return-current-item.is-offscreen {
-  border-color: rgba(0, 122, 255, 0.45) !important;
-  background: #f5f5f7 !important;
-  color: #0066d6 !important;
-}
-.layout:has(.inspector.open) .return-current-item {
-  right: 318px !important;
-}
-body.inspector-open .return-current-item {
-  opacity: 1 !important;
-  pointer-events: auto !important;
-}
 /* Override any remaining legacy non-blue accents */
 .inspector-status-pill.sourced {
   color: var(--accent-text) !important;
@@ -2267,24 +2229,6 @@ body.inspector-open .return-current-item {
   color: #8cc2ff !important;
 }
 
-.preview-sequence-bar {
-  top: 14px !important;
-  padding: 2px !important;
-  border: 1px solid rgba(255, 255, 255, 0.10) !important;
-  border-radius: 6px !important;
-  background: rgba(24, 24, 26, 0.92) !important;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.30) !important;
-  backdrop-filter: blur(16px) !important;
-}
-.preview-counter {
-  height: 24px !important;
-  min-width: 48px !important;
-  padding: 0 9px !important;
-  border-radius: 4px !important;
-  font-size: 11.5px !important;
-  font-weight: 500 !important;
-  color: #e5e5ea !important;
-}
 
 .preview-close {
   top: 14px !important;
@@ -3041,9 +2985,6 @@ body.inspector-open .return-current-item {
     border-radius: 8px !important;
     background: rgba(24, 24, 26, 0.92) !important;
     background-image: none !important;
-  }
-  .preview-sequence-bar {
-    top: calc(env(safe-area-inset-top) + 68px) !important;
   }
   .preview-close {
     top: calc(env(safe-area-inset-top) + 10px) !important;

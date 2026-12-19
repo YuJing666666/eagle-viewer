@@ -318,7 +318,7 @@ function setupMobileQuickActions() {
   document.body.addEventListener('pointercancel', resetPress);
 
   document.body.addEventListener('contextmenu', function(e) {
-    if (e.target.closest('button, a, input, textarea, select, summary, .inspector, .utility-panel, .quick-action-overlay, .item-context-menu, .preview-tools, .preview-info-hud, .preview-sequence-bar')) return;
+    if (e.target.closest('button, a, input, textarea, select, summary, .inspector, .utility-panel, .quick-action-overlay, .item-context-menu, .preview-tools, .preview-info-hud')) return;
     var pvOverlay = e.target.closest('.preview-overlay');
     if (pvOverlay) {
       var pvItemId = pvOverlay.dataset && pvOverlay.dataset.previewItemId;
