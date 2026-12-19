@@ -200,6 +200,7 @@
     let selecting=false;
     const done = btn('取消',()=>{selecting=false;picked.clear();sync();},'org-done');
     window.mountTouchSelection=()=>{
+      if (window.innerWidth <= 768) return;
       const spacer=document.querySelector('#topbar .top-spacer');
       if (!spacer || document.querySelector('.org-select')) return;
       spacer.after(btn('选择',()=>{selecting=true;sync();},'org-select'));
@@ -261,6 +262,7 @@
     document.addEventListener('pointerdown',e=>{
       cancel();
       held=null;
+      if (window.innerWidth <= 768) return;
       const t=e.target.closest('.th[data-asset]');
       if (!t || e.button || picked.size || selecting) return;
       origin=[e.clientX,e.clientY];

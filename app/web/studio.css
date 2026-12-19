@@ -1588,4 +1588,119 @@ body,
   .mobile-tab.active svg {
     color: var(--text) !important;
   }
+  /* Mobile phones: remove complex batch selection chrome */
+  #batchBar,
+  .mobile-workbar-select,
+  .list-table th.col-check,
+  .list-table td.col-check,
+  .list-mobile-actions [data-list-mobile-action="select"],
+  .org-select,
+  .org-bar {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   10. Translucent Marquee Selector & Snug Preferences Modal (No Empty Void)
+   ========================================================================== */
+html[data-theme="dark"] .ev-marquee,
+html[data-theme="dark"] .marquee {
+  background: rgba(255, 255, 255, 0.10) !important;
+  border: 1px solid rgba(255, 255, 255, 0.42) !important;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+}
+html[data-theme="light"] .ev-marquee,
+html[data-theme="light"] .marquee {
+  background: rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid rgba(0, 0, 0, 0.35) !important;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+}
+.prefs-dialog {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 84dvh !important;
+}
+.prefs-main {
+  min-height: 0 !important;
+}
+.prefs-body {
+  flex: 0 1 auto !important;
+  overflow-y: auto !important;
+}
+.prefs-remote-card {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: 12px 14px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--fill) !important;
+}
+.prefs-remote-card .mobile-remote-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.prefs-remote-card .mobile-remote-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.prefs-remote-card .mobile-remote-copy span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.prefs-remote-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.prefs-remote-actions button,
+.prefs-remote-actions a {
+  height: 30px !important;
+  padding: 0 11px !important;
+  border-radius: 7px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--card-bg) !important;
+  color: var(--text) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  text-decoration: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+.prefs-remote-actions button:hover,
+.prefs-remote-actions a:hover {
+  background: var(--fill-hover) !important;
+}
+@media (max-width: 768px) {
+  .prefs-dialog {
+    height: auto !important;
+    max-height: 86dvh !important;
+    grid-template-rows: auto minmax(0, auto) !important;
+  }
+  .prefs-remote-card {
+    flex-wrap: wrap !important;
+  }
+  .prefs-remote-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  #studioTools .prefs-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+  }
+  #studioTools .prefs-row > strong {
+    white-space: nowrap !important;
+  }
 }

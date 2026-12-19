@@ -32,7 +32,7 @@ function updateBatchBar() {
   if (hintEl && !(bar && bar.dataset.batchFeedback === 'true')) {
     hintEl.textContent = isTouchViewport ? '点素材多选' : '⌘/Ctrl+A 全选 · Shift 范围 · Esc 取消';
   }
-  var show = n > 0 || (isTouchViewport && touchSelecting);
+  var show = window.innerWidth > 768 && (n > 0 || (isTouchViewport && touchSelecting));
   if (bar) {
     bar.classList.toggle('visible', show);
     bar.querySelectorAll('.batch-action-btn, .batch-touch-more').forEach(function(btn) {

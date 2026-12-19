@@ -97,3 +97,106 @@ def test_readonly_routes_have_no_studio_writes():
         assert "/api/materials" in routes
         assert "/api/studio/{action}" not in routes
         assert "/api/eagle-mcp" not in routes
+
+
+def test_dual_entry_login_credentials_and_role_separation(monkeypatch):
+    monkeypatch.setattr(main, "STUDIO_ENABLED", True)
+    monkeypatch.setattr(main, "VIEWER_PASSWORD", "shared-pass")
+    monkeypatch.setattr(main, "VIEWER_READ_PASSWORD", "read-only-pass")
+    monkeypatch.setattr(main, "VIEWER_WRITE_KEY", "write-secret-key")
+    monkeypatch.setattr(main, "VIEWER_API_TOKEN", "api-token-key")
+
+    # Studio (full permission) entry accepts write key and API token, rejects read-only password
+    assert main.verify_login_credential("studio", "write-secret-key") == "studio"
+    assert main.verify_login_credential("studio", "api-token-key") == "studio"
+    assert main.verify_login_credential("studio", "read-only-pass") is None
+    assert main.verify_login_credential("studio", "shared-pass") is None
+
+    # Viewer (read-only) entry accepts read-only password or viewer password, never escalates to studio
+    assert main.verify_login_credential("viewer", "read-only-pass") == "viewer"
+    assert main.verify_login_credential("viewer", "shared-pass") == "viewer"
+    assert main.verify_login_credential("viewer", "write-secret-key") is None
+
+    # When VIEWER_WRITE_KEY is unset, studio entry accepts API token or VIEWER_PASSWORD
+    monkeypatch.setattr(main, "VIEWER_WRITE_KEY", "")
+    assert main.verify_login_credential("studio", "api-token-key") == "studio"
+    assert main.verify_login_credential("studio", "shared-pass") == "studio"
+    assert main.verify_login_credential("studio", "read-only-pass") is None
+
+
+def test_dual_entry_login_flow_and_session_permissions(monkeypatch):
+    from starlette.middleware.sessions import SessionMiddleware
+
+    monkeypatch.setattr(main, "STUDIO_ENABLED", True)
+    monkeypatch.setattr(main, "VIEWER_PASSWORD", "main-pass")
+    monkeypatch.setattr(main, "VIEWER_READ_PASSWORD", "view-pass")
+    monkeypatch.setattr(main, "VIEWER_API_TOKEN", "studio-key")
+    monkeypatch.setattr(main, "VIEWER_WRITE_KEY", "")
+
+    wrapped = SessionMiddleware(AuthMiddleware(main.app), secret_key="test-session-secret")
+    client = TestClient(wrapped, follow_redirects=False)
+
+    # Login page renders both UI entries
+    page = client.get("/login")
+    assert page.status_code == 200
+    assert 'id="tabStudio"' in page.text
+    assert 'id="tabViewer"' in page.text
+
+    # Login via viewer entry -> read-only session (no "studio" in /api/info)
+    res = client.post("/login", data={"mode": "viewer", "password": "view-pass"})
+    assert res.status_code == 302 and res.headers["location"] == "/"
+    info = client.get("/api/info").json()
+    assert "studio" not in info["features"]
+    assert info["permission"] == "readonly"
+
+    # Logout clears session
+    out = client.get("/logout")
+    assert out.status_code == 302 and out.headers["location"] == "/login"
+    assert client.get("/api/info").status_code == 401
+
+    # Login via studio key entry -> full studio permission
+    res2 = client.post("/login", data={"mode": "studio", "password": "studio-key"})
+    assert res2.status_code == 302 and res2.headers["location"] == "/"
+    info2 = client.get("/api/info").json()
+    assert "studio" in info2["features"]
+    assert info2["permission"] == "full"
+
+
+def test_studio_origin_validation_behind_reverse_proxy():
+    from starlette.requests import Request as StarletteRequest
+    from app.api.studio import _valid_origin
+
+    def make_req(scheme: str, headers: dict[str, str]):
+        scope = {
+            "type": "http",
+            "method": "POST",
+            "scheme": scheme,
+            "path": "/api/studio/edit",
+            "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
+        }
+        return StarletteRequest(scope)
+
+    # Direct HTTP on LAN/Tailscale
+    assert _valid_origin(make_req("http", {"host": "100.121.169.48:18126", "origin": "http://100.121.169.48:18126"}))
+    # Cloudflare HTTPS tunnel forwarding over local HTTP
+    assert _valid_origin(
+        make_req(
+            "http",
+            {
+                "host": "z-eagle.ashink.top",
+                "origin": "https://z-eagle.ashink.top",
+                "x-forwarded-proto": "https",
+            },
+        )
+    )
+    # Cross-origin attack blocked
+    assert not _valid_origin(
+        make_req(
+            "http",
+            {
+                "host": "z-eagle.ashink.top",
+                "origin": "https://evil.example",
+                "x-forwarded-proto": "https",
+            },
+        )
+    )

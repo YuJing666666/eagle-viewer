@@ -20,21 +20,21 @@
   <title>Eagle</title>
   <link rel="icon" type="image/png" href="/static/favicon.png" />
   <link rel="shortcut icon" href="/static/favicon.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=1.187" />
-  <link rel="stylesheet" href="/static/styles-collection.css?v=1.187" />
-  <link rel="stylesheet" href="/static/styles-detail.css?v=1.187" />
-  <link rel="stylesheet" href="/static/styles-desktop.css?v=1.187" />
-  <link rel="stylesheet" href="/static/styles-mobile-shell.css?v=1.187" />
-  <link rel="stylesheet" href="/static/styles-mobile-search.css?v=1.187" />
-  <link rel="stylesheet" href="/static/styles-mobile-preview.css?v=1.187" />
-  <link rel="stylesheet" href="/static/styles-mobile-actions.css?v=1.187" />
-  <link rel="stylesheet" href="/static/styles-formats.css?v=1.187" />
-  <link rel="stylesheet" href="/static/styles-polish.css?v=1.187" />
-  <link rel="stylesheet" href="/static/eagle-native.css?v=1.187" />
+  <link rel="stylesheet" href="/static/styles.css?v=1.188" />
+  <link rel="stylesheet" href="/static/styles-collection.css?v=1.188" />
+  <link rel="stylesheet" href="/static/styles-detail.css?v=1.188" />
+  <link rel="stylesheet" href="/static/styles-desktop.css?v=1.188" />
+  <link rel="stylesheet" href="/static/styles-mobile-shell.css?v=1.188" />
+  <link rel="stylesheet" href="/static/styles-mobile-search.css?v=1.188" />
+  <link rel="stylesheet" href="/static/styles-mobile-preview.css?v=1.188" />
+  <link rel="stylesheet" href="/static/styles-mobile-actions.css?v=1.188" />
+  <link rel="stylesheet" href="/static/styles-formats.css?v=1.188" />
+  <link rel="stylesheet" href="/static/styles-polish.css?v=1.188" />
+  <link rel="stylesheet" href="/static/eagle-native.css?v=1.188" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/static/studio.css?v=1.187">
-  <link rel="stylesheet" href="/static/discovery.css?v=1.187">
+  <link rel="stylesheet" href="/static/studio.css?v=1.188">
+  <link rel="stylesheet" href="/static/discovery.css?v=1.188">
 </head>
 <body>
 
@@ -370,31 +370,6 @@
     </section>
   </div>
 
-  <div class="mobile-more-overlay" id="mobileMoreOverlay" aria-hidden="true">
-    <div class="mobile-more-backdrop" data-mobile-more-close></div>
-    <section class="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="更多设置">
-      <div class="quick-action-grabber"></div>
-      <div class="mobile-more-head">
-        <strong data-i18n="mobile_more_settings">设置</strong>
-        <span data-i18n="mobile_more_sub">权限、网络与外观</span>
-      </div>
-      <div class="mobile-remote-card" id="mobileRemoteCard" data-state="checking">
-        <div class="mobile-remote-orb"></div>
-        <div class="mobile-remote-copy">
-          <strong id="mobileRemoteTitle">检查权限与连接…</strong>
-          <span id="mobileRemoteMeta">Eagle Vault</span>
-        </div>
-        <button type="button" id="mobileRemoteRefresh">刷新重连</button>
-
-      </div>
-
-      <div class="mobile-more-grid">
-        <button type="button" data-mobile-more-action="sidebar"><span id="iconMobileMoreSidebar"></span><strong>侧栏</strong><small>文件夹和标签</small></button>
-        <button type="button" data-mobile-more-action="refresh"><span id="iconMobileMoreRefresh"></span><strong>刷新</strong><small>重新扫描资源库</small></button>
-        <button type="button" data-mobile-more-action="theme"><span id="iconMobileMoreTheme"></span><strong>外观</strong><small>切换明暗</small></button>
-      </div>
-    </section>
-  </div>
 
   <aside class="install-coach" id="installCoach" aria-live="polite" hidden>
     <div class="install-coach-icon">⌂</div>
@@ -424,6 +399,16 @@
         </header>
         <div class="prefs-body">
           <div class="prefs-pane active" data-prefs-pane="general">
+            <div class="prefs-remote-card" id="mobileRemoteCard" data-state="checking">
+              <div class="mobile-remote-copy">
+                <strong id="mobileRemoteTitle">检查权限与连接…</strong>
+                <span id="mobileRemoteMeta">Eagle Vault</span>
+              </div>
+              <div class="prefs-remote-actions">
+                <button type="button" id="mobileRemoteRefresh">刷新重连</button>
+                <a href="/logout" id="prefsSwitchLoginBtn" hidden>切换登录</a>
+              </div>
+            </div>
             <div class="prefs-card" id="studioTools" hidden>
               <div class="prefs-row"><strong>素材管理</strong><div class="ev-tools"></div></div>
               <p>J 快速跳转<span class="ev-write-hint" hidden> · Ctrl / ⌘ + V 粘贴图片 · T 打标签 · F 分类</span></p>
@@ -534,38 +519,38 @@
     </div>
   </div>
 
-  <script src="/static/core.js?v=1.187"></script>
-  <script src="/static/render.js?v=1.187"></script>
-  <script src="/static/render-selection.js?v=1.187"></script>
-  <script src="/static/render-inspector.js?v=1.187"></script>
-  <script src="/static/render-collection.js?v=1.187"></script>
-  <script src="/static/render-content.js?v=1.187"></script>
-  <script src="/static/render-preview.js?v=1.187"></script>
-  <script src="/static/render-preview-media.js?v=1.187"></script>
-  <script src="/static/render-preview-navigation.js?v=1.187"></script>
-  <script src="/static/render-preview-documents.js?v=1.187"></script>
-  <script src="/static/render-hover.js?v=1.187"></script>
-  <script src="/static/api.js?v=1.187"></script>
-  <script src="/static/interactions.js?v=1.187"></script>
-  <script src="/static/interactions-filters.js?v=1.187"></script>
-  <script src="/static/interactions-layout.js?v=1.187"></script>
-  <script src="/static/interactions-mobile.js?v=1.187"></script>
-  <script src="/static/interactions-remote.js?v=1.187"></script>
-  <script src="/static/interactions-install.js?v=1.187"></script>
-  <script src="/static/interactions-items.js?v=1.187"></script>
-  <script src="/static/interactions-actions.js?v=1.187"></script>
-  <script src="/static/interactions-bindings.js?v=1.187"></script>
-  <script src="/static/bootstrap.js?v=1.187"></script>
-  <script src="/static/workspace.js?v=1.187"></script>
-  <script src="/static/curation.js?v=1.187"></script>
-  <script src="/static/transfer.js?v=1.187"></script>
-  <script src="/static/rules.js?v=1.187"></script>
-  <script src="/static/visual.js?v=1.187"></script>
-  <script src="/static/discovery.js?v=1.187"></script>
-  <script src="/static/organize.js?v=1.187"></script>
-  <script src="/static/studio.js?v=1.187"></script>
-  <script src="/static/tiny-pinyin.js?v=1.187"></script>
-  <script src="/static/desktop.js?v=1.187"></script>
-  <script src="/static/review.js?v=1.187"></script>
+  <script src="/static/core.js?v=1.188"></script>
+  <script src="/static/render.js?v=1.188"></script>
+  <script src="/static/render-selection.js?v=1.188"></script>
+  <script src="/static/render-inspector.js?v=1.188"></script>
+  <script src="/static/render-collection.js?v=1.188"></script>
+  <script src="/static/render-content.js?v=1.188"></script>
+  <script src="/static/render-preview.js?v=1.188"></script>
+  <script src="/static/render-preview-media.js?v=1.188"></script>
+  <script src="/static/render-preview-navigation.js?v=1.188"></script>
+  <script src="/static/render-preview-documents.js?v=1.188"></script>
+  <script src="/static/render-hover.js?v=1.188"></script>
+  <script src="/static/api.js?v=1.188"></script>
+  <script src="/static/interactions.js?v=1.188"></script>
+  <script src="/static/interactions-filters.js?v=1.188"></script>
+  <script src="/static/interactions-layout.js?v=1.188"></script>
+  <script src="/static/interactions-mobile.js?v=1.188"></script>
+  <script src="/static/interactions-remote.js?v=1.188"></script>
+  <script src="/static/interactions-install.js?v=1.188"></script>
+  <script src="/static/interactions-items.js?v=1.188"></script>
+  <script src="/static/interactions-actions.js?v=1.188"></script>
+  <script src="/static/interactions-bindings.js?v=1.188"></script>
+  <script src="/static/bootstrap.js?v=1.188"></script>
+  <script src="/static/workspace.js?v=1.188"></script>
+  <script src="/static/curation.js?v=1.188"></script>
+  <script src="/static/transfer.js?v=1.188"></script>
+  <script src="/static/rules.js?v=1.188"></script>
+  <script src="/static/visual.js?v=1.188"></script>
+  <script src="/static/discovery.js?v=1.188"></script>
+  <script src="/static/organize.js?v=1.188"></script>
+  <script src="/static/studio.js?v=1.188"></script>
+  <script src="/static/tiny-pinyin.js?v=1.188"></script>
+  <script src="/static/desktop.js?v=1.188"></script>
+  <script src="/static/review.js?v=1.188"></script>
 </body>
 </html>

@@ -488,4 +488,7 @@ def test_desktop_batch_bar_and_mobile_status_strip_contracts():
     assert 'id="batchCountPill"' in index
     assert "position: relative !important;" in studio_css
     assert "if (stripVisible) return '';" in collection
-    assert 'data-mobile-workbar-action="select"' in collection
+    assert 'data-mobile-workbar-action="select"' not in collection
+    assert 'id="mobileMoreOverlay"' not in index
+    assert 'id="mobileRemoteCard"' in index
+    assert 'id="prefsSwitchLoginBtn"' in index

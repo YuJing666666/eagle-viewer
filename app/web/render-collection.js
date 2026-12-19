@@ -664,7 +664,6 @@ function updateMobileWorkbar() {
   var backHtml = canNavigateBackInApp()
     ? '<button type="button" class="mobile-workbar-back" data-mobile-workbar-action="back" aria-label="返回上个视图">' + iconChevronLeft() + '</button>'
     : '';
-  var selecting = document.body.classList.contains('touch-select-mode') || state.selectedIds.size > 0;
   el.innerHTML =
     backHtml +
     '<div class="mobile-workbar-main">' +
@@ -672,9 +671,8 @@ function updateMobileWorkbar() {
       '<small>' + escapeHtml(getMobileWorkbarMeta()) + '</small>' +
     '</div>' +
     '<div class="mobile-workbar-actions">' +
-      '<button type="button" class="mobile-workbar-select' + (selecting ? ' active' : '') + '" data-mobile-workbar-action="select" aria-pressed="' + (selecting ? 'true' : 'false') + '">' + (selecting ? '完成' : '选择') + '</button>' +
       '<button type="button" data-mobile-workbar-action="search" aria-label="打开搜索">' + iconSearch() + '</button>' +
-      '<button type="button" data-mobile-workbar-action="more" aria-label="打开更多">' + iconSliders() + '</button>' +
+      '<button type="button" data-mobile-workbar-action="more" aria-label="偏好设置">' + iconSliders() + '</button>' +
     '</div>' +
     filterHtml;
 }

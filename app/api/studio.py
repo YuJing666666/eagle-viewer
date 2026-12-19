@@ -142,11 +142,29 @@ async def body(req):
     raise HTTPException(400, "请求格式错误")
 
 
+def _valid_origin(req: Request) -> bool:
+    origin = req.headers.get("origin")
+    if not origin:
+        return True
+    parsed = urlsplit(origin)
+    host = req.headers.get("host", "")
+    forwarded_proto = req.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    allowed_schemes = {req.url.scheme.lower()}
+    if forwarded_proto in ("http", "https"):
+        allowed_schemes.add(forwarded_proto)
+    return bool(host) and parsed.netloc == host and parsed.scheme.lower() in allowed_schemes
+
+
 @router.post("/api/studio/{action}")
 async def studio(action: str, req: Request):
-    if not ENABLED or req.headers.get("X-Eagle-Studio") != "1" or not req.session.get("logged_in"):
+    if (
+        not ENABLED
+        or req.headers.get("X-Eagle-Studio") != "1"
+        or not req.session.get("logged_in")
+        or req.session.get("role") == "viewer"
+    ):
         raise HTTPException(403)
-    if req.headers.get("origin") and req.headers["origin"] != str(req.base_url).rstrip("/"):
+    if not _valid_origin(req):
         raise HTTPException(403)
     try:
         if action == "semantic":

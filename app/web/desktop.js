@@ -418,6 +418,7 @@
     gallery.addEventListener('pointerdown', e => {
       cancelLp();
       lpSuppressCard = null;
+      if (innerWidth <= 768) return;
       const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen' || innerWidth <= 1024;
       if (!isTouch || e.button || e.target.closest('button,input,a')) return;
       const node = e.target.closest(card);
@@ -468,6 +469,7 @@
       new MutationObserver(syncTabletSelBtn).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     }
   })();
+  window._evMarqueeOwned = true;
   gallery.addEventListener('pointerdown', e => {
     if (e.button || e.pointerType !== 'mouse' || e.target.closest(card+',button,input,a,.folder-card')) return;
     if (e.clientX >= gallery.getBoundingClientRect().left+gallery.clientWidth) return;

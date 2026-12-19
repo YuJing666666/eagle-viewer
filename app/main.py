@@ -13,7 +13,13 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import ASGIApp
 
-from app.config import VIEWER_API_TOKEN, VIEWER_PASSWORD, VIEWER_SECRET_KEY
+from app.config import (
+    VIEWER_API_TOKEN,
+    VIEWER_PASSWORD,
+    VIEWER_READ_PASSWORD,
+    VIEWER_SECRET_KEY,
+    VIEWER_WRITE_KEY,
+)
 from app.api.folders import router as folders_router
 from app.api.items import router as items_router
 from app.vault import (
@@ -49,6 +55,39 @@ def has_valid_api_token(headers: list[tuple[bytes, bytes]], token: str) -> bool:
         return False
     authorization = dict(headers).get(b"authorization", b"").decode("latin-1")
     return authorization.startswith("Bearer ") and hmac.compare_digest(authorization[7:], token)
+
+
+def has_studio_session(request: Request | None = None) -> bool:
+    """Return True when Studio writes are enabled and allowed for this request/session."""
+    if not STUDIO_ENABLED:
+        return False
+    if request is None:
+        return True
+    if has_valid_api_token(request.scope.get("headers") or [], VIEWER_API_TOKEN):
+        return True
+    if not VIEWER_PASSWORD:
+        return True
+    session = request.scope.get("session") or {}
+    return bool(session.get("logged_in")) and session.get("role", "studio") == "studio"
+
+
+def verify_login_credential(mode: str, credential: str) -> str | None:
+    """Validate login credential for dual-entry login ('studio' full key vs 'viewer' read-only)."""
+    if not credential:
+        return None
+    normalized = "viewer" if mode == "viewer" or not STUDIO_ENABLED else "studio"
+    if normalized == "studio":
+        if VIEWER_WRITE_KEY:
+            accepted = [s for s in (VIEWER_WRITE_KEY, VIEWER_API_TOKEN) if s]
+        else:
+            accepted = [s for s in (VIEWER_API_TOKEN, VIEWER_PASSWORD) if s]
+        if any(hmac.compare_digest(credential, secret) for secret in accepted):
+            return "studio"
+        return None
+    accepted_viewer = [s for s in (VIEWER_READ_PASSWORD, VIEWER_PASSWORD) if s]
+    if any(hmac.compare_digest(credential, secret) for secret in accepted_viewer):
+        return "viewer"
+    return None
 
 
 PUBLIC_LOGIN_ASSETS = frozenset({
@@ -92,7 +131,7 @@ class AuthMiddleware:
                 return
             await self.app(scope, receive, send)
             return
-        if path == "/login" or path in PUBLIC_LOGIN_ASSETS:
+        if path in ("/login", "/logout") or path in PUBLIC_LOGIN_ASSETS:
             await self.app(scope, receive, send)
             return
         # Session 由 SessionMiddleware 填充，需在 Auth 之前执行
@@ -191,14 +230,16 @@ def materials(payload: review.Page):
 
 
 @app.get("/api/info")
-def api_info():
+def api_info(request: Request = None):
+    studio_allowed = has_studio_session(request)
     return {
         "name": "Eagle Vault Viewer",
         "version": APP_VERSION,
         "apiVersion": 1,
         "features": ["browse", "search", "preview", "download", "bearerAuth", "protectedFolders", "materials"]
-        + (["studio"] if STUDIO_ENABLED else []),
+        + (["studio"] if studio_allowed else []),
         "auth": {"session": bool(VIEWER_PASSWORD), "bearer": bool(VIEWER_API_TOKEN)},
+        "permission": "full" if studio_allowed else "readonly",
     }
 
 class LibrarySwitchRequest(BaseModel):
@@ -243,29 +284,45 @@ app.mount("/static", StaticFiles(directory=web_dir, html=False), name="static")
 
 
 @app.get("/login", response_class=HTMLResponse)
-def login_page(request: Request, error: str = ""):
-    """登录页。"""
+def login_page(request: Request, error: str = "", mode: str = "studio"):
+    """登录页（双入口：密钥登录全部权限 / 只读查看入口）。"""
     if not VIEWER_PASSWORD:
         return RedirectResponse(url="/", status_code=302)
     if request.session.get("logged_in"):
         return RedirectResponse(url="/", status_code=302)
     if not _login_path.exists():
         return HTMLResponse("<h1>Login</h1><p>login.html not found</p>", status_code=500)
+    active_mode = "viewer" if (mode == "viewer" or not STUDIO_ENABLED) else "studio"
     html = _login_path.read_text(encoding="utf-8")
-    error_html = '<p class="error">密码错误，请重试</p>' if error else ""
+    error_text = "密钥错误，请重试" if active_mode == "studio" else "查看密码错误，请重试"
+    error_html = f'<p class="error">{error_text}</p>' if error else ""
     html = html.replace("__ERROR_HTML__", error_html)
+    html = html.replace("__ACTIVE_MODE__", active_mode)
+    html = html.replace("__STUDIO_ENABLED__", "1" if STUDIO_ENABLED else "0")
     return HTMLResponse(html)
 
 
 @app.post("/login")
-def login_submit(request: Request, password: str = Form(default="")):
-    """校验密码并写入 session，成功后跳转首页。"""
+def login_submit(request: Request, password: str = Form(default=""), mode: str = Form(default="studio")):
+    """校验密钥或查看密码并写入对应权限角色 session，成功后跳转首页。"""
     if not VIEWER_PASSWORD:
         return RedirectResponse(url="/", status_code=302)
-    if hmac.compare_digest(password, VIEWER_PASSWORD):
+    normalized_mode = "viewer" if (mode == "viewer" or not STUDIO_ENABLED) else "studio"
+    role = verify_login_credential(normalized_mode, password)
+    if role:
         request.session["logged_in"] = True
+        request.session["role"] = role
         return RedirectResponse(url="/", status_code=302)
-    return RedirectResponse(url="/login?error=1", status_code=302)
+    return RedirectResponse(url=f"/login?error=1&mode={normalized_mode}", status_code=302)
+
+
+@app.get("/logout")
+@app.post("/logout")
+def logout(request: Request):
+    """清除当前登录会话并回到登录页。"""
+    if "session" in request.scope:
+        request.session.clear()
+    return RedirectResponse(url="/login", status_code=302)
 
 
 @app.get("/")

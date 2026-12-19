@@ -311,8 +311,22 @@ function pulseMobileTab(btn) {
 }
 
 function syncMobileTabbar() {
+  var prefsModal = document.getElementById('prefsModal');
+  if (prefsModal && !prefsModal.hidden) {
+    setMobileTabActive('mobileMoreBtn');
+    return;
+  }
   var activeId = 'mobileLibraryBtn';
   if (state.currentView === 'search') activeId = 'mobileSearchBtn';
+  else if (
+    state.currentView === 'folder' ||
+    state.currentView === 'smart-folder' ||
+    state.currentView === 'tag' ||
+    state.currentView === 'tags-manager' ||
+    state.currentView === 'recent'
+  ) {
+    activeId = 'mobileSidebarBtn';
+  }
   setMobileTabActive(activeId);
 }
 

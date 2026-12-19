@@ -2,30 +2,62 @@
 <html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>登录 - Eagle</title>
   <link rel="icon" type="image/png" href="/static/favicon.png" />
   <link rel="shortcut icon" href="/static/favicon.png" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('eagle-viewer-theme');
+        var theme = saved === 'light' || saved === 'gallery' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.style.colorScheme = theme;
+      } catch (e) {}
+    })();
+  </script>
   <style>
-    :root {
-      --bg: #1c1c1c;
-      --card-bg: #242424;
+    :root,
+    html[data-theme="dark"] {
+      --bg: #181818;
+      --card-bg: #202020;
+      --surface: #262626;
+      --surface-hover: #2e2e2e;
+      --active-bg: #323232;
       --border: rgba(255, 255, 255, 0.09);
-      --text: #ececec;
-      --text-muted: #8f8f8f;
-      --accent: #555555;
-      --accent-hover: #666666;
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #eaeaea;
+      --text-muted: #8a8a8a;
+      --btn-bg: #323232;
+      --btn-hover: #3d3d3d;
+      --btn-text: #f0f0f0;
       --error: #ff453a;
       --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       color-scheme: dark;
     }
+    html[data-theme="light"] {
+      --bg: #f4f4f4;
+      --card-bg: #ffffff;
+      --surface: #ececec;
+      --surface-hover: #e2e2e2;
+      --active-bg: #ffffff;
+      --border: rgba(0, 0, 0, 0.09);
+      --border-strong: rgba(0, 0, 0, 0.16);
+      --text: #1c1c1c;
+      --text-muted: #6e6e6e;
+      --btn-bg: #2c2c2c;
+      --btn-hover: #3c3c3c;
+      --btn-text: #ffffff;
+      --error: #d93025;
+      color-scheme: light;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px;
+      padding: 20px;
       font-family: var(--font-ui);
       background: var(--bg);
       color: var(--text);
@@ -33,26 +65,25 @@
     }
     .box {
       width: 100%;
-      max-width: 330px;
-      padding: 32px 26px 28px;
+      max-width: 380px;
+      padding: 28px 24px 24px;
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 14px;
       background: var(--card-bg);
-      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
-      text-align: center;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
     }
     .brand {
-      display: inline-flex;
+      display: flex;
       align-items: center;
+      justify-content: center;
       gap: 10px;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
     .brand-icon {
       width: 28px;
       height: 28px;
-      border-radius: 6px;
+      border-radius: 7px;
       display: block;
-      box-shadow: 0 2px 8px rgba(220, 220, 220, 0.35);
     }
     .brand h1 {
       font-size: 18px;
@@ -61,22 +92,97 @@
       color: var(--text);
     }
     .sub {
-      margin: 0 0 24px;
+      margin: 0 0 20px;
       font-size: 12.5px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .entry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .entry-card {
+      appearance: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .entry-card:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+    .entry-card.active {
+      background: var(--active-bg);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+    .entry-card[hidden] {
+      display: none !important;
+    }
+    .entry-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 6px;
+    }
+    .entry-card strong {
+      font-size: 13px;
+      font-weight: 600;
+      color: inherit;
+    }
+    .entry-badge {
+      font-size: 10px;
+      font-weight: 500;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .entry-card.active .entry-badge {
+      color: var(--text);
+    }
+    .entry-card small {
+      font-size: 11px;
+      line-height: 1.35;
       color: var(--text-muted);
     }
     .error {
       margin: 0 0 14px;
-      padding: 8px 12px;
-      border-radius: 6px;
+      padding: 9px 12px;
+      border-radius: 8px;
       background: rgba(255, 69, 58, 0.12);
       border: 1px solid rgba(255, 69, 58, 0.25);
       font-size: 12px;
       color: var(--error);
       text-align: left;
     }
-    form {
+    .entry-pane {
+      display: none;
       text-align: left;
+    }
+    .entry-pane.active {
+      display: block;
+    }
+    .pane-desc {
+      margin-bottom: 14px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-muted);
     }
     label {
       display: block;
@@ -85,66 +191,180 @@
       font-weight: 500;
       color: var(--text-muted);
     }
-    input[type="password"] {
+    .field-wrap {
+      position: relative;
+      margin-bottom: 16px;
+    }
+    input[type="password"],
+    input[type="text"] {
       width: 100%;
-      height: 38px;
-      padding: 0 12px;
+      height: 40px;
+      padding: 0 40px 0 12px;
       border: 1px solid var(--border);
-      border-radius: 7px;
-      background: rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      background: var(--surface);
       color: var(--text);
       font: inherit;
       font-size: 14px;
-      margin-bottom: 18px;
       outline: none;
-      transition: all 0.15s ease;
+      transition: border-color 0.15s ease, background 0.15s ease;
     }
-    input[type="password"]:focus {
-      border-color: var(--accent);
-      background: rgba(0, 0, 0, 0.3);
-      box-shadow: 0 0 0 2px rgba(220, 220, 220, 0.25);
+    input[type="password"]:focus,
+    input[type="text"]:focus {
+      border-color: var(--border-strong);
+      background: var(--bg);
     }
-    button {
-      width: 100%;
-      height: 38px;
+    .toggle-vis {
+      position: absolute;
+      top: 50%;
+      right: 6px;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
       border: none;
-      border-radius: 7px;
-      background: var(--accent);
-      color: #ffffff;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .toggle-vis:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+    .submit-btn {
+      width: 100%;
+      height: 40px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--btn-bg);
+      color: var(--btn-text);
       font: inherit;
       font-size: 13.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s ease;
+      transition: background 0.15s ease, transform 0.08s ease;
     }
-    button:hover {
-      background: var(--accent-hover);
+    .submit-btn:hover {
+      background: var(--btn-hover);
     }
-    button:active {
+    .submit-btn:active {
       transform: scale(0.99);
     }
     .footer-hint {
-      margin-top: 20px;
+      margin-top: 18px;
       font-size: 11px;
-      color: rgba(255, 255, 255, 0.25);
+      color: var(--text-muted);
       text-align: center;
+      opacity: 0.72;
     }
   </style>
 </head>
-<body>
+<body data-studio-enabled="__STUDIO_ENABLED__" data-active-mode="__ACTIVE_MODE__">
   <div class="box">
     <div class="brand">
       <img src="/static/eagle-app-icon.png" class="brand-icon" alt="Eagle" />
-      <h1>Eagle</h1>
+      <h1>Eagle 资源库</h1>
     </div>
-    <p class="sub">输入访问密码以查看素材库</p>
+    <p class="sub">选择登录入口以访问素材库</p>
+
+    <div class="entry-grid" role="tablist" aria-label="登录入口">
+      <button type="button" class="entry-card" id="tabStudio" role="tab" data-entry="studio" aria-selected="true">
+        <div class="entry-card-top">
+          <strong>密钥登录</strong>
+          <span class="entry-badge">全部权限</span>
+        </div>
+        <small>上传、编辑、整理与检索</small>
+      </button>
+      <button type="button" class="entry-card" id="tabViewer" role="tab" data-entry="viewer" aria-selected="false">
+        <div class="entry-card-top">
+          <strong>查看入口</strong>
+          <span class="entry-badge">只读浏览</span>
+        </div>
+        <small>仅浏览、搜索与下载</small>
+      </button>
+    </div>
+
     __ERROR_HTML__
-    <form method="post" action="/login">
-      <label for="password">访问密码</label>
-      <input type="password" id="password" name="password" autocomplete="current-password" placeholder="请输入密码" autofocus required />
-      <button type="submit">解锁并进入</button>
+
+    <form class="entry-pane" id="paneStudio" data-pane="studio" method="post" action="/login">
+      <input type="hidden" name="mode" value="studio" />
+      <p class="pane-desc">使用访问密钥进入完整权限模式，可编辑标签、分类、上传素材与调用检索。</p>
+      <label for="studioKey">访问密钥</label>
+      <div class="field-wrap">
+        <input type="password" id="studioKey" name="password" autocomplete="current-password" placeholder="请输入访问密钥" required />
+        <button type="button" class="toggle-vis" data-toggle-for="studioKey" aria-label="显示或隐藏密钥">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <button type="submit" class="submit-btn">密钥登录（全部权限）</button>
     </form>
-    <div class="footer-hint">私有只读素材库 · 安全访问保护</div>
+
+    <form class="entry-pane" id="paneViewer" data-pane="viewer" method="post" action="/login">
+      <input type="hidden" name="mode" value="viewer" />
+      <p class="pane-desc">使用查看密码进入只读模式，仅支持浏览、搜索和下载，避免误修改素材库。</p>
+      <label for="viewerPassword">查看密码</label>
+      <div class="field-wrap">
+        <input type="password" id="viewerPassword" name="password" autocomplete="current-password" placeholder="请输入查看密码" required />
+        <button type="button" class="toggle-vis" data-toggle-for="viewerPassword" aria-label="显示或隐藏密码">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <button type="submit" class="submit-btn">只读查看进入</button>
+    </form>
+
+    <div class="footer-hint">Eagle Vault · 密钥管理 / 只读查看双入口</div>
   </div>
+
+  <script>
+    (function () {
+      var studioEnabled = document.body.dataset.studioEnabled !== '0';
+      var activeMode = document.body.dataset.activeMode === 'viewer' || !studioEnabled ? 'viewer' : 'studio';
+      var tabStudio = document.getElementById('tabStudio');
+      var tabViewer = document.getElementById('tabViewer');
+      var paneStudio = document.getElementById('paneStudio');
+      var paneViewer = document.getElementById('paneViewer');
+      var entryGrid = document.querySelector('.entry-grid');
+
+      if (!studioEnabled && tabStudio) {
+        tabStudio.hidden = true;
+        if (entryGrid) entryGrid.style.gridTemplateColumns = '1fr';
+      }
+
+      function selectEntry(mode, shouldFocus) {
+        var next = mode === 'viewer' || !studioEnabled ? 'viewer' : 'studio';
+        [tabStudio, tabViewer].forEach(function (tab) {
+          if (!tab) return;
+          var on = tab.dataset.entry === next;
+          tab.classList.toggle('active', on);
+          tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        [paneStudio, paneViewer].forEach(function (pane) {
+          if (!pane) return;
+          pane.classList.toggle('active', pane.dataset.pane === next);
+        });
+        if (shouldFocus) {
+          var input = document.getElementById(next === 'studio' ? 'studioKey' : 'viewerPassword');
+          if (input) setTimeout(function () { input.focus(); }, 20);
+        }
+      }
+
+      if (tabStudio) tabStudio.addEventListener('click', function () { selectEntry('studio', true); });
+      if (tabViewer) tabViewer.addEventListener('click', function () { selectEntry('viewer', true); });
+
+      document.querySelectorAll('.toggle-vis').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var input = document.getElementById(btn.dataset.toggleFor);
+          if (!input) return;
+          input.type = input.type === 'password' ? 'text' : 'password';
+          input.focus();
+        });
+      });
+
+      selectEntry(activeMode, true);
+    })();
+  </script>
 </body>
 </html>

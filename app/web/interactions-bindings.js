@@ -231,6 +231,7 @@ function bindEvents() {
     });
   });
   if (mobileSidebarBtn) mobileSidebarBtn.onclick = function() {
+    closePrefsModal();
     var wrap = document.getElementById('sidebarWrap');
     if (wrap && wrap.classList.contains('mobile-open')) {
       if (window._closeMobileSidebar) window._closeMobileSidebar();
@@ -244,12 +245,30 @@ function bindEvents() {
     if (window._closeMobileSidebar) window._closeMobileSidebar();
     if (window._closeMobileSearchSheet) window._closeMobileSearchSheet();
     if (window._closeMobileMoreSheet) window._closeMobileMoreSheet();
-    document.getElementById('searchInput').value = '';
+    closePrefsModal();
+    if (render && render.closeInspector) render.closeInspector();
+    document.querySelectorAll('.ds-page').forEach(function(page) { page.remove(); });
+    var searchEl = document.getElementById('searchInput');
+    if (searchEl) searchEl.value = '';
+    state.searchQuery = '';
+    state.currentFolderId = null;
+    state.currentSmartFolderId = null;
     state.currentTagName = null;
+    state.listType = 'all';
+    state.listSort = 'mtime';
+    state.listDir = 'desc';
+    state.uiFilters = { tags: [], shapes: [], exts: [], domains: [] };
+    state.advancedFilters = {};
+    syncToolbarSelects();
+    syncFilterForm();
+    if (typeof updateEagleFilterBarUI === 'function') updateEagleFilterBarUI();
     api.loadAllItems(true);
-    syncMobileTabbar();
+    var body = document.getElementById('contentBody');
+    if (body) body.scrollTop = 0;
+    setMobileTabActive('mobileLibraryBtn');
   };
   if (mobileSearchBtn) mobileSearchBtn.onclick = function() {
+    closePrefsModal();
     if (window._openMobileSearchSheet) window._openMobileSearchSheet();
     else {
       var search = document.getElementById('searchInput');
@@ -260,8 +279,15 @@ function bindEvents() {
     }
   };
   if (mobileMoreBtn) mobileMoreBtn.onclick = function() {
-    if (window._openMobileMoreSheet) window._openMobileMoreSheet();
-    else if (window._openMobileSidebar) window._openMobileSidebar();
+    if (window._closeMobileSidebar) window._closeMobileSidebar();
+    if (window._closeMobileSearchSheet) window._closeMobileSearchSheet();
+    if (window._closeMobileMoreSheet) window._closeMobileMoreSheet();
+    var modal = document.getElementById('prefsModal');
+    if (modal && !modal.hidden) {
+      closePrefsModal();
+    } else {
+      openPrefsModal('general');
+    }
   };
 
   // Search
@@ -473,8 +499,8 @@ syncCustomSelectLabels();
       if (window._setTouchSelectMode) window._setTouchSelectMode(!active);
     } else if (action === 'search' && window._openMobileSearchSheet) {
       window._openMobileSearchSheet();
-    } else if (action === 'more' && window._openMobileMoreSheet) {
-      window._openMobileMoreSheet();
+    } else if (action === 'more') {
+      openPrefsModal('general');
     } else if (action === 'share') {
       shareCurrentViewLink(btn);
     }
@@ -1133,11 +1159,14 @@ function openPrefsModal(tabName) {
     if (navBtn) navBtn.click();
   }
   modal.hidden = false;
+  if (window.innerWidth <= 768) setMobileTabActive('mobileMoreBtn');
+  if (typeof checkRemoteStatus === 'function') checkRemoteStatus({ reload: false, quietStrip: true });
 }
 
 function closePrefsModal() {
   var modal = document.getElementById('prefsModal');
   if (modal) modal.hidden = true;
+  if (window.innerWidth <= 768) syncMobileTabbar();
 }
 
 function applyCardMetaPreference() {
@@ -1153,6 +1182,14 @@ function setupPrefsModal() {
   if (openBtn) openBtn.onclick = function() { openPrefsModal(); };
   if (closeBtn) closeBtn.onclick = closePrefsModal;
   if (!modal) return;
+  var remoteRefreshBtn = document.getElementById('mobileRemoteRefresh');
+  if (remoteRefreshBtn) {
+    remoteRefreshBtn.onclick = function() {
+      if (typeof checkRemoteStatus === 'function') {
+        checkRemoteStatus({ reload: true, quietStrip: true, message: '正在刷新权限与连接…' });
+      }
+    };
+  }
   modal.onclick = function(e) { if (e.target === modal) closePrefsModal(); };
 
   var sectionTitles = { general: '常用', gallery: '画廊与布局', preview: '预览设置', shortcuts: '快捷键' };

@@ -76,7 +76,7 @@ function rectsOverlap(a, b) {
 }
 
 function setupMarquee(wrap, getTargets) {
-  if (isTouchDevice) return;
+  if (isTouchDevice || window._evMarqueeOwned) return;
   var overlay = null;
   var startX = 0, startY = 0;
   var dragStarted = false;

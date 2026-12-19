@@ -445,23 +445,7 @@ function isStandaloneLaunch() {
 }
 
 function restoreLastRouteForStandalone() {
-  if (location.hash || !isStandaloneLaunch()) return { restored: false, reason: 'skip' };
-  var saved = null;
-  try {
-    saved = JSON.parse(localStorage.getItem(LAST_ROUTE_STORAGE_KEY) || 'null');
-  } catch (e) {
-    saved = null;
-  }
-  var hash = saved && typeof saved.hash === 'string' ? saved.hash : '';
-  var savedAt = saved && Number(saved.savedAt);
-  if (!hash || hash === '#view=none') return { restored: false, reason: 'empty' };
-  if (!savedAt || Date.now() - savedAt > LAST_ROUTE_MAX_AGE_MS) {
-    try { localStorage.removeItem(LAST_ROUTE_STORAGE_KEY); } catch (e2) {}
-    return { restored: false, reason: 'stale' };
-  }
-  if (history && history.replaceState) history.replaceState(null, '', location.pathname + location.search + hash);
-  else location.hash = hash;
-  return { restored: true, reason: 'restored' };
+  return { restored: false, reason: 'skip' };
 }
 
 function handleAuthResponse(r) {

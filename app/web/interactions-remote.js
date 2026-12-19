@@ -7,8 +7,8 @@ function updateMobileRemoteCard(status, message) {
   var meta = document.getElementById('mobileRemoteMeta');
   var refresh = document.getElementById('mobileRemoteRefresh');
   var writable = document.body.classList.contains('studio-enabled');
-  var permLabel = writable ? '可写权限' : '只读权限';
-  var permDesc = writable ? '支持编辑与整理' : '仅浏览与下载';
+  var permLabel = writable ? '全部权限' : '只读权限';
+  var permDesc = writable ? '支持上传、编辑与整理' : '仅浏览与下载';
   var netText = navigator.onLine !== false ? '网络在线' : '网络离线';
   card.dataset.state = status || 'checking';
   if (title) {
@@ -194,6 +194,8 @@ async function checkRemoteStatus(options) {
       if (infoRes.ok) {
         var infoData = await infoRes.json();
         document.body.classList.toggle('studio-enabled', !!(infoData.features && infoData.features.indexOf('studio') >= 0));
+        var switchBtn = document.getElementById('prefsSwitchLoginBtn');
+        if (switchBtn) switchBtn.hidden = !(infoData.auth && infoData.auth.session);
       }
     } catch (e) {}
     updateMobileRemoteCard('online', '');
