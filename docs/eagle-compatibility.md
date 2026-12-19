@@ -1,4 +1,4 @@
-# Eagle Studio 2.7 功能对照与迭代计划
+# Eagle Studio 2.8 功能对照与迭代计划
 
 以 [Eagle 桌面端帮助中心](https://cn.eagle.cool/support/desktop) 为参照，逐项核对本分支代码和浏览器能力。以下“可做”是开发判断，不代表已经上线。目标是保留 Eagle 4 原生素材，界面保留已有网页交互。
 
@@ -29,7 +29,7 @@
 | P1 | 标签组、别名、合并、批量评星 | 分组和别名仅限本机。合并和评分写入原生库，预览并支持一次有条件撤销 |
 | P1 | 跨库复制 | 支持 Studio 之间以图片中转包复制，尚无直接连接第二库或原生 Eaglepack 互通 |
 | P2 | 动作模板、参考板、黑白预览、旋转、裁切、翻转 | 先支持无损预览，写回用副本。规则用官方样本做回归 |
-| P2 | 图片去重、视觉搜图、相似推荐 | 已支持本地视觉特征检索、相似图分组、Magpie 标签辅助排序。[官方以图搜图](https://cn.eagle.cool/support/article/reverse-image-search)中的外部引擎能力需单独接入 |
+| P2 | 图片去重、视觉搜图、相似推荐 | 已支持本地中文图文向量、参考图混合检索、相似图分组、Magpie 标签辅助排序。[官方以图搜图](https://cn.eagle.cool/support/article/reverse-image-search)中的外部引擎能力需单独接入 |
 | P2 | [监控文件夹](https://cn.eagle.cool/support/article/the-auto-import)、多链接、转格式、指定尺寸导出 | NAS 监听授权目录，等待文件落盘，幂等导入。eaglepack 互通需实际格式样本 |
 | P2 | 网页截图、整页网页收藏、浏览器一键采集 | 可自建扩展或授权浏览器，处理页面登录态、反盗链及内容使用许可 |
 

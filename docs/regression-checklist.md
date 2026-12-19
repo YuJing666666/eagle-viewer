@@ -151,3 +151,8 @@
 - On a temporary library, search by a card context menu, compare a group, press Escape and verify the results stay open. Upload a reference, mock the vision gateway, verify reranking, then return and open the search camera. Check the standalone mobile view at 390px.
 - Confirm compressed/resized candidates score above the flipped control, cache survives a restart, changed stamps invalidate descriptors and inaccessible IDs never return. Verify that querying a reference does not insert it.
 - Guest demo allows library-only searches. Verify upload, AI and MCP remain blocked. Monitor the production index through completion without sending library images to any model.
+
+## Studio 2.8
+
+- Delay the original file response. Desktop at 1440×900 should show a single centered status without displacing the stage. In the touch shell verify the preview is actually under /mobile.html, with a mobile user agent. Check 320×568, 375×667, 390×844, 430×932, 844×390, 568×320 and 768×1024. Check stage-relative centering, action-label overflow and switching before completion.
+- With a real isolated CLIP worker, check natural-language search on the poster library. Verify a sunset and architecture query rank corresponding samples highly. Check that filtering rejects hidden and stale IDs, and a repeat build reuses vectors. Verify guest access cannot start/stop indexing, upload files or call AI.

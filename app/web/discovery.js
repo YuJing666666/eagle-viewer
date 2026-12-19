@@ -31,7 +31,7 @@ window.discovery=(()=>{
     page.dataset.mode=mode;
     page.items=[];
     if (push) history[history.state?.discovery?'replaceState':'pushState']({discovery:mode},'');
-    document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('ds-active',b.dataset.page===mode));
+    document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('ds-active',b.dataset.page===(ui.semanticMode?'semantic':mode)));
     if (!mobile) {
       state.selectedIds.clear();
       updateBatchBar();

@@ -259,6 +259,7 @@ function setPreviewStatus(overlay, message) {
   if (!status) {
     status = document.createElement('div');
     status.className = 'preview-status';
+    status.setAttribute('role', 'status');
     overlay.appendChild(status);
   }
   status.textContent = message;

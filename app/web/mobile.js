@@ -22,6 +22,11 @@
   const pvNext = document.getElementById('pvNext');
   const pvShare = document.getElementById('pvShare');
   const pvStage = document.getElementById('pvStage');
+  const pvStatus = document.getElementById('pvStatus');
+  function previewStatus(text='') {
+    pvStatus.hidden=!text;
+    pvStatus.textContent=text;
+  }
 
   // ---------- 中英文 ----------
   const COPY = {
@@ -841,8 +846,7 @@
     document.documentElement.classList.remove('pv-open');
     document.body.style.overflow = '';
     clearPreviewMedia();
-    pvImg.onerror = null;
-    pvImg.src = '';
+    pvImg.removeAttribute('src');
     if (S.preview.thumbObjectUrl) URL.revokeObjectURL(S.preview.thumbObjectUrl);
     S.preview.thumbObjectUrl = '';
     pvImg.style.display = '';
@@ -873,7 +877,14 @@
       showPreviewUnavailable(tr('unsupportedPreview'));
     } else if (image) {
       const thumbUrl = '/api/items/' + it.id + '/thumbnail';
-      pvImg.onerror = () => showPreviewUnavailable(tr('unsupportedPreview'));
+      pvImg.removeAttribute('src');
+      previewStatus(tr('loading'));
+      pvImg.onload = () => {
+        if(token===S.preview.token) previewStatus();
+      };
+      pvImg.onerror = () => {
+        if(token===S.preview.token) showPreviewUnavailable(tr('unsupportedPreview'));
+      };
       Thumbs.get(it.id).then((blob) => {
         if (blob && S.preview.open && token === S.preview.token && S.preview.list[S.preview.index] === it) {
           if (S.preview.thumbObjectUrl) URL.revokeObjectURL(S.preview.thumbObjectUrl);
@@ -920,6 +931,8 @@
     preloadAdjacent();
   }
   function clearPreviewMedia() {
+    previewStatus();
+    pvImg.onload=pvImg.onerror=null;
     pvStage.querySelectorAll('.pv-unavailable').forEach(el => el.remove());
     pvStage.querySelectorAll('.pv-video, .pv-pdf').forEach(el => {
       if (el.pause) el.pause();
@@ -927,6 +940,7 @@
     });
   }
   function showPreviewUnavailable(message) {
+    previewStatus();
     pvImg.style.display = 'none';
     pvStage.querySelectorAll('.pv-unavailable').forEach(el => el.remove());
     const box = document.createElement('div');
@@ -941,7 +955,7 @@
     const token = S.preview.token;
     const originalUrl = '/api/items/' + it.id + '/file';
     pvOriginal.disabled = true;
-    document.getElementById('pvOriginalLabel').textContent = tr('loadingOriginal');
+    previewStatus(tr('loadingOriginal'));
     try {
       const original = new Image();
       await new Promise((resolve, reject) => {
@@ -951,10 +965,12 @@
       });
       if (S.preview.open && token === S.preview.token && S.preview.list[S.preview.index] === it) pvImg.src = originalUrl;
     } catch (e) {
-      toast(tr('unsupportedPreview'));
+      if(token===S.preview.token) toast(tr('unsupportedPreview'));
     } finally {
-      pvOriginal.disabled = false;
-      document.getElementById('pvOriginalLabel').textContent = tr('showOriginal');
+      if(token===S.preview.token) {
+        previewStatus();
+        pvOriginal.disabled = false;
+      }
     }
   }
   function normExt(ext) { return (ext || '').toLowerCase().replace(/^\./, ''); }

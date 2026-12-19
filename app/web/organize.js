@@ -538,6 +538,14 @@
     window.libraryTransfer.init(ctx);
     if (!mobile) window.libraryWorkspace.quick(ctx);
     shortcut('visual','以图搜图','▣');
+    const semantic=btn('',()=>{
+      window._closeMobileSidebar?.();
+      document.querySelector('.ev-settings[open]')?.close();
+      window.discovery.open('visual',{semanticMode:true,mobile,el,btn,input,historyIds,historyKey,send});
+    },mobile?'org-shortcut':'sidebar-item');
+    semantic.dataset.page='semantic';
+    semantic.append(el('span','✦','sidebar-item-icon'),el('span','语义搜索','sidebar-item-name'));
+    document.querySelector('[data-page=visual]').after(semantic);
     shortcut('duplicates','重复图片','▧');
     shortcut('smart','智能文件夹规则','⚙');
     shortcut('search','高级筛选','▽');

@@ -154,6 +154,8 @@ async def lifespan(_app: FastAPI):
         load_vault()
         if STUDIO_ENABLED and os.getenv("EAGLE_VISUAL_PRELOAD", "1") == "1":
             studio.visual.run(studio.ROOT, studio.BACKUP, {"op": "start"})
+            if (studio.BACKUP / "semantic" / "clip.sock").is_socket():
+                studio.semantic.run(studio.ROOT, studio.BACKUP, {"op": "start"})
     except Exception:
         logger.exception("Failed to preload Eagle vault on startup")
     yield

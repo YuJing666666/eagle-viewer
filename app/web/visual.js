@@ -11,9 +11,9 @@ window.visualSearch=(()=>{
     document.querySelector('.search-box')?.append(button);
   }
 
-  function mount({page,header,editor,report,renderRows,el,btn,send,reference,groupMode}) {
+  function mount({page,header,editor,report,renderRows,el,btn,send,reference,groupMode,semanticMode}) {
     let source=reference?{id:reference}:null;
-    let mode=groupMode?'groups':'search';
+    let mode=semanticMode?'semantic':groupMode?'groups':'search';
     let timer,revision=0,poll=0,readId=0,ready=0,tags=[],running=false,disposed=false;
     const api=data=>send('visual',data);
     const controls=el('div',null,'ds-row');
@@ -36,7 +36,7 @@ window.visualSearch=(()=>{
     const analyze=btn('分析参考图',assist);
     analyze.hidden=true;
     const words=el('div',null,'ds-row');
-    const info=el('small','默认在本地匹配。点击分析后，仅向所选模型发送去除元数据的参考图缩略图，结合素材名与标签重新排序。');
+    const info=el('small','默认在本地匹配。点击分析后，仅向所选模型发送去除元数据的参考图缩略图，在语义搜索中补充描述，在参考图检索中匹配名称和标签。');
     const smart=el('div');
     smart.append(el('strong','AI 辅助'),ai,model,analyze,words,info);
     panel.append(file,drop,smart);
@@ -49,15 +49,60 @@ window.visualSearch=(()=>{
     settings.append(threshold,el('small','按代表图分组，仅供人工对比。分数表示视觉接近程度，不是重复概率。'));
     const find=btn('参考图检索',()=>switchMode('search'));
     const group=btn('相似图检测',()=>switchMode('groups'));
-    header.append(find,group);
-    editor.append(controls,panel,settings);
+    const semantic=btn('语义搜索',()=>switchMode('semantic'));
+    const text=el('input');
+    text.type='search';
+    text.placeholder='描述想找的图片，例如：夕阳下的群山';
+    text.maxLength=160;
+    text.setAttribute('aria-label','图片描述');
+    const form=el('form',null,'ds-row semantic-form');
+    const submit=btn('搜索',()=>{},'primary');
+    submit.type='submit';
+    form.onsubmit=e=>{e.preventDefault();search();};
+    const clear=btn('移除参考图',()=>{
+      source=null;
+      tags=[];
+      words.replaceChildren();
+      thumb.hidden=true;
+      thumb.removeAttribute('src');
+      hint.textContent='添加参考图（可选）';
+      clear.hidden=true;
+      search();
+    });
+    const meter=el('span');
+    let updateTimer,building=false;
+    const build=btn('更新向量',()=>semanticStatus(building?'stop':'start'));
+    form.append(text,submit,clear,meter,build);
+    header.append(find,semantic,group);
+    editor.append(controls,form,panel,settings);
+    async function semanticStatus(op='status') {
+      clearTimeout(updateTimer);
+      try {
+        const state=await send('semantic',{op});
+        if(disposed||mode!=='semantic') return;
+        building=state.status==='running';
+        meter.textContent=({idle:'尚未建立',running:'正在编码',paused:'已暂停',failed:'索引失败',done:'已就绪'})[state.status]+
+          ' · '+state.ready+' / '+state.total+' · 跳过 '+state.skipped;
+        build.textContent=building?'暂停':'更新向量';
+        if(building) updateTimer=setTimeout(()=>semanticStatus(),3500);
+      } catch(e) {meter.textContent=e.message;}
+    }
 
     function switchMode(next) {
       mode=next;
       find.classList.toggle('primary',mode==='search');
       group.classList.toggle('primary',mode==='groups');
-      panel.hidden=mode!=='search';
+      semantic.classList.toggle('primary',mode==='semantic');
+      panel.hidden=mode==='groups';
       settings.hidden=!panel.hidden;
+      form.hidden=mode!=='semantic';
+      controls.hidden=!form.hidden;
+      clear.hidden=!source;
+      clearTimeout(updateTimer);
+      if(!form.hidden) {
+        semanticStatus();
+        text.focus();
+      }
       search();
     }
     function changeSource(next,src) {
@@ -67,7 +112,7 @@ window.visualSearch=(()=>{
       thumb.hidden=false;
       thumb.src=src;
       hint.textContent='更换参考图';
-      switchMode('search');
+      switchMode(mode==='semantic'?'semantic':'search');
     }
     function choose(blob) {
       if (!blob) return;
@@ -118,7 +163,7 @@ window.visualSearch=(()=>{
         tags=result.tags;
         words.replaceChildren(...tags.map(t=>el('span',t)));
         words.append(btn('恢复本地排序',()=>{tags=[];words.replaceChildren();search();}));
-        if(mode==='search') search();
+        if(mode!=='groups') search();
       } catch(e) {if(ref===source) report(e.message);}
       finally {analyze.disabled=false;analyze.textContent='分析参考图';}
     }
@@ -126,6 +171,18 @@ window.visualSearch=(()=>{
     async function search(offset=0) {
       const ticket=++revision;
       if(!offset) renderRows({items:[],totalItems:0,offset},search);
+      if(mode==='semantic') {
+        const query=[text.value.trim(),...tags].filter(Boolean).join(' ');
+        if(!query&&!source) return report('直接输入中文描述，或搭配一张参考图。按语义接近程度排序。');
+        report('正在本地检索…');
+        try {
+          const result=await send('semantic',{op:'query',text:query,...source,offset});
+          if(disposed||ticket!==revision) return;
+          renderRows(result,search);
+          report(result.totalItems?'语义匹配 · 前 '+result.totalItems+' 张 · 余弦相似度 × 100':'暂无可用结果，请检查索引进度');
+        } catch(e) {if(ticket===revision) report(e.message);}
+        return;
+      }
       if(mode==='search'&&!source) return report('也可以右键库内图片，选择「以图搜图」');
       if(!ready) return report(running?'正在建立本地视觉索引…':'暂无可检索图片，请更新索引');
       report(mode==='groups'?'正在比对相似图片…':'正在检索…');
@@ -153,14 +210,14 @@ window.visualSearch=(()=>{
         if(data.status==='failed') return report('索引失败，请检查图库及日志目录');
         if(op==='status'&&!running&&data.status!=='cancelled'&&!wasRunning&&
           (data.status==='idle'||ready+data.skipped<data.total)) return sync('start');
-        if((first&&ready)||(wasRunning&&!running)||(!ready&&!running)) search();
+        if(mode!=='semantic'&&((first&&ready)||(wasRunning&&!running)||(!ready&&!running))) search();
         if(running) timer=setTimeout(()=>sync(),1600);
       } catch(e) {if(ticket===poll) report(e.message);}
     }
     if(reference) changeSource(source,'/api/items/'+encodeURIComponent(reference)+'/thumbnail');
     else switchMode(mode);
     sync();
-    return ()=>{disposed=true;clearTimeout(timer);document.removeEventListener('paste',paste,true);};
+    return ()=>{disposed=true;clearTimeout(timer);clearTimeout(updateTimer);document.removeEventListener('paste',paste,true);};
   }
   return {camera,mount};
 })();

@@ -1022,3 +1022,31 @@ button, a {
 @media (min-width:900px) {
   .mas { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
+
+/* Overlay notices never participate in media layout. */
+#pvStatus {
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  z-index:3;width:max-content;max-width:calc(100% - 40px);pointer-events:none;
+  padding:10px 16px;border-radius:10px;color:white;background:rgba(40,40,42,.9);
+  text-align:center;line-height:1.5;font-size:14px;overflow-wrap:anywhere;
+}
+.pv-stage {min-height:0}
+.pv-top,.pv-bottom {padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+.pv-top .ix {white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pv-top button {flex:none}
+.pv-actions>* {min-width:0}
+.pv-actions span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:400px) {
+  .pv-actions {gap:6px}
+  .pv-actions a,.pv-actions button {gap:3px;font-size:13px;padding:4px}
+  .pv-actions svg {width:16px;height:16px;flex:none}
+  .pv-top {gap:5px}
+}
+@media(max-height:480px) and (orientation:landscape) {
+  .pv-bottom {display:flex;align-items:center;gap:10px;padding-block:4px max(4px,env(safe-area-inset-bottom))}
+  .pv-bottom .nm {flex:1;min-width:0;font-size:14px}
+  .pv-bottom .meta {display:none}
+  .pv-actions {margin:0;gap:6px}
+  .pv-actions a,.pv-actions button {min-height:40px;flex:auto;padding:6px 10px;font-size:13px}
+  .pv-top {padding-block:max(4px,env(safe-area-inset-top)) 4px}
+}

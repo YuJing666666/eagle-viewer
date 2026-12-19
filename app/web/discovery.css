@@ -58,3 +58,13 @@ body:has(.ds-page) .sidebar-item.active:not(.ds-active) {background:transparent!
 .ds-grid strong button {margin-left:12px}
 .ds-grid button small {display:block;font-variant-numeric:tabular-nums}
 @media(max-width:650px) {.visual-camera {min-width:32px}.ds-page .visual-drop {min-height:74px}}
+
+.ds-page .semantic-form input {flex:1 1 250px;max-width:580px}
+.semantic-form span {font-size:12px;opacity:.8}
+.ds-page[data-mode=visual] header {gap:4px}
+@media(max-width:480px) {
+  .ds-page[data-mode=visual] header strong {display:none}
+  .ds-page[data-mode=visual] header button {font-size:12px;padding:4px}
+  .ds-page .semantic-form input {flex-basis:65%}
+  .visual-drop+div {padding:2px}
+}

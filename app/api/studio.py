@@ -15,7 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from app.config import VAULT_ROOT, VAULT_ROOTS, VAULTS_DIR, VIEWER_PASSWORD, VIEWER_SECRET_KEY, VIEWER_API_TOKEN
 from app.vault import writer, parser
-from app.api import vision, review, organize, discovery, curation, visual
+from app.api import vision, review, organize, discovery, curation, visual, semantic
 
 router = APIRouter()
 ROOT = Path(VAULT_ROOT).resolve()
@@ -42,6 +42,8 @@ class Input(BaseModel):
 
 
 TOOLS = {
+    "semantic_search": ("用中文描述检索可见素材，返回前 20 项", ["query"], ["query"]),
+    "semantic_status": ("读取中文图文向量索引进度", [], []),
     "visual_status": ("查看本地视觉索引的进度、可检索和跳过数量", [], []),
     "visual_search": ("根据可见素材 ID 在本地找相似图片，返回前 20 项，不调用模型", ["id"], ["id"]),
     "vision_models": ("读取 Magpie 候选模型目录，不检查图像能力", [], []),
@@ -99,6 +101,11 @@ def dispatch(action, params):
     if action == "vision_models":
         return {"models": vision.models()}
     writer.check(ROOT == parser._get_active_vault_root().resolve(), "图库已切换")
+    if action == "semantic_status":
+        return semantic.run(ROOT, BACKUP, {"op": "status"})
+    if action == "semantic_search":
+        result = semantic.run(ROOT, BACKUP, {"op": "query", "text": data["query"]})
+        return {"items": [{k: r[k] for k in ("id", "name", "similarity", "tags")} for r in result["items"][:20]]}
     if action == "visual_status":
         return visual.run(ROOT, BACKUP, {"op": "status"})
     if action == "visual_search":
@@ -142,6 +149,8 @@ async def studio(action: str, req: Request):
     if req.headers.get("origin") and req.headers["origin"] != str(req.base_url).rstrip("/"):
         raise HTTPException(403)
     try:
+        if action == "semantic":
+            return await run_in_threadpool(semantic.run, ROOT, BACKUP, await body(req))
         if action == "visual":
             return await run_in_threadpool(visual.run, ROOT, BACKUP, await body(req))
         if action == "curate":
@@ -178,7 +187,7 @@ async def mcp(req: Request):
         result = {
             "protocolVersion": ver if ver in ("2025-03-26", "2025-06-18", "2025-11-25") else "2025-06-18",
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "eagle-studio", "version": "2.7.0"},
+            "serverInfo": {"name": "eagle-studio", "version": "2.8.0"},
         }
     elif method == "ping":
         result = {}
@@ -195,7 +204,18 @@ async def mcp(req: Request):
                         "required": required,
                         "additionalProperties": False,
                     },
-                    "annotations": {"readOnlyHint": key in ("get", "search", "vision_models", "visual_search", "visual_status")},
+                    "annotations": {
+                        "readOnlyHint": key
+                        in (
+                            "get",
+                            "search",
+                            "vision_models",
+                            "visual_search",
+                            "visual_status",
+                            "semantic_search",
+                            "semantic_status",
+                        )
+                    },
                 }
                 for key, (desc, fields, required) in TOOLS.items()
             ]

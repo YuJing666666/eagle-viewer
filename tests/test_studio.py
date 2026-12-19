@@ -542,3 +542,50 @@ def test_visual_index_resume_and_stale_filter(library, monkeypatch):
     assert key in index.features
     item.mtime += 1
     assert not index.snapshot(studio.ROOT, studio.BACKUP, items, "status")[1]
+
+
+def test_semantic_query_only_returns_current_visible_images(library, monkeypatch):
+    from app.api import semantic
+
+    key = studio.dispatch("add", library)["id"]
+    calls = []
+
+    def fake_call(backup, op, **fields):
+        calls.append(fields)
+        assert op == "query"
+        return [["hidden", 81], [key, 43.5]]
+
+    monkeypatch.setattr(semantic, "call", fake_call)
+    assert studio.dispatch("semantic_search", {"query": "绿色海报"})["items"][0]["id"] == key
+    assert set(calls[0]["visible"]) == {key}
+    assert calls[0]["text"] == "绿色海报"
+    assert not calls[0]["image"]
+    assert semantic.run(studio.ROOT, studio.BACKUP, dict(op="query", id=key, text="参考"))["items"] == []
+    with pytest.raises(ValueError):
+        semantic.run(studio.ROOT, studio.BACKUP, dict(op="query", id="hidden"))
+    with pytest.raises(ValueError):
+        semantic.run(studio.ROOT, studio.BACKUP, dict(op="query", text="  "))
+    assert len(calls) == 2
+
+
+def test_semantic_index_incremental(library, monkeypatch):
+    from app.api import semantic
+
+    key = studio.dispatch("add", library)["id"]
+    cached = {}
+
+    def fake_call(backup, op, **fields):
+        if op == "list":
+            return cached
+        assert op == "add" and not cached
+        for k, stamp, raw in fields["entries"]:
+            assert k == key and raw
+            cached[k] = stamp
+        return list(cached)
+
+    monkeypatch.setattr(semantic, "call", fake_call)
+    index = semantic.Index()
+    index.build(studio.ROOT, studio.BACKUP)
+    assert index.state["ready"] == 1
+    index.build(studio.ROOT, studio.BACKUP)
+    assert index.state["status"] == "done" and index.state["ready"] == 1

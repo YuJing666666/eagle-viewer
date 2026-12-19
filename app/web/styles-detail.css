@@ -434,6 +434,18 @@ body.preview-open {
       overscroll-behavior:none;
     }
 .preview-status {
+      position:absolute;
+      top:50%;
+      left:50%;
+      transform:translate(-50%,-50%);
+      z-index:14;
+      width:max-content;
+      max-width:min(420px,calc(100% - 96px));
+      box-sizing:border-box;
+      text-align:center;
+      line-height:1.5;
+      overflow-wrap:anywhere;
+      pointer-events:none;
       color:#fff;
       font-size:14px;
       padding:16px 20px;

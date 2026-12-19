@@ -465,3 +465,14 @@ def test_pwa_bootstrap_uses_physical_height_only_for_standalone_shell():
     assert "window.screen.height" in html
     assert "--pwa-outer-h" in html
     assert "setPwaOuterHeight();" in html
+
+
+def test_preview_loading_messages_are_out_of_flow():
+    for path, selector in (("styles-detail.css", ".preview-status"), ("mobile.css", "#pvStatus")):
+        css = read("app/web/" + path)
+        rule = css.split(selector + " {", 1)[1].split("}", 1)[0].replace(" ", "")
+        assert "position:absolute" in rule and "translate(-50%,-50%)" in rule
+        assert "width:max-content" in rule and "pointer-events:none" in rule
+    mobile = read("app/web/mobile.js")
+    assert "previewStatus(tr('loadingOriginal'))" in mobile
+    assert "pvImg.removeAttribute('src')" in mobile
