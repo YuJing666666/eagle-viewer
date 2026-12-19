@@ -1,9 +1,53 @@
 window.studioToolMenu = {
-  add(button) {
-    const tools = document.querySelector('.ev-tools');
+  _meta(label) {
+    const map = {
+      '录入与整理': {
+        desc: '上传图片、编辑标签与文件夹',
+        icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>'
+      },
+      '导入中转包': {
+        desc: '导入跨库导出的素材中转包',
+        icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>'
+      },
+      '素材表格与审核': {
+        desc: '表格批量查看、筛选与标签审核',
+        icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>'
+      },
+      '素材表格': {
+        desc: '表格视图批量查看与导出 CSV',
+        icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>'
+      },
+      '重复图片': {
+        desc: '扫描并清理完全重复的图片',
+        icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>'
+      },
+      '智能文件夹规则': {
+        desc: '管理自动分类与多条件规则',
+        icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'
+      }
+    };
+    return map[label] || {
+      desc: '',
+      icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/></svg>'
+    };
+  },
+  add(button, opts) {
+    const group = opts && opts.group === 'maintain' ? 'maintain' : 'manage';
+    const tools = group === 'maintain'
+      ? document.querySelector('#studioMaintainTools .ev-tools-grid')
+      : document.querySelector('.ev-tools');
     if (!tools) return;
+    const label = (button.textContent || '').trim();
+    const meta = this._meta(label);
+    const desc = (opts && opts.desc) || meta.desc || '';
+    if (tools.closest('#prefsModal') && !button.classList.contains('ev-tool-tile')) {
+      button.className = 'ev-tool-tile';
+      button.innerHTML =
+        '<span class="ev-tool-icon" aria-hidden="true">' + meta.icon + '</span>' +
+        '<span class="ev-tool-copy"><strong>' + label + '</strong>' + (desc ? '<small>' + desc + '</small>' : '') + '</span>';
+    }
     tools.append(button);
-    const card = tools.closest('#studioTools');
+    const card = tools.closest('#studioTools, #studioMaintainTools');
     if (card) card.hidden = false;
     button.addEventListener('click', () => {
       document.getElementById('prefsCloseBtn')?.click();

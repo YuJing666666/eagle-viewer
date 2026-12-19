@@ -560,32 +560,52 @@
     });
     document.addEventListener('dragend',()=>{clear();dragged=null;});
   }
+  function openSearchTool(kind, initialQuery) {
+    if (!send) return;
+    window._closeMobileSidebar?.();
+    window._closeMobileSearchSheet?.();
+    document.getElementById('prefsCloseBtn')?.click();
+    if (kind === 'semantic') {
+      window.discovery.open('visual', { semanticMode: true, initialQuery: initialQuery || '', mobile, el, btn, input, historyIds, historyKey, send });
+    } else if (kind === 'visual') {
+      browse('visual');
+    } else if (kind === 'search') {
+      browse('search');
+    }
+  }
   function enable(sender) {
     send=sender;
     const ctx={el,btn,input,open,body,foot,message,send,dialog,mobile,ids,current:t=>t===generation&&dialog.open};
     window.tagDesk.init(ctx);
     window.libraryTransfer.init(ctx);
     if (!mobile) window.libraryWorkspace.quick(ctx);
-    shortcut('visual','以图搜图','▣');
-    const semantic=btn('',()=>{
-      window._closeMobileSidebar?.();
-      document.querySelector('.ev-settings[open]')?.close();
-      window.discovery.open('visual',{semanticMode:true,mobile,el,btn,input,historyIds,historyKey,send});
-    },mobile?'org-shortcut':'sidebar-item');
-    semantic.dataset.page='semantic';
-    semantic.append(el('span','✦','sidebar-item-icon'),el('span','语义搜索','sidebar-item-name'));
-    document.querySelector('[data-page=visual]').after(semantic);
-    shortcut('duplicates','重复图片','▧');
-    shortcut('smart','智能文件夹规则','⚙');
-    shortcut('search','高级筛选','▽');
     shortcut('random','随机浏览','⤨');
     shortcut('bin','回收站','♲');
     if (mobile) {
+      shortcut('visual','以图搜图','▣');
+      const semantic=btn('',()=>{
+        document.querySelector('.ev-settings[open]')?.close();
+        window.discovery.open('visual',{semanticMode:true,mobile,el,btn,input,historyIds,historyKey,send});
+      },'org-shortcut');
+      semantic.dataset.page='semantic';
+      semantic.append(el('span','✦','sidebar-item-icon'),el('span','语义搜索','sidebar-item-name'));
+      document.querySelector('[data-page=visual]')?.after(semantic);
+      shortcut('duplicates','重复图片','▧');
+      shortcut('smart','智能文件夹规则','⚙');
+      shortcut('search','高级筛选','▽');
       shortcut('color','颜色筛选','◉');
       touchSelection();
       return;
     }
-    window.visualSearch.camera(()=>browse('visual'));
+    window.visualSearch.mountSearchTools({
+      onSemantic: q => openSearchTool('semantic', q),
+      onVisual: () => openSearchTool('visual'),
+      onFilter: () => openSearchTool('search'),
+    });
+    const dupBtn = btn('重复图片', () => browse('duplicates'));
+    window.studioToolMenu.add(dupBtn, { group: 'maintain', desc: '扫描并清理完全重复的图片' });
+    const smartBtn = btn('智能文件夹规则', () => browse('smart'));
+    window.studioToolMenu.add(smartBtn, { group: 'maintain', desc: '管理自动分类与多条件规则' });
     folderControls();
     if (state.inspectorItem) mountInspector(state.inspectorItem,document.getElementById('inspectorInner'));
     document.getElementById('eagleFilterBar').prepend(btn('◉ 颜色',()=>browse('color'),'ef-pill'));
@@ -639,7 +659,7 @@
       grid.prepend(sw);
     }
   }
-  window.galleryTools = {enable,menu,remember,browse,mountInspector};
+  window.galleryTools = {enable,menu,remember,browse,mountInspector,openSearchTool};
   shortcut('history','最近使用','◷');
   if (mobile) document.querySelector('.ev-settings').append(btn('桌面版',()=>location.assign('/?desktop=1'),'org-shortcut'));
 })();

@@ -1192,7 +1192,7 @@ function setupPrefsModal() {
   }
   modal.onclick = function(e) { if (e.target === modal) closePrefsModal(); };
 
-  var sectionTitles = { general: '常用', gallery: '画廊与布局', preview: '预览设置', shortcuts: '快捷键' };
+  var sectionTitles = { general: '常用', manage: '素材管理', gallery: '画廊与布局', preview: '预览设置', shortcuts: '快捷键' };
   modal.querySelectorAll('.prefs-nav-item').forEach(function(btn) {
     btn.onclick = function() {
       var tab = btn.dataset.prefsTab;

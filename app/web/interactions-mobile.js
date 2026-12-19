@@ -388,6 +388,16 @@ function setupMobileSearchSheet() {
       closeMobileSearchSheet();
       return;
     }
+    var searchModeBtn = e.target.closest('[data-mobile-search-mode]');
+    if (searchModeBtn) {
+      var modeName = searchModeBtn.dataset.mobileSearchMode;
+      var q = (input.value || '').trim();
+      closeMobileSearchSheet();
+      if (window.galleryTools && window.galleryTools.openSearchTool) {
+        window.galleryTools.openSearchTool(modeName, q);
+      }
+      return;
+    }
     var statusAction = e.target.closest('[data-mobile-search-status-action]');
     if (statusAction) {
       var status = statusAction.dataset.mobileSearchStatusAction;

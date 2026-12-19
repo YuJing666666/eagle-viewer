@@ -1,17 +1,59 @@
 // Query images live only in this view. The optional AI call is never repeated by polling.
 window.visualSearch=(()=>{
   function camera(open) {
-    const button=document.createElement('button');
-    button.className='visual-camera';
-    button.type='button';
-    button.title='以图搜图';
-    button.setAttribute('aria-label',button.title);
-    button.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="12.5" r="4"/></svg>';
-    button.onclick=e=>{e.stopPropagation();open();};
-    document.querySelector('.search-box')?.append(button);
+    mountSearchTools({ onVisual: open });
   }
 
-  function mount({page,header,editor,report,renderRows,el,btn,send,reference,groupMode,semanticMode}) {
+  function mountSearchTools({ onSemantic, onVisual, onFilter }) {
+    const box = document.querySelector('.search-box');
+    if (!box) return;
+    let wrap = box.querySelector('.search-box-tools');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.className = 'search-box-tools';
+      box.append(wrap);
+    }
+    wrap.replaceChildren();
+    const specs = [
+      onSemantic && {
+        page: 'semantic',
+        title: '语义搜索',
+        cls: 'search-tool-btn',
+        svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 3v3M20.5 4.5h-3"/></svg>',
+        run: () => onSemantic((document.getElementById('searchInput')?.value || '').trim()),
+      },
+      onVisual && {
+        page: 'visual',
+        title: '以图搜图',
+        cls: 'search-tool-btn visual-camera',
+        svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.8"/></svg>',
+        run: () => onVisual(),
+      },
+      onFilter && {
+        page: 'search',
+        title: '高级筛选',
+        cls: 'search-tool-btn',
+        svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>',
+        run: () => onFilter(),
+      },
+    ].filter(Boolean);
+    for (const s of specs) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = s.cls;
+      b.dataset.page = s.page;
+      b.title = s.title;
+      b.setAttribute('aria-label', s.title);
+      b.innerHTML = s.svg;
+      b.onclick = e => {
+        e.stopPropagation();
+        s.run();
+      };
+      wrap.append(b);
+    }
+  }
+
+  function mount({page,header,editor,report,renderRows,el,btn,send,reference,groupMode,semanticMode,initialQuery}) {
     let source=reference?{id:reference}:null;
     let mode=semanticMode?'semantic':groupMode?'groups':'search';
     let timer,revision=0,poll=0,readId=0,ready=0,tags=[],running=false,disposed=false;
@@ -214,10 +256,11 @@ window.visualSearch=(()=>{
         if(running) timer=setTimeout(()=>sync(),1600);
       } catch(e) {if(ticket===poll) report(e.message);}
     }
+    if(initialQuery && semanticMode) text.value=initialQuery;
     if(reference) changeSource(source,'/api/items/'+encodeURIComponent(reference)+'/thumbnail');
     else switchMode(mode);
     sync();
     return ()=>{disposed=true;clearTimeout(timer);clearTimeout(updateTimer);document.removeEventListener('paste',paste,true);};
   }
-  return {camera,mount};
+  return {camera,mountSearchTools,mount};
 })();
