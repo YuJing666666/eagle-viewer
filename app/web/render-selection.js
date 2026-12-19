@@ -4,10 +4,19 @@
 function updateBatchBar() {
   var n = state.selectedIds.size;
   var bar = document.getElementById('batchBar');
+  var countPill = document.getElementById('batchCountPill');
+  var clearBtn = document.getElementById('clearSelectBtn');
   var breakdownEl = document.getElementById('selectedBreakdown');
   var hintEl = document.getElementById('selectedHint');
-  var removeCollectionBtn = document.getElementById('batchRemoveCollectionBtn');
   var selectedItems = getSelectedItems();
+  var isTouchViewport = window.innerWidth <= 1024 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  var touchSelecting = !!document.body.classList.contains('touch-select-mode');
+  if (countPill) {
+    countPill.textContent = n ? ('已选 ' + n + ' 项') : '选择素材';
+  }
+  if (clearBtn) {
+    clearBtn.textContent = isTouchViewport ? '取消' : '×';
+  }
   if (breakdownEl) {
     var counts = {};
     selectedItems.forEach(function(item) {
@@ -21,14 +30,22 @@ function updateBatchBar() {
     breakdownEl.textContent = '类型分布 ' + (parts.length ? parts.join(' · ') : '-');
   }
   if (hintEl && !(bar && bar.dataset.batchFeedback === 'true')) {
-    hintEl.textContent = window.innerWidth <= 768 ? '移动选择模式 · 点素材继续选择' : '⌘/Ctrl+A 全选 · Shift 范围 · Esc 取消';
+    hintEl.textContent = isTouchViewport ? '点素材多选' : '⌘/Ctrl+A 全选 · Shift 范围 · Esc 取消';
   }
-  if (n) bar.classList.add('visible'); else bar.classList.remove('visible');
+  var show = n > 0 || (isTouchViewport && touchSelecting);
+  if (bar) {
+    bar.classList.toggle('visible', show);
+    bar.querySelectorAll('.batch-action-btn, .batch-touch-more').forEach(function(btn) {
+      btn.disabled = n === 0;
+    });
+  }
+  document.body.classList.toggle('has-selection', show);
   if (n > 1 && state.inspectorItem) renderModule.closeInspector();
+  if (typeof updateMobileWorkbar === 'function' && window.innerWidth <= 1024) updateMobileWorkbar();
 }
 
 function isBatchSelectionMode() {
-  return state.selectedIds.size > 0;
+  return state.selectedIds.size > 0 || document.body.classList.contains('touch-select-mode');
 }
 
 function getCurrentItemIndex(id) {

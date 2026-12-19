@@ -337,23 +337,58 @@
     line.innerHTML=iconSearch();
     line.append(search);
     menu.prepend(line);
+    const sep = menu.querySelector('.item-context-separator');
+    const selectedImages = getSelectedItems().filter(v => isImageExt(v.ext));
+    if (selectedImages.length >= 2) {
+      const cmp = button('', () => { closeDesktopContextMenu(); openCompare(selectedImages); });
+      cmp.innerHTML = iconEye() + '<span>对比图片 (' + Math.min(4, selectedImages.length) + ')</span>';
+      sep.before(cmp);
+    }
+    if (state.selectedIds.size > 0) {
+      const selAll = button('', () => {
+        closeDesktopContextMenu();
+        state.currentItems.forEach(i => state.selectedIds.add(i.id));
+        if (state.currentItems.length) state.lastSelectedId = state.currentItems[state.currentItems.length - 1].id;
+        updateBatchBar();
+        updateCheckboxesInView();
+      });
+      selAll.innerHTML = '<span>全选当前视图</span><kbd>Ctrl+A</kbd>';
+      const inv = button('', () => { closeDesktopContextMenu(); invertSelection(); });
+      inv.innerHTML = '<span>反选</span>';
+      const clr = button('', () => {
+        closeDesktopContextMenu();
+        state.selectedIds.clear();
+        state.lastSelectedId = '';
+        updateBatchBar();
+        updateCheckboxesInView();
+      });
+      clr.innerHTML = '<span>取消选择</span><kbd>Esc</kbd>';
+      sep.before(selAll, inv, clr);
+    }
     if (studio) {
       window.galleryTools.menu(menu,()=>targets(item.id),item.id);
       for (const [kind,name,key] of [['tag','快速打标','T'],['folder','添加至文件夹','F']]) {
         const b = button('',()=>{ closeDesktopContextMenu(); open(kind,targets(item.id)); });
         b.innerHTML = (kind==='tag'?iconTag():iconFolder())+'<span>'+name+'</span><kbd>'+key+'</kbd>';
-        menu.querySelector('.item-context-separator').before(b);
+        sep.before(b);
       }
     }
   };
   window.desktopStudio = api => {
     studio = api;
+    document.body.classList.add('studio-enabled');
     document.querySelectorAll('.ev-write-hint').forEach(el=>el.hidden=false);
     const actions = document.querySelector('.batch-actions');
-    actions.prepend(button('打标签 T',()=>open('tag')),button('分类 F',()=>open('folder')));
+    const tagBtn = button('打标签',()=>open('tag'));
+    tagBtn.className = 'batch-action-btn';
+    tagBtn.innerHTML = '打标签 <kbd>T</kbd>';
+    const folderBtn = button('分类',()=>open('folder'));
+    folderBtn.className = 'batch-action-btn';
+    folderBtn.innerHTML = '分类 <kbd>F</kbd>';
+    actions.prepend(tagBtn, folderBtn);
   };
   gallery.addEventListener('click', e => {
-    if (innerWidth <= 768 || e.target.closest('button,input,a,[data-item-folder],[data-item-tag],[data-item-ext],[data-source-domain]')) return;
+    if (innerWidth <= 1024 || document.body.classList.contains('touch-select-mode') || e.target.closest('button,input,a,[data-item-folder],[data-item-tag],[data-item-ext],[data-source-domain]')) return;
     const node = e.target.closest(card);
     if (!node) return;
     const id = node.dataset.itemId;
@@ -366,6 +401,73 @@
       state.lastSelectedId = id;
     }
   },true);
+  // Unified touch long-press selection for tablet and mobile viewports (matches mobile.html)
+  (() => {
+    let lpTimer = 0, lpOrigin = null, lpSuppressCard = null;
+    function cancelLp() { clearTimeout(lpTimer); lpTimer = 0; lpOrigin = null; }
+    window._setTouchSelectMode = active => {
+      document.body.classList.toggle('touch-select-mode', !!active);
+      if (!active) {
+        state.selectedIds.clear();
+        state.lastSelectedId = '';
+        state.lastFocusedItemId = '';
+      }
+      updateBatchBar();
+      updateCheckboxesInView();
+    };
+    gallery.addEventListener('pointerdown', e => {
+      cancelLp();
+      lpSuppressCard = null;
+      const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen' || innerWidth <= 1024;
+      if (!isTouch || e.button || e.target.closest('button,input,a')) return;
+      const node = e.target.closest(card);
+      if (!node || state.selectedIds.size || document.body.classList.contains('touch-select-mode')) return;
+      lpOrigin = [e.clientX, e.clientY];
+      lpTimer = setTimeout(() => {
+        if (!node.isConnected) return;
+        lpSuppressCard = node;
+        document.body.classList.add('touch-select-mode');
+        state.selectedIds.add(node.dataset.itemId);
+        state.lastSelectedId = node.dataset.itemId;
+        updateBatchBar();
+        updateCheckboxesInView();
+      }, 420);
+    });
+    gallery.addEventListener('pointermove', e => {
+      if (lpOrigin && Math.hypot(e.clientX - lpOrigin[0], e.clientY - lpOrigin[1]) > 9) cancelLp();
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'scroll']) gallery.addEventListener(ev, cancelLp, true);
+    gallery.addEventListener('click', e => {
+      if (!lpSuppressCard) return;
+      const target = e.target.closest(card);
+      if (target === lpSuppressCard) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      lpSuppressCard = null;
+    }, true);
+    // Tablet selection toggle inside content-toolbar-controls (visible on 769px-1024px / coarse pointer)
+    const ctControls = document.querySelector('.content-toolbar-controls');
+    if (ctControls && !document.getElementById('tabletSelectToggle')) {
+      const selBtn = button('选择', () => {
+        const active = document.body.classList.contains('touch-select-mode') || state.selectedIds.size > 0;
+        window._setTouchSelectMode(!active);
+        selBtn.classList.toggle('active', !active);
+        selBtn.textContent = !active ? '完成' : '选择';
+      });
+      selBtn.id = 'tabletSelectToggle';
+      selBtn.className = 'tablet-select-btn';
+      ctControls.prepend(selBtn);
+      const syncTabletSelBtn = () => {
+        const on = document.body.classList.contains('touch-select-mode') || state.selectedIds.size > 0;
+        selBtn.classList.toggle('active', on);
+        selBtn.textContent = on ? '完成' : '选择';
+      };
+      const origSet = window._setTouchSelectMode;
+      window._setTouchSelectMode = active => { origSet(active); syncTabletSelBtn(); };
+      new MutationObserver(syncTabletSelBtn).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
+  })();
   gallery.addEventListener('pointerdown', e => {
     if (e.button || e.pointerType !== 'mouse' || e.target.closest(card+',button,input,a,.folder-card')) return;
     if (e.clientX >= gallery.getBoundingClientRect().left+gallery.clientWidth) return;

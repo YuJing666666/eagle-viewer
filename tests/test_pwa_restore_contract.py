@@ -476,3 +476,16 @@ def test_preview_loading_messages_are_out_of_flow():
     mobile = read("app/web/mobile.js")
     assert "previewStatus(tr('loadingOriginal'))" in mobile
     assert "pvImg.removeAttribute('src')" in mobile
+
+
+def test_desktop_batch_bar_and_mobile_status_strip_contracts():
+    index = read("app/web/index.html")
+    studio_css = read("app/web/studio.css")
+    collection = read("app/web/render-collection.js")
+
+    assert 'id="selectAllBtn"' not in index
+    assert 'id="invertSelectBtn"' not in index
+    assert 'id="batchCountPill"' in index
+    assert "position: relative !important;" in studio_css
+    assert "if (stripVisible) return '';" in collection
+    assert 'data-mobile-workbar-action="select"' in collection

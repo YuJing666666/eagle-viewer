@@ -113,6 +113,11 @@ function openDesktopContextMenu(item, x, y, sourceEl, options) {
       if (pvOverlay && pvOverlay.dataset) pvOverlay.dataset.suppressReturnFocus = '1';
       if (pvOverlay && render && render.closePreviewOverlay) render.closePreviewOverlay(pvOverlay);
     }
+    if (action === 'copy-link' && state.selectedIds.size > 1 && state.selectedIds.has(item.id) && typeof copySelectedLinks === 'function') {
+      copySelectedLinks(actionEl);
+      setTimeout(closeDesktopContextMenu, 700);
+      return;
+    }
     if (action !== 'copy-link' && action !== 'copy' && action !== 'copy-info' && action !== 'copy-md' && action !== 'copy-html') closeDesktopContextMenu();
     runItemAction(item, action, actionEl);
     if (action === 'copy-link' || action === 'copy' || action === 'copy-info' || action === 'copy-md' || action === 'copy-html') setTimeout(closeDesktopContextMenu, 700);

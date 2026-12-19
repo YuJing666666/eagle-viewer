@@ -1,7 +1,7 @@
 'use strict';
 
 function isMobileTapPreview() {
-  if (window.innerWidth <= 768) return true;
+  if (window.innerWidth <= 1024) return true;
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && ('ontouchstart' in window || navigator.maxTouchPoints > 0)) return true;
   return false;
 }
@@ -662,17 +662,15 @@ function updateMobileWorkbar() {
   var backHtml = canNavigateBackInApp()
     ? '<button type="button" class="mobile-workbar-back" data-mobile-workbar-action="back" aria-label="返回上个视图">' + iconChevronLeft() + '</button>'
     : '';
+  var selecting = document.body.classList.contains('touch-select-mode') || state.selectedIds.size > 0;
   el.innerHTML =
     backHtml +
     '<div class="mobile-workbar-main">' +
-      '<span class="mobile-workbar-kind">' + escapeHtml(getMobileWorkbarKind()) + '</span>' +
       '<strong title="' + escapeHtml(getMobileWorkbarTitle()) + '">' + escapeHtml(getMobileWorkbarTitle()) + '</strong>' +
       '<small>' + escapeHtml(getMobileWorkbarMeta()) + '</small>' +
     '</div>' +
-    '<div class="mobile-workbar-status" title="' + escapeHtml(remote.label) + '" data-state="' + escapeHtml(remote.state) + '">' +
-      '<span></span>' + escapeHtml(remote.label) +
-    '</div>' +
     '<div class="mobile-workbar-actions">' +
+      '<button type="button" class="mobile-workbar-select' + (selecting ? ' active' : '') + '" data-mobile-workbar-action="select" aria-pressed="' + (selecting ? 'true' : 'false') + '">' + (selecting ? '完成' : '选择') + '</button>' +
       '<button type="button" data-mobile-workbar-action="search" aria-label="打开搜索">' + iconSearch() + '</button>' +
       '<button type="button" data-mobile-workbar-action="more" aria-label="打开更多">' + iconSliders() + '</button>' +
     '</div>' +
@@ -724,21 +722,19 @@ function updateSidebarCounts() {
 
 function getOfflineSnapshotBannerHtml() {
   var remoteStrip = document.getElementById('remoteStatusStrip');
-  var stripOffline = remoteStrip && !remoteStrip.hidden && remoteStrip.dataset.state === 'offline';
-  var stripChecking = remoteStrip && !remoteStrip.hidden && remoteStrip.dataset.state === 'checking';
-  var offline = navigator.onLine === false || stripOffline;
-  var checking = !offline && stripChecking;
+  var stripVisible = remoteStrip && !remoteStrip.hidden;
+  if (stripVisible) return '';
+  var offline = navigator.onLine === false;
   var snapshotMeta = null;
   try {
     snapshotMeta = JSON.parse(localStorage.getItem('eagle-viewer-offline-snapshot-meta') || 'null');
   } catch (e) {}
-  if (!offline && !checking && !(snapshotMeta && snapshotMeta.savedAt && window.innerWidth <= 768)) return '';
-  var stateName = offline ? 'offline' : (checking ? 'checking' : 'ready');
-  var title = offline ? '正在浏览离线 / 缓存结果' : (checking ? '正在检查远程 Vault…' : '离线快照可用');
+  if (!offline) return '';
+  var title = '正在浏览离线 / 缓存结果';
   var message = snapshotMeta && snapshotMeta.savedAt
     ? ('最近快照 ' + new Date(snapshotMeta.savedAt).toLocaleString('zh-CN') + ' · ' + (snapshotMeta.ok || 0) + ' 项；重连后刷新实时 Vault。')
     : '当前结果可能不是实时远程 Vault；重连后刷新最新索引。';
-  return '<div class="offline-snapshot-banner" data-state="' + stateName + '">' +
+  return '<div class="offline-snapshot-banner" data-state="offline">' +
     '<span class="offline-snapshot-dot"></span>' +
     '<div><strong>' + escapeHtml(title) + '</strong><small>' + escapeHtml(message) + '</small></div>' +
     '<button type="button" id="offlineBannerRetryBtn">重连</button>' +
@@ -769,9 +765,10 @@ function appendItemsToGrid(items) {
 
 function getGridThumbWidth() {
   var w = gridDensity;
-  if (window.innerWidth <= 768) {
-    // 移动端用更紧凑的单元格宽度，密度滑块仍控制相对大小。
-    w = Math.max(96, Math.min(168, Math.round(w * 0.72)));
+  if (window.innerWidth <= 600) {
+    w = Math.max(108, Math.min(168, Math.round(w * 0.74)));
+  } else if (window.innerWidth <= 1024) {
+    w = Math.max(136, Math.min(200, Math.round(w * 0.86)));
   }
   return w;
 }

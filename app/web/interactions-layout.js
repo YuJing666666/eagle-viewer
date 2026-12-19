@@ -307,6 +307,14 @@ function toggleSidebarVisibility() {
   var btn = document.getElementById('sidebarToggle');
   var hBtn = document.getElementById('sidebarHeaderToggleBtn');
   if (!wrap) return;
+  if (window.innerWidth <= 1024) {
+    if (wrap.classList.contains('mobile-open')) {
+      if (window._closeMobileSidebar) window._closeMobileSidebar();
+    } else if (window._openMobileSidebar) {
+      window._openMobileSidebar();
+    }
+    return;
+  }
   if (wrap.classList.contains('hidden')) {
     wrap.classList.remove('hidden');
     if (btn) btn.innerHTML = iconChevronLeft();

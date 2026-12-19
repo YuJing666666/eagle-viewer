@@ -164,13 +164,24 @@
   }
   const browse = (op,reference)=>window.discovery.open(op,{reference,mobile,el,btn,input,historyIds,historyKey,send});
   function menu(menu, targets, itemId) {
+    const sep = menu.querySelector('.item-context-separator');
     const find=btn('',()=>{closeDesktopContextMenu();browse('visual',itemId);});
     find.append(el('span','以图搜图'));
-    menu.querySelector('.item-context-separator').before(find);
+    sep.before(find);
+    const rateBtn=btn('',()=>{closeDesktopContextMenu();window.tagDesk.rate(targets());});
+    rateBtn.append(el('span','评分 0–5'),el('kbd','0–5'));
+    const xferBtn=btn('',()=>{closeDesktopContextMenu();window.libraryTransfer.copy(targets());});
+    xferBtn.append(el('span','复制到其他资源库'));
+    sep.before(rateBtn, xferBtn);
+    if (window.tagDesk.canUndo()) {
+      const undoBtn=btn('',()=>{closeDesktopContextMenu();window.tagDesk.undo();});
+      undoBtn.append(el('span','撤销上次评分或合并'));
+      sep.before(undoBtn);
+    }
     for (const [op,key] of [['tags',''],['rename','F2'],['trash','Delete']]) {
       const b=btn('',()=>{closeDesktopContextMenu();edit(op,targets());});
       b.append(el('span',names[op]),el('kbd',key));
-      menu.querySelector('.item-context-separator').before(b);
+      sep.before(b);
     }
   }
   function shortcut(op,label,symbol) {
@@ -200,33 +211,49 @@
       document.querySelector('.search-field')?.after(row);
     };
     window.mountTouchSearch();
-    const count = el('strong');
+    const count = el('strong', '', 'org-count');
     bar.hidden = true;
-    const details=btn('属性',async()=>{
-      const token=open('素材属性');
-      try {
-        const rows=await api({op:'details',items:ids().map(id=>({id,mtime:0}))});
-        if (token===generation) properties(rows.items[0],body);
-      } catch(e) {message.textContent=e.message;}
-    });
-    const similar=btn('相似',()=>{
-      const id=ids()[0];
-      done.click();
-      browse('visual',id);
-    });
-    bar.append(count,details,similar,btn('跨库',()=>window.libraryTransfer.copy(ids())),btn('评分',()=>window.tagDesk.rate(ids())));
-    if(window.tagDesk.canUndo()) bar.append(btn('撤销',window.tagDesk.undo));
-    for (const op of ['tags','folder','rename','trash']) bar.append(btn(({tags:'标签',trash:'回收站'})[op]||names[op],()=>edit(op)));
-    bar.append(done);
+    const moreSheet = () => {
+      const list = ids();
+      if (!list.length) return;
+      open('整理 ' + list.length + ' 项');
+      if (list.length === 1) {
+        body.append(
+          btn('查看与编辑属性', async () => {
+            const token = open('素材属性');
+            try {
+              const rows = await api({ op: 'details', items: list.map(id => ({ id, mtime: 0 })) });
+              if (token === generation) properties(rows.items[0], body);
+            } catch (e) { message.textContent = e.message; }
+          }),
+          btn('以图搜图（找相似）', () => {
+            const id = list[0];
+            dialog.close();
+            done.click();
+            browse('visual', id);
+          })
+        );
+      }
+      body.append(
+        btn('评分 0–5', () => window.tagDesk.rate(list)),
+        btn('重命名', () => edit('rename', list)),
+        btn('复制到其他资源库', () => window.libraryTransfer.copy(list)),
+        btn('移至回收站', () => edit('trash', list))
+      );
+      if (window.tagDesk.canUndo()) body.append(btn('撤销上次评分或合并', window.tagDesk.undo));
+    };
+    const tagBtn = btn('标签', () => edit('tags'), 'org-action');
+    const folderBtn = btn('分类', () => edit('folder'), 'org-action');
+    const moreBtn = btn('更多', moreSheet, 'org-action');
+    bar.append(count, tagBtn, folderBtn, moreBtn, done);
     document.body.append(bar);
     function sync() {
-      similar.hidden=details.hidden=picked.size!==1;
-      count.textContent='已选 '+picked.size;
-      bar.hidden=!selecting && !picked.size;
-      bar.querySelectorAll('button:not(.org-done)').forEach(b=>b.disabled=!picked.size);
-      document.querySelectorAll('.th[data-asset]').forEach(t=>{
-        t.classList.toggle('org-picked',picked.has(t.dataset.asset));
-        t.setAttribute('aria-pressed',String(picked.has(t.dataset.asset)));
+      count.textContent = picked.size ? ('已选 ' + picked.size) : '选择素材';
+      bar.hidden = !selecting && !picked.size;
+      bar.querySelectorAll('button:not(.org-done)').forEach(b => b.disabled = !picked.size);
+      document.querySelectorAll('.th[data-asset]').forEach(t => {
+        t.classList.toggle('org-picked', picked.has(t.dataset.asset));
+        t.setAttribute('aria-pressed', String(picked.has(t.dataset.asset)));
       });
     }
     let timer, origin, held;
@@ -561,14 +588,37 @@
     if (state.inspectorItem) mountInspector(state.inspectorItem,document.getElementById('inspectorInner'));
     document.getElementById('eagleFilterBar').prepend(btn('◉ 颜色',()=>browse('color'),'ef-pill'));
     const actions=document.querySelector('.batch-actions');
-    const more=btn('更多…',()=>{
-      open('整理 '+ids().length+' 项');
-      if (ids().length>1) body.append(btn('对比图片',()=>{dialog.close();openCompare(getSelectedItems());}));
-      body.append(btn('评分 0–5',()=>window.tagDesk.rate(ids())),btn('复制到其他资源库',()=>window.libraryTransfer.copy(ids())));
+    const more=btn('更多',()=>{
+      const list = ids();
+      if (!list.length) return;
+      open('整理 '+list.length+' 项');
+      if (list.length===1) {
+        const current = state.currentItems.find(i=>i.id===list[0]);
+        if (current) body.append(btn('查看与编辑属性',()=>{dialog.close();render.openInspector(current);}));
+        body.append(btn('以图搜图（找相似）',()=>{dialog.close();browse('visual',list[0]);}));
+      }
+      const imgs = getSelectedItems().filter(i=>isImageExt(i.ext));
+      if (imgs.length>1) body.append(btn('对比图片',()=>{dialog.close();openCompare(imgs);}));
+      body.append(
+        btn('评分 0–5',()=>window.tagDesk.rate(list)),
+        btn('复制到其他资源库',()=>window.libraryTransfer.copy(list)),
+        btn('复制链接',()=>{dialog.close();copySelectedLinks();})
+      );
       if(window.tagDesk.canUndo()) body.append(btn('撤销上次评分或合并',window.tagDesk.undo));
       for (const op of ['tags','rename','trash']) body.append(btn(names[op],()=>edit(op)));
-    },'batch-control');
-    actions.append(more);
+      body.append(
+        btn('全选当前视图',()=>{
+          dialog.close();
+          state.currentItems.forEach(i=>state.selectedIds.add(i.id));
+          updateBatchBar();
+          updateCheckboxesInView();
+        }),
+        btn('反选',()=>{dialog.close();invertSelection();})
+      );
+    },'batch-touch-more');
+    const clearBtn = document.getElementById('clearSelectBtn');
+    if (clearBtn) clearBtn.before(more);
+    else actions.append(more);
     window.addEventListener('keydown',e=>{
       if (!['F2','Delete'].includes(e.key) || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
           e.target.closest('input,textarea,select,[contenteditable=true]') ||

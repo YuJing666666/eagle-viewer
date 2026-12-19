@@ -454,6 +454,9 @@ syncCustomSelectLabels();
     var action = btn.dataset.mobileWorkbarAction;
     if (action === 'back') {
       navigateBackInApp();
+    } else if (action === 'select') {
+      var active = document.body.classList.contains('touch-select-mode') || state.selectedIds.size > 0;
+      if (window._setTouchSelectMode) window._setTouchSelectMode(!active);
     } else if (action === 'search' && window._openMobileSearchSheet) {
       window._openMobileSearchSheet();
     } else if (action === 'more' && window._openMobileMoreSheet) {
@@ -704,21 +707,26 @@ syncCustomSelectLabels();
   });
 
   // Batch actions
-  document.getElementById('selectAllBtn').onclick = function() {
+  var selectAllBtn = document.getElementById('selectAllBtn');
+  if (selectAllBtn) selectAllBtn.onclick = function() {
     state.currentItems.forEach(function(item) { state.selectedIds.add(item.id); });
     if (state.currentItems.length) state.lastSelectedId = state.currentItems[state.currentItems.length - 1].id;
     updateBatchBar();
     updateCheckboxesInView();
   };
-  document.getElementById('invertSelectBtn').onclick = function() { invertSelection(); };
-  document.getElementById('clearSelectBtn').onclick = function() {
+  var invertSelectBtn = document.getElementById('invertSelectBtn');
+  if (invertSelectBtn) invertSelectBtn.onclick = function() { invertSelection(); };
+  var clearSelectBtn = document.getElementById('clearSelectBtn');
+  if (clearSelectBtn) clearSelectBtn.onclick = function() {
     state.selectedIds.clear();
     state.lastFocusedItemId = '';
     state.lastSelectedId = '';
+    if (window._setTouchSelectMode) window._setTouchSelectMode(false);
     updateBatchBar();
     updateCheckboxesInView();
   };
-  document.getElementById('batchCopyLinksBtn').onclick = function() {
+  var batchCopyLinksBtn = document.getElementById('batchCopyLinksBtn');
+  if (batchCopyLinksBtn) batchCopyLinksBtn.onclick = function() {
     copySelectedLinks(this);
   };
 

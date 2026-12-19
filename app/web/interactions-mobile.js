@@ -9,18 +9,30 @@ function setupMobileMenu() {
   function openSidebar() {
     wrap.classList.add('mobile-open');
     overlay.classList.add('visible');
-    setMobileTabActive('mobileMoreBtn');
+    var hBtn = document.getElementById('sidebarHeaderToggleBtn');
+    if (hBtn) hBtn.classList.add('active');
+    if (window.innerWidth <= 768) setMobileTabActive('mobileMoreBtn');
   }
   function closeSidebar() {
     wrap.classList.remove('mobile-open');
     overlay.classList.remove('visible');
-    syncMobileTabbar();
+    var hBtn = document.getElementById('sidebarHeaderToggleBtn');
+    if (hBtn && window.innerWidth <= 1024) hBtn.classList.remove('active');
+    if (window.innerWidth <= 768) syncMobileTabbar();
   }
   menuBtn.onclick = function() {
     if (wrap.classList.contains('mobile-open')) closeSidebar();
     else openSidebar();
   };
   overlay.onclick = closeSidebar;
+  wrap.addEventListener('click', function(e) {
+    if (window.innerWidth > 1024 || !wrap.classList.contains('mobile-open')) return;
+    if (e.target.closest('.folder-chevron, .ev-new-folder, .sidebar-lib-btn, .library-switcher-popover, input')) return;
+    if (e.target.closest('.sidebar-item, .tag-chip')) setTimeout(closeSidebar, 60);
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && wrap.classList.contains('mobile-open')) closeSidebar();
+  });
   window._closeMobileSidebar = closeSidebar;
   window._openMobileSidebar = openSidebar;
 }
