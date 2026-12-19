@@ -1,4 +1,5 @@
 import logging
+import threading
 import os
 import json
 import hmac
@@ -197,7 +198,16 @@ async def lifespan(_app: FastAPI):
                 studio.semantic.run(studio.ROOT, studio.BACKUP, {"op": "start"})
     except Exception:
         logger.exception("Failed to preload Eagle vault on startup")
-    yield
+    if STUDIO_ENABLED:
+        studio.inbox.stop.clear()
+        worker = threading.Thread(target=studio.inbox.run, daemon=True, name="studio-inbox")
+        worker.start()
+    try:
+        yield
+    finally:
+        if STUDIO_ENABLED:
+            studio.inbox.stop.set()
+            worker.join(timeout=5)
 
 
 app = FastAPI(title="Eagle Vault Viewer", description="Read-only viewer for Eagle library on NAS", lifespan=lifespan)

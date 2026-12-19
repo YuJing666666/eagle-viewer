@@ -919,6 +919,9 @@
     const dims = (it.width && it.height) ? it.width + '×' + it.height + ' · ' : '';
     const sz = fmtSize(it.size);
     pvMeta.textContent = dims + (it.ext || '').toUpperCase() + (sz ? ' · ' + sz : '');
+    const convert = document.getElementById('pvConvert');
+    convert.hidden = !window.exportSelection || !/^(jpe?g|png|webp|gif)$/i.test(it.ext);
+    convert.onclick = () => window.exportSelection([it.id]);
     pvDownload.href = '/api/items/' + it.id + '/file?download=true';
     pvOriginal.style.display = image ? '' : 'none';
     pvOriginal.disabled = false;

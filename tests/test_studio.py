@@ -589,3 +589,46 @@ def test_semantic_index_incremental(library, monkeypatch):
     assert index.state["ready"] == 1
     index.build(studio.ROOT, studio.BACKUP)
     assert index.state["status"] == "done" and index.state["ready"] == 1
+
+
+def test_quick_export(library):
+    import zipfile
+    from app.api.transfer import export
+
+    key = studio.dispatch("add", library)["id"]
+    jpg = export(studio.ROOT, dict(ids=[key], format="jpg", edge=32))
+    with Image.open(io.BytesIO(jpg.body)) as photo:
+        assert photo.size == (32, 20) and photo.format == "JPEG"
+    archive = export(studio.ROOT, dict(ids=[key, key], format="original"))
+    with zipfile.ZipFile(io.BytesIO(archive.body)) as z:
+        assert len(set(z.namelist())) == 2
+        assert z.read(z.namelist()[0]) == base64.b64decode(library["image"])
+    for invalid in [dict(ids=[], format="png"), dict(ids=[key], format="webp", edge=-1),
+                    dict(ids=[key]*51, format="jpg")]:
+        with pytest.raises(ValueError):
+            export(studio.ROOT, invalid)
+
+
+def test_inbox_stability_and_restart(library, monkeypatch):
+    from app.api.transfer import Inbox
+
+    monkeypatch.delenv("EAGLE_INBOX", raising=False)
+    studio.BACKUP.mkdir(exist_ok=True)
+    box = Inbox(studio.ROOT, studio.BACKUP)
+    assert not box.control({})["enabled"]
+    box.control({"enabled": True})
+    image = box.folder / "sample.png"
+    image.write_bytes(b"partial")
+    (box.folder / "link.png").symlink_to(image)
+    box.scan()
+    image.write_bytes(base64.b64decode(library["image"]))
+    box.scan()
+    assert box.status["pending"] == 1
+    box.scan()
+    assert box.status["processed"] == 1 and image.exists()
+    assert studio.dispatch("search", {})["total"] == 1
+    restarted = Inbox(studio.ROOT, studio.BACKUP)
+    restarted.scan()
+    assert restarted.status == dict(processed=1, pending=0, failed=0)
+    restarted.control({"enabled": False})
+    assert not restarted.control({})["enabled"]

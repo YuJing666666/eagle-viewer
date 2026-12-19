@@ -15,7 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from app.config import VAULT_ROOT, VAULT_ROOTS, VAULTS_DIR, VIEWER_PASSWORD, VIEWER_SECRET_KEY, VIEWER_API_TOKEN
 from app.vault import writer, parser
-from app.api import vision, review, organize, discovery, curation, visual, semantic
+from app.api import transfer, vision, review, organize, discovery, curation, visual, semantic
 
 router = APIRouter()
 ROOT = Path(VAULT_ROOT).resolve()
@@ -23,6 +23,9 @@ BACKUP = Path(os.environ.get("EAGLE_JOURNAL", "/journal"))
 ENABLED = (
     os.getenv("EAGLE_WRITE") == "1" and bool(VIEWER_PASSWORD and VIEWER_SECRET_KEY) and not (VAULT_ROOTS or VAULTS_DIR)
 )
+
+
+inbox = transfer.Inbox(ROOT, BACKUP)
 
 
 class Input(BaseModel):
@@ -167,6 +170,10 @@ async def studio(action: str, req: Request):
     if not _valid_origin(req):
         raise HTTPException(403)
     try:
+        if action == "inbox":
+            return await run_in_threadpool(inbox.control, await body(req))
+        if action == "export":
+            return await run_in_threadpool(transfer.export, ROOT, await body(req))
         if action == "semantic":
             return await run_in_threadpool(semantic.run, ROOT, BACKUP, await body(req))
         if action == "visual":
@@ -252,3 +259,19 @@ async def mcp(req: Request):
     else:
         return dict(**rpc, error={"code": -32601, "message": "Method not found"})
     return dict(**rpc, result=result)
+
+
+@router.get("/api/collector.zip")
+def collector(req: Request):
+    import io
+    import zipfile
+
+    if not ENABLED or not req.session.get("logged_in") or req.session.get("role") != "studio":
+        raise HTTPException(403)
+    directory = Path(__file__).resolve().parents[1] / "web" / "collector"
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        for name in ("manifest.json", "worker.js"):
+            archive.write(directory / name, name)
+    return Response(out.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": "attachment; filename=Eagle-Collector.zip"})

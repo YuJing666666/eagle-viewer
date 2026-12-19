@@ -235,6 +235,13 @@ window.studioToolMenu = {
     if (!info.features?.includes('studio')) return;
     window.studioToolMenu.add(open);
     document.body.append(dlg);
+    window.enableTransfers?.(send);
+    if (window.eagleCapture?.startsWith('https://') && window.eagleCapture.length<=2048) {
+      dlg.showModal();
+      switchMode('add');
+      $('[type=url]').value=window.eagleCapture;
+      msg('确认图片地址后保存');
+    }
     window.desktopStudio?.({send,encode});
     window.galleryTools.enable(send);
   }).catch(()=>{});

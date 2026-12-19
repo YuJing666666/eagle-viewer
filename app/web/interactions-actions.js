@@ -83,10 +83,17 @@ function openDesktopContextMenu(item, x, y, sourceEl, options) {
     (canCopyImage(item.ext) ? '<button type="button" role="menuitem" data-context-action="copy">' + iconCopy() + '<span>复制图片</span></button>' : '') +
     '<button type="button" role="menuitem" data-context-action="copy-link">' + iconExternalLink() + '<span>复制链接</span></button>' +
     '<button type="button" role="menuitem" data-context-action="download">' + iconDownload() + '<span>下载文件</span></button>';
+  const exportIds = !inPreview && state.selectedIds.has(item.id) ? [...state.selectedIds] : [item.id];
+  if (window.exportSelection && /^(jpe?g|png|webp|gif)$/i.test(item.ext)) {
+    menu.insertAdjacentHTML('beforeend','<button type="button" role="menuitem" data-context-action="convert">'+iconSliders()+'<span>调整尺寸与格式…</span></button>');
+  }
   if (!inPreview) window.extendGalleryMenu?.(menu, item);
   document.body.appendChild(menu);
   if (sourceEl) sourceEl.classList.add('context-active');
   updateDesktopContextMenuState(menu, item);
+  if (window.exportSelection && exportIds.length>1) {
+    menu.querySelector('[data-context-action="download"] span').textContent='下载原件 ZIP · '+exportIds.length;
+  }
 
   var rect = menu.getBoundingClientRect();
   var left = Math.min(Math.max(8, x), window.innerWidth - rect.width - 8);
@@ -99,6 +106,10 @@ function openDesktopContextMenu(item, x, y, sourceEl, options) {
     var actionEl = e.target.closest('[data-context-action]');
     if (!actionEl) return;
     var action = actionEl.dataset.contextAction;
+    if (window.exportSelection && (action==='convert' || (action==='download' && exportIds.length>1))) {
+      closeDesktopContextMenu();
+      return window.exportSelection(exportIds,action==='download');
+    }
     if (action === 'close-preview') {
       closeDesktopContextMenu();
       var pv = document.querySelector('.preview-overlay');
@@ -165,6 +176,10 @@ function openQuickActionSheet(item) {
         '</section>' +
       '</div>' +
     '</div>';
+  if (window.exportSelection && /^(jpe?g|png|webp|gif)$/i.test(item.ext)) {
+    sheet.querySelector('[data-quick-action="download"]').insertAdjacentHTML('afterend',
+      '<button type="button" data-quick-action="convert">'+iconSliders()+'<span>尺寸与格式</span></button>');
+  }
   document.body.appendChild(sheet);
   document.body.classList.add('quick-actions-open');
   updateQuickActionSheetState(sheet, item);
@@ -235,6 +250,10 @@ function openQuickActionSheet(item) {
     var actionEl = e.target.closest('[data-quick-action]');
     if (!actionEl) return;
     var action = actionEl.dataset.quickAction;
+    if (action === 'convert') {
+      closeQuickActionSheet();
+      return window.exportSelection([item.id]);
+    }
     if (action === 'close') {
       closeQuickActionSheet();
     } else if (action === 'preview') {

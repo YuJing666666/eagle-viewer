@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "version": "1.0.0",
+  "name": "Eagle Studio 采集",
+  "permissions": ["contextMenus", "activeTab", "storage"],
+  "action": {"default_title": "在 Eagle 页面点击绑定"},
+  "background": {"service_worker": "worker.js"}
+}

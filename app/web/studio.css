@@ -2142,3 +2142,18 @@ body.studio-enabled .mobile-search-modes {
 .preview-overlay .preview-mobile-actions {
   display: none !important;
 }
+
+.ev-transfer {width:min(370px,92vw);color:var(--rv-ink);background:var(--rv-bg);border:1px solid var(--rv-rule);border-radius:14px}
+.ev-transfer h3 {margin:3px 0 18px;font-size:16px}
+.ev-transfer label {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.ev-transfer :is(select,input,button,a) {background:var(--fill);color:inherit;border:none;border-radius:8px;padding:9px 12px;font:inherit;text-decoration:none}
+.ev-transfer :is(select,input) {width:155px;box-sizing:border-box}
+.ev-transfer :is(button,a) {cursor:pointer}
+.ev-transfer small,.ev-transfer output {display:block;margin:10px 0;line-height:1.6;font-size:12px;overflow-wrap:anywhere}
+.ev-transfer output:empty {display:none}
+.ev-transfer form button {width:100%;min-height:42px}
+.ev-transfer button:disabled {opacity:.6}
+.ev-transfer label+small+output+label {border-top:1px solid var(--rv-rule);padding-top:16px}
+#pvConvert {float:right;background:var(--fill);color:var(--rv-ink);border:none;padding:6px 10px;border-radius:8px;font-size:12px}
+.ev-transfer :is(button,a):hover {background:var(--fill-hover)}
+.ev-transfer form button {background:var(--fill-strong)}

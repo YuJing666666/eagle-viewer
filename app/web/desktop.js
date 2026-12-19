@@ -34,19 +34,20 @@
     if (selected.length || state.selectedIds.size) return selected;
     return state.currentItems.filter(i => i.id === state.lastFocusedItemId).map(i => i.id);
   }
-  async function batch(list, run, label) {
+  async function batch(list, run, label, ignored=0) {
     if (busy) return showToast('正在保存，请稍候');
     busy = true;
     let saved = 0, skipped = 0, failed = 0, error = '';
     const view = location.hash;
     try {
       for (const entry of list) {
+        if (label==='已导入' && list.length>1) showToast('导入中 · '+(saved+skipped+failed+1)+' / '+list.length);
         try {
           if (await run(entry)) saved++;
           else skipped++;
         } catch (e) { failed++; error = e.message; }
       }
-      showToast(label+' '+saved+' 项'+(skipped?' · 已存在 '+skipped:'')+(failed?' · 失败 '+failed+' 项，'+error:''));
+      showToast(label+' '+saved+' 项'+(ignored?' · 不支持 '+ignored+' 项':'')+(skipped?' · 已存在 '+skipped:'')+(failed?' · 失败 '+failed+' 项，'+error:''));
       if (!saved) return;
       await Promise.all([fetchTags(), fetchTree()]);
       render.renderSidebar();
@@ -505,14 +506,15 @@
   }
   for (const type of ['pointerup','pointercancel','blur']) window.addEventListener(type,finishBox);
   function importImages(files, folder) {
-    const images = [...files].filter(f=>f.type.startsWith('image/'));
-    if (!images.length) return showToast('请拖入图片文件');
+    const images = [...files].filter(f=>/^image\/(png|jpeg|gif|webp)$/i.test(f.type) ||
+      (!f.type && /\.(jpe?g|png|webp|gif)$/i.test(f.name)));
+    if (!images.length) return showToast('支持 JPG、PNG、WebP 和 GIF');
     if (!studio) return showToast('当前入口只读');
     batch(images,async file=>{
       const result = await studio.send('add',{name:file.name.replace(/\.[^.]+$/,'') || 'Image',
         image:await studio.encode(file),folders:folder?[folder]:[]});
       return !result.duplicate;
-    },'已导入');
+    },'已导入',files.length-images.length);
   }
   document.addEventListener('paste', e => {
     if (blocked() || e.target.closest(editable) || !e.clipboardData.files.length) return;
@@ -524,6 +526,7 @@
     if (!node) return;
     const itemId = node.dataset.itemId;
     const item = state.currentItems.find(i => i.id === itemId);
+    e.dataTransfer.setData('application/x-eagle-item',itemId);
     if (studio) {
       drag = {ids:targets(itemId),source:currentFolder()};
       e.dataTransfer.setData('application/x-eagle-selection',String(drag.ids.length));
@@ -539,6 +542,15 @@
       const mime = mimeMap[ext] || 'application/octet-stream';
       const safeName = (String(item.name || item.id).replace(/[\\/:*?"<>|]/g, '_').trim() || item.id) + (ext ? '.' + ext : '');
       const fileUrl = new URL(API + '/api/items/' + encodeURIComponent(item.id) + '/file?download=1', location.href).href;
+      if (isImageExt(ext)) {
+        const original = new URL(fileUrl);
+        original.search = '';
+        const image = document.createElement('img');
+        image.src = original.href;
+        image.alt = safeName;
+        e.dataTransfer.setData('text/uri-list',original.href);
+        e.dataTransfer.setData('text/html',image.outerHTML);
+      }
       try { e.dataTransfer.setData('DownloadURL', mime + ':' + safeName + ':' + fileUrl); } catch {}
     }
     e.dataTransfer.effectAllowed = 'copyMove';
@@ -567,6 +579,9 @@
       return showToast('此文件夹已锁定');
     }
     const url = e.dataTransfer.getData('text/uri-list').split(/\r?\n/).find(v=>v.startsWith('https://'));
+    if (!drag && e.dataTransfer.types.includes('application/x-eagle-item')) {
+      e.preventDefault(); clearDrop(); return;
+    }
     if (!drag && !e.dataTransfer.files.length && !url) return;
     e.preventDefault();
     clearDrop();
