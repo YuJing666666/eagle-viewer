@@ -11,9 +11,9 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import numpy as np
-import onnxruntime as ort
+
 from PIL import Image, ImageOps
-from tokenizers import BertWordPieceTokenizer
+
 
 ASSETS = Path(os.getenv("CLIP_MODELS", "/assets"))
 CACHE = Path(os.getenv("CLIP_CACHE", "/cache"))
@@ -23,6 +23,8 @@ STD = np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
 
 
 def session(name):
+    import onnxruntime as ort
+
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 2
     opts.inter_op_num_threads = 1
@@ -39,7 +41,11 @@ def pixels(data):
         rgb = Image.new("RGB", rgba.size, "white")
         rgb.paste(rgba, mask=rgba.getchannel("A"))
         frame = rgb.resize((224, 224), Image.Resampling.BICUBIC)
-        return ((np.asarray(frame, dtype=np.float32) / 255 - MEAN) / STD).transpose(2, 0, 1)
+        return np.asarray(frame)
+
+
+def preprocess(frame):
+    return ((np.asarray(frame, dtype=np.float32) / 255 - MEAN) / STD).transpose(2, 0, 1)
 
 
 def normalized(matrix):
@@ -49,15 +55,14 @@ def normalized(matrix):
     return matrix / norms
 
 
-class Engine:
+class Encoder:
     def __init__(self):
+        from tokenizers import BertWordPieceTokenizer
+
         self.text = session("text.onnx")
         self.visual = session("visual.onnx")
         self.tokenizer = BertWordPieceTokenizer(str(ASSETS / "vocab.txt"), lowercase=True)
         self.tokenizer.enable_truncation(max_length=52)
-        self.db = sqlite3.connect(CACHE / "cnclip-b16-v1.sqlite")
-        self.db.execute("CREATE TABLE IF NOT EXISTS vectors (id TEXT PRIMARY KEY, stamp TEXT, vector BLOB)")
-        self.rows = {k: (s, np.frombuffer(v, dtype=np.float32)) for k, s, v in self.db.execute("SELECT * FROM vectors")}
 
     def encode_text(self, text):
         ids = np.array([self.tokenizer.encode(text).ids], dtype=np.int64)
@@ -65,7 +70,54 @@ class Engine:
         return normalized(self.text.run(None, inputs)[0])[0]
 
     def images(self, frames):
-        return normalized(self.visual.run(None, {"pixel_values": np.stack(frames)})[0])
+        return normalized(self.visual.run(None, {"pixel_values": np.stack([preprocess(f) for f in frames])})[0])
+
+
+class RemoteEncoder:
+    """Use a private Tailscale peer. No item IDs, stamps or library paths leave the NAS."""
+
+    def request(self, path, data, count):
+        import http.client
+        import time
+
+        for attempt in range(3):
+            peer = os.environ["CLIP_PEER"]
+            proxy = os.getenv("CLIP_PROXY")
+            conn = http.client.HTTPConnection(proxy or peer, timeout=24)
+            if proxy:
+                host, port = peer.split(":")
+                conn.set_tunnel(host, int(port))
+            try:
+                conn.request("POST", path, data)
+                response = conn.getresponse()
+                if response.status != 200:
+                    raise OSError("encoder unavailable")
+                vectors = np.frombuffer(response.read(count * 2048 + 1), dtype="<f4").reshape(count, 512)
+                if not np.isfinite(vectors).all():
+                    raise ValueError("invalid vectors")
+                return vectors
+            except (OSError, http.client.HTTPException):
+                if attempt == 2:
+                    raise
+                time.sleep(attempt + 1)
+            finally:
+                conn.close()
+
+    def encode_text(self, text):
+        return self.request("/text", text.encode(), 1)[0]
+
+    def images(self, frames):
+        import zlib
+
+        return self.request("/frames", zlib.compress(np.stack(frames).tobytes(), 1), len(frames))
+
+
+class Engine:
+    def __init__(self):
+        self.encoder = RemoteEncoder() if os.getenv("CLIP_PEER") else Encoder()
+        self.db = sqlite3.connect(CACHE / "cnclip-b16-v1.sqlite")
+        self.db.execute("CREATE TABLE IF NOT EXISTS vectors (id TEXT PRIMARY KEY, stamp TEXT, vector BLOB)")
+        self.rows = {k: (s, np.frombuffer(v, dtype=np.float32)) for k, s, v in self.db.execute("SELECT * FROM vectors")}
 
     def insert(self, entries):
         accepted = []
@@ -77,7 +129,7 @@ class Engine:
                 continue
             accepted.append((key, version))
         if frames:
-            vectors = self.images(frames)
+            vectors = self.encoder.images(frames)
             with self.db:
                 self.db.executemany(
                     "INSERT OR REPLACE INTO vectors VALUES (?,?,?)",
@@ -98,9 +150,9 @@ class Engine:
         if op != "query":
             raise ValueError("op")
         text = payload.get("text")
-        vector = self.encode_text(text) if text else None
+        vector = self.encoder.encode_text(text) if text else None
         if payload.get("image"):
-            image = self.images([pixels(payload["image"])])[0]
+            image = self.encoder.images([pixels(payload["image"])])[0]
             vector = image if vector is None else normalized(image * 0.7 + vector * 0.3)
         if vector is None:
             raise ValueError("empty query")
@@ -136,8 +188,10 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     CACHE.mkdir(parents=True, exist_ok=True)
     engine = Engine()
-    SOCKET.unlink(missing_ok=True)
-    with socketserver.UnixStreamServer(str(SOCKET), Handler) as server:
-        SOCKET.chmod(0o600)
+    pending = SOCKET.with_suffix(".pending")
+    pending.unlink(missing_ok=True)
+    with socketserver.UnixStreamServer(str(pending), Handler) as server:
+        pending.chmod(0o600)
+        pending.replace(SOCKET)
         logging.info("Chinese-CLIP ready: %d", len(engine.rows))
         server.serve_forever()

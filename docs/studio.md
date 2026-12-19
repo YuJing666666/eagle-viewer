@@ -114,3 +114,17 @@ Studio V2 延续单库写入。配置环境变量 EAGLE_VISION_BASE_URL（兼容
 - 库内向量由独立的 [Chinese-CLIP 服务](../services/semantic/README.md) 生成。点击读取 Magpie 模型后，选择支持图片的模型，再点击分析参考图，可将模型返回的标签补入搜索描述。不会自动将标签写回素材。
 - 登录会话使用 POST /api/studio/semantic。MCP 新增 eagle_semantic_status 和 eagle_semantic_search，后者使用 query 字段，最多返回 20 条。需重新发现工具。公网只读站没有这些接口。
 - 桌面媒体状态固定于预览中心。手机缩略图与原图加载提示居中显示在媒体区域，不改动底部按钮宽度。横屏压缩信息栏，保留文件名和操作按钮。
+
+### 分离语义推理和向量存储
+
+默认 worker.py 继续在本机加载模型。分离部署时，推理机运行 services/semantic/encoder.py，
+设置 CLIP_BIND 为本机 Tailscale IPv4，CLIP_CLIENT 为唯一允许的 NAS Tailscale IPv4。
+使用主机网络，仅监听该私网地址的 TCP 18428，禁止公网转发。端点依赖 Tailscale 的身份和加密，
+没有独立的 HTTP 鉴权。模型目录由 CLIP_MODELS 指定，使用原版 ONNX 和词表，tokenizers 固定为 0.21.4。
+
+NAS 上的 worker.py 设置 CLIP_PEER 为推理机的 Tailscale IPv4 加端口。
+若 NAS 使用 Tailscale 用户态网络，CLIP_PROXY 指定受信任的本机 HTTP CONNECT 代理地址和端口。
+只发送 224×224 RGB 像素或查询文字，返回 512 维向量。SQLite、素材 ID、版本过滤和排序留在 NAS。
+切换前备份 SQLite，并验证图像和文字编码。新进程以原子替换方式接管 clip.sock，旧进程应停止，
+避免两个写入方同时运行。回退时停止远程模式的 worker，再用同一缓存目录启动本机模式。
+若网络中断导致索引任务失败，恢复连接后点击「更新向量」续建。普通浏览不依赖远端模型。
