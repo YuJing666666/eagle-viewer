@@ -1,6 +1,7 @@
 """Shared advanced search and Eagle smart folder rule editing."""
 
 import random
+import re
 import time
 from typing import Literal
 
@@ -37,13 +38,21 @@ class Query(BaseModel):
     conditions: list[Group] = Field(default_factory=list, max_length=8)
 
 
-def validate(groups):
+def validate(groups, native=False):
     writer.check(groups, "请添加条件")
     for group in groups:
         for r in group.rules:
             field, method = r.property, r.method
             allowed = {"equal", "notEqual"}
-            if field in NUMERIC:
+            if field == "color" and not native:
+                writer.check(
+                    method in ("equal", "notEqual")
+                    and isinstance(r.value, str)
+                    and re.fullmatch("#[a-fA-F0-9]{6}", r.value),
+                    "请选择颜色",
+                )
+                continue
+            if field in NUMERIC or (field == "ratio" and not native):
                 allowed.update(("greater", "less", "greaterOrEqual", "lessOrEqual"))
                 writer.check(0 <= float(r.value if not isinstance(r.value, list) else -1) <= 10**16, "无效数值")
             else:
@@ -75,7 +84,7 @@ def smart(root, backup, p):
             entries = []
             for node in by_id.values():
                 try:
-                    conditions = validate([Group.model_validate(g) for g in node.get("conditions") or []])
+                    conditions = validate([Group.model_validate(g) for g in node.get("conditions") or []], native=True)
                 except (ValidationError, ValueError, TypeError):
                     conditions = None
                 entries.append(dict(id=node["id"], name=node["name"], conditions=conditions))
@@ -101,10 +110,39 @@ def smart(root, backup, p):
         else:
             validate([Group.model_validate(g) for g in node["conditions"]])
         now = int(time.time() * 1000)
-        node.update(name=p.name.strip(), conditions=validate(p.conditions), modificationTime=now)
+        node.update(name=p.name.strip(), conditions=validate(p.conditions, native=True), modificationTime=now)
         meta["modificationTime"] = now
         writer.commit(root, backup, {"metadata.json": meta})
         return dict(id=node["id"])
+
+
+def matches(item, groups):
+    def rule(r):
+        prop = r["property"]
+        if prop == "ratio":
+            if not item.width or not item.height:
+                return False
+            ratio = round(item.width / item.height, 4)
+            value = round(float(r["value"]), 4)
+            return {
+                "equal": ratio == value,
+                "notEqual": ratio != value,
+                "greater": ratio > value,
+                "greaterOrEqual": ratio >= value,
+                "less": ratio < value,
+                "lessOrEqual": ratio <= value,
+            }[r["method"]]
+        if prop == "color":
+            target = bytes.fromhex(r["value"][1:])
+            near = any(sum((a - b) ** 2 for a, b in zip(rgb, target)) <= 90**2 for rgb in item.colors or [])
+            return near == (r["method"] == "equal")
+        return parser._eval_smart_rule(item, r)
+
+    for group in groups:
+        aggregate = all if group["match"] == "AND" else any
+        if aggregate(rule(r) for r in group["rules"]) != (group["boolean"] == "TRUE"):
+            return False
+    return True
 
 
 def run(root, backup, data):
@@ -117,7 +155,7 @@ def run(root, backup, data):
     items = parser.get_all_items()
     if p.conditions or p.op == "search":
         conditions = validate(p.conditions)
-        items = [i for i in items if parser._match_smart_conditions(i, conditions)]
+        items = [i for i in items if matches(i, conditions)]
     if p.op == "random":
         random.Random(p.seed).shuffle(items)
     return dict(total=len(items), items=[parser.item_to_dict(i) for i in items[p.offset : p.offset + 60]])

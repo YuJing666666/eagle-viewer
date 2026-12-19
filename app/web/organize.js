@@ -206,7 +206,8 @@
         if (token===generation) properties(rows.items[0],body);
       } catch(e) {message.textContent=e.message;}
     });
-    bar.append(count,details);
+    bar.append(count,details,btn('跨库',()=>window.libraryTransfer.copy(ids())),btn('评分',()=>window.tagDesk.rate(ids())));
+    if(window.tagDesk.canUndo()) bar.append(btn('撤销',window.tagDesk.undo));
     for (const op of ['tags','folder','rename','trash']) bar.append(btn(({tags:'标签',trash:'回收站'})[op]||names[op],()=>edit(op)));
     bar.append(done);
     document.body.append(bar);
@@ -524,6 +525,10 @@
   }
   function enable(sender) {
     send=sender;
+    const ctx={el,btn,input,open,body,foot,message,send,dialog,mobile,ids,current:t=>t===generation&&dialog.open};
+    window.tagDesk.init(ctx);
+    window.libraryTransfer.init(ctx);
+    if (!mobile) window.libraryWorkspace.quick(ctx);
     shortcut('duplicates','重复图片','▧');
     shortcut('smart','智能文件夹规则','⚙');
     shortcut('search','高级筛选','▽');
@@ -540,13 +545,15 @@
     const actions=document.querySelector('.batch-actions');
     const more=btn('更多…',()=>{
       open('整理 '+ids().length+' 项');
+      body.append(btn('评分 0–5',()=>window.tagDesk.rate(ids())),btn('复制到其他资源库',()=>window.libraryTransfer.copy(ids())));
+      if(window.tagDesk.canUndo()) body.append(btn('撤销上次评分或合并',window.tagDesk.undo));
       for (const op of ['tags','rename','trash']) body.append(btn(names[op],()=>edit(op)));
     },'batch-control');
     actions.append(more);
     window.addEventListener('keydown',e=>{
       if (!['F2','Delete'].includes(e.key) || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
           e.target.closest('input,textarea,select,[contenteditable=true]') ||
-          document.querySelector('dialog[open],.compare-overlay,.preview-overlay,#prefsModal:not([hidden]),.quick-action-overlay,.item-context-menu') ||
+          document.querySelector('dialog[open],.compare-overlay,.preview-overlay,#prefsModal:not([hidden]),.quick-action-overlay,.item-context-menu:not([hidden])') ||
           !ids().length) return;
       e.preventDefault();
       e.stopPropagation();

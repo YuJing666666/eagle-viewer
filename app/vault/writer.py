@@ -210,7 +210,12 @@ def execute(root, backup, action, data, raw=None):
             ext, (w, h), thumb, colors = image_parts(raw)
             digest = hashlib.sha256(raw).hexdigest()
             for v in parser.get_all_items():
-                if v.size == len(raw) and hashlib.sha256(Path(v.main_file_path).read_bytes()).hexdigest() == digest:
+                if not v.main_file_path or (v.size and v.size != len(raw)):
+                    continue
+                path = Path(v.main_file_path)
+                if not path.is_file() or path.stat().st_size != len(raw) or path.resolve() != path:
+                    continue
+                if hashlib.sha256(path.read_bytes()).hexdigest() == digest:
                     return dict(duplicate=True, **summary(v))
             name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", data["name"]).strip(" .")[:64] or "Image"
             # Older readers reserve filenames containing "thumbnail" for previews.

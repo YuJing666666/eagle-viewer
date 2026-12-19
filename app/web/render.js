@@ -275,7 +275,7 @@ function renderTagManagerGroups() {
   var filtered = allTags.filter(function(t) {
     if (tagManagerScope === 'pinned' && !pins.has(t.name)) return false;
     if (tagManagerScope === 'popular' && (t.count || 0) < 10) return false;
-    if (q && String(t.name || '').toLowerCase().indexOf(q) < 0) return false;
+    if (!window.tagDesk.matches(t.name,q)) return false;
     return true;
   });
   var groups = {};
@@ -319,6 +319,7 @@ function renderTagManagerGroups() {
   html += '</div>';
   wrap.innerHTML = html;
 
+  window.tagDesk.decorate(wrap);
   wrap.querySelectorAll('.org-pin').forEach(function(pin) {
     pin.onclick = function() {
       var tag = pin.nextElementSibling.dataset.tmTag;
@@ -372,6 +373,7 @@ function renderTagManager() {
       renderTagManagerGroups();
     };
   });
+  window.tagDesk.mount(body.querySelector('.tm-tabs'));
   var searchEl = document.getElementById('tmSearchInput');
   if (searchEl) {
     searchEl.oninput = function() {

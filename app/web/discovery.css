@@ -29,3 +29,19 @@ body:has(.ds-page) .sidebar-item.active:not(.ds-active) {background:transparent!
   .ds-rule input {flex-basis:65px}
   .ds-page fieldset {padding:6px}
 }
+.quick-links {margin:5px 0 8px}
+.quick-links .ds-row {justify-content:space-between;flex-wrap:nowrap;padding:0 5px;gap:2px}
+.quick-links .ds-row:first-child {font-size:12px;opacity:.75;margin:5px 0}
+.quick-links button {border:0;background:none;color:inherit;cursor:pointer;padding:4px 6px;border-radius:5px}
+.quick-links button:hover {background:#8883}
+.quick-links .sidebar-item {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;text-align:left;flex:1;min-width:0}
+.quick-links .sidebar-item+button {opacity:0}
+.quick-links .ds-row:hover button,.quick-links button:focus-visible {opacity:1}
+.tm-tabs {flex-wrap:wrap}
+.tm-tabs select,.org select {font:inherit;color:inherit;background:#8882;border:1px solid #8884;border-radius:6px;padding:6px;max-width:100%}
+.tm-tabs option,.org option {background:Canvas;color:CanvasText}
+.change-review>div {padding:9px 0;border-bottom:1px solid #8883;overflow-wrap:anywhere}
+.change-review span {display:block;margin-top:4px;opacity:.75}
+.ds-page [hidden] {display:none!important}
+.ds-page input[type=color] {flex:0 0 40px}
+@media(pointer:coarse) {.quick-links .sidebar-item+button {opacity:.8}}

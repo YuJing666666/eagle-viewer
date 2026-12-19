@@ -400,3 +400,47 @@ def test_duplicate_scan_compares_contents(library, monkeypatch):
     assert [i["id"] for i in result["items"]] == ["A", "C"]
     items.pop(0)
     assert duplicates.scan(studio.ROOT, "status", 0)["groups"] == 0
+
+
+def test_batch_preview_merge_and_guarded_undo(library):
+    from app.api import curation
+
+    def run(**payload):
+        return curation.run(studio.ROOT, studio.BACKUP, payload)
+
+    key = studio.dispatch("add", dict(**library, tags=["Old", "Keep", "New"]))["id"]
+    merge = dict(op="merge", source="Old", target="New")
+    preview = run(**merge)
+    assert parser.get_item(key).tags == ["Old", "Keep", "New"]
+    result = run(**merge, revision=preview["revision"])
+    assert parser.get_item(key).tags == ["New", "Keep"]
+    run(op="undo", revision=result["token"])
+    assert parser.get_item(key).tags == ["Old", "Keep", "New"]
+    rating = dict(op="rate", ids=[key], star=4)
+    result = run(**rating, revision=run(**rating)["revision"])
+    assert parser.get_item(key).star == 4
+    studio.dispatch("edit", dict(id=key, annotation="later"))
+    with pytest.raises(ValueError):
+        run(op="undo", revision=result["token"])
+
+
+def test_combination_ratio_and_palette(library):
+    from app.api import discovery
+
+    studio.dispatch("add", library)
+    rules = [dict(property="color", method="equal", value="#99aa33"), dict(property="ratio", method="equal", value=1.6)]
+    payload = dict(op="search", conditions=[dict(match="AND", rules=rules)])
+    assert discovery.run(studio.ROOT, studio.BACKUP, payload)["total"] == 1
+    rules[1]["value"] = 2
+    assert discovery.run(studio.ROOT, studio.BACKUP, payload)["total"] == 0
+
+
+def test_import_without_legacy_size_does_not_duplicate(library):
+    key = studio.dispatch("add", library)["id"]
+    path = studio.ROOT / "images" / (key + ".info") / "metadata.json"
+    record = json.loads(path.read_text())
+    record.pop("size")
+    path.write_text(json.dumps(record))
+    parser.load_vault()
+    assert studio.dispatch("add", library)["duplicate"]
+    assert len(parser.get_all_items()) == 1

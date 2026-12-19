@@ -15,7 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from app.config import VAULT_ROOT, VAULT_ROOTS, VAULTS_DIR, VIEWER_PASSWORD, VIEWER_SECRET_KEY, VIEWER_API_TOKEN
 from app.vault import writer, parser
-from app.api import vision, review, organize, discovery
+from app.api import vision, review, organize, discovery, curation
 
 router = APIRouter()
 ROOT = Path(VAULT_ROOT).resolve()
@@ -132,6 +132,8 @@ async def studio(action: str, req: Request):
     if req.headers.get("origin") and req.headers["origin"] != str(req.base_url).rstrip("/"):
         raise HTTPException(403)
     try:
+        if action == "curate":
+            return await run_in_threadpool(curation.run, ROOT, BACKUP, await body(req))
         if action == "discover":
             return await run_in_threadpool(discovery.run, ROOT, BACKUP, await body(req))
         if action == "organize":

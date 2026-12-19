@@ -1,8 +1,8 @@
 // The editor produces the same condition groups as the native library parser.
 window.mountRuleEditor = async function(host, ui, run, report) {
   const {el,btn,input,send}=ui;
-  const text={name:'名称',tags:'标签',type:'格式',url:'来源',annotation:'备注',folders:'文件夹',ext:'扩展名'};
-  const numeric={width:'宽度 px',height:'高度 px',star:'评分',size:'大小 B',duration:'时长 s',mtime:'修改时间 ms',btime:'创建时间 ms'};
+  const text={name:'名称',tags:'标签',type:'格式',url:'来源',annotation:'备注',folders:'文件夹',ext:'扩展名',color:'颜色'};
+  const numeric={width:'宽度 px',height:'高度 px',star:'评分',size:'大小 B',duration:'时长 s',mtime:'修改日期',btime:'创建日期',ratio:'宽高比'};
   const equal={equal:'等于',notEqual:'不等于'};
   const stringOps={...equal,contain:'包含',notContain:'不包含',empty:'为空',notEmpty:'非空'};
   const numberOps={...equal,greater:'大于',less:'小于',greaterOrEqual:'至少',lessOrEqual:'至多'};
@@ -29,8 +29,18 @@ window.mountRuleEditor = async function(host, ui, run, report) {
       let operator;
       function update(method) {
         const number=Object.hasOwn(numeric,field.value);
-        value.type=number?'number':'text';
-        const next=select(number?numberOps:stringOps,method,'运算符');
+        const date=['mtime','btime'].includes(field.value) && ['greaterOrEqual','lessOrEqual'].includes(method);
+        const tint=field.value==='color';
+        const raw=value.value;
+        value.type=date?'date':tint?'color':number?'number':'text';
+        if(date && raw && Number.isFinite(Number(raw))) {
+          const d=new Date(Number(raw));
+          value.value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+        }
+        if(tint) value.value=raw||'#cc4949';
+        value.placeholder=field.value==='ratio'?'宽 ÷ 高，如 1.5':'条件值';
+        value.step='any';
+        const next=select(tint?{equal:'接近',notEqual:'不接近'}:date?{greaterOrEqual:'自该日起',lessOrEqual:'截至该日'}:number?numberOps:stringOps,method,'运算符');
         operator?.replaceWith(next);
         operator=next;
         operator.onchange=()=>{
@@ -41,11 +51,21 @@ window.mountRuleEditor = async function(host, ui, run, report) {
         operator.onchange();
       }
       update(rule.method);
-      field.onchange=()=>{value.value='';folder.selectedIndex=0;update('equal');};
+      const originalDay=value.value;
+      field.onchange=()=>{value.value='';folder.selectedIndex=0;update(['mtime','btime'].includes(field.value)?'greaterOrEqual':'equal');};
       row.read=()=>{
         let v=!folder.hidden?folder.value:value.hidden?'':value.value.trim();
         if (!value.hidden && !v) throw Error('请填写所有条件');
-        if (value.type==='number') v=Number(v);
+        if (value.type==='date') {
+          if (field.value===rule.property && operator.value===rule.method && v===originalDay) {
+            return {...rule};
+          }
+          const start=new Date(v+'T00:00:00');
+          if (['lessOrEqual','greater'].includes(operator.value)) {
+            start.setDate(start.getDate()+1);
+            v=start.getTime()-1;
+          } else v=start.getTime();
+        } else if (value.type==='number') v=Number(v);
         else if (['type','ext','tags','folders'].includes(field.value) && (Array.isArray(rule.value)||/[,，]/.test(v))) {
           v=v.split(/[,，]/).map(s=>s.trim()).filter(Boolean);
         }
@@ -87,6 +107,7 @@ window.mountRuleEditor = async function(host, ui, run, report) {
     try {
       const conditions=read();
       if(op!=='save') return run(op,conditions);
+      if(conditions.some(g=>g.rules.some(r=>['ratio','color'].includes(r.property)))) throw Error('颜色和宽高比请使用本机保存筛选');
       if (!name.value.trim()) throw Error('请填写智能文件夹名称');
       if (picker.value && !confirm('更新此智能文件夹的名称及规则？')) return;
       save.disabled=true;
@@ -98,5 +119,12 @@ window.mountRuleEditor = async function(host, ui, run, report) {
   controls.append(picker,name,save);
   const actions=el('div',null,'ds-row');
   actions.append(btn('＋ 条件组（且）',()=>addGroup()),btn('应用筛选',()=>apply('search'),'primary'),btn('随机浏览结果',()=>apply('random')));
-  host.append(controls,groups,actions);
+  const saved=window.libraryWorkspace.presets(el('select'),read,rules=>{
+    picker.value='';
+    name.value='';
+    groups.replaceChildren();
+    rules.forEach(addGroup);
+    run('search',rules);
+  },report,ui);
+  host.append(controls,saved,groups,actions);
 };
