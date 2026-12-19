@@ -16,7 +16,7 @@ function renderItemCard(item, container) {
   var card = document.createElement('div');
   card.className = 'card' + (state.selectedIds.has(item.id) ? ' selected' : '');
   card.dataset.itemId = item.id;
-  card.draggable = true;
+  card.draggable = !(item.hasThumbnail || isImageExt(item.ext));
   card.dataset.mediaKind = getViewMediaKind(item);
   var rawAspect = item.width && item.height ? Number(item.width) / Number(item.height) : (getViewMediaKind(item) === 'document' ? 0.78 : 1);
   var clampedAspect = Math.max(0.42, Math.min(2.5, rawAspect || 1));
@@ -39,6 +39,7 @@ function renderItemCard(item, container) {
 
   if (item.hasThumbnail || isImageExt(item.ext)) {
     var img = document.createElement('img');
+    img.draggable = true;
     img.loading = 'lazy';
     img.decoding = 'async';
     img.fetchPriority = 'low';

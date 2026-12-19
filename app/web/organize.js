@@ -149,7 +149,7 @@
       for (const row of rows) body.append(el('div',row.name+'.'+row.ext));
     }
   }
-  const names = {rename:'重命名',tags:'整理标签',folder:'分类',trash:'移至回收站'};
+  const names = {rename:'重命名',tags:'整理标签',folder:'分类',trash:'移入回收站'};
   async function edit(op, list=ids()) {
     const token = open(names[op]);
     if (!list.length || list.length>100) { message.textContent='请选择 1 至 100 项素材'; return; }
@@ -164,25 +164,22 @@
   }
   const browse = (op,reference)=>window.discovery.open(op,{reference,mobile,el,btn,input,historyIds,historyKey,send});
   function menu(menu, targets, itemId) {
-    const sep = menu.querySelector('.item-context-separator');
-    const find=btn('',()=>{closeDesktopContextMenu();browse('visual',itemId);});
-    find.append(el('span','以图搜图'));
-    sep.before(find);
-    const rateBtn=btn('',()=>{closeDesktopContextMenu();window.tagDesk.rate(targets());});
-    rateBtn.append(el('span','评分 0–5'),el('kbd','0–5'));
-    const xferBtn=btn('',()=>{closeDesktopContextMenu();window.libraryTransfer.copy(targets());});
-    xferBtn.append(el('span','复制到其他资源库'));
-    sep.before(rateBtn, xferBtn);
-    if (window.tagDesk.canUndo()) {
-      const undoBtn=btn('',()=>{closeDesktopContextMenu();window.tagDesk.undo();});
-      undoBtn.append(el('span','撤销上次评分或合并'));
-      sep.before(undoBtn);
-    }
-    for (const [op,key] of [['tags',''],['rename','F2'],['trash','Delete']]) {
-      const b=btn('',()=>{closeDesktopContextMenu();edit(op,targets());});
-      b.append(el('span',names[op]),el('kbd',key));
-      sep.before(b);
-    }
+    const seps = menu.querySelectorAll('.item-context-separator');
+    const sep = seps[seps.length - 1];
+    const visualSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.6"/></svg>';
+    const renameSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    const trashSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+    const find = btn('', () => { closeDesktopContextMenu(); browse('visual', itemId); });
+    find.innerHTML = visualSvg + '<span>以图搜图</span>';
+    const ren = btn('', () => { closeDesktopContextMenu(); edit('rename', targets()); });
+    ren.innerHTML = renameSvg + '<span>重命名</span><kbd>F2</kbd>';
+    sep.before(find, ren);
+
+    const dangerSep = document.createElement('div');
+    dangerSep.className = 'item-context-separator';
+    const trash = btn('', () => { closeDesktopContextMenu(); edit('trash', targets()); }, 'context-danger');
+    trash.innerHTML = trashSvg + '<span>移入回收站</span><kbd>Del</kbd>';
+    menu.append(dangerSep, trash);
   }
   function shortcut(op,label,symbol) {
     const b=btn('',()=>{

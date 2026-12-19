@@ -328,15 +328,6 @@
     e.stopPropagation();
   },true);
   window.extendGalleryMenu = (menu,item) => {
-    const search = document.createElement('input');
-    search.placeholder = '搜索…';
-    search.type = 'search';
-    search.oninput = () => menu.querySelectorAll('button').forEach(b=>b.hidden=!matches(b.textContent,search.value.toLowerCase()));
-    const line=document.createElement('label');
-    line.className='ev-menu-search';
-    line.innerHTML=iconSearch();
-    line.append(search);
-    menu.prepend(line);
     const sep = menu.querySelector('.item-context-separator');
     const selectedImages = getSelectedItems().filter(v => isImageExt(v.ext));
     if (selectedImages.length >= 2) {
@@ -345,16 +336,6 @@
       sep.before(cmp);
     }
     if (state.selectedIds.size > 0) {
-      const selAll = button('', () => {
-        closeDesktopContextMenu();
-        state.currentItems.forEach(i => state.selectedIds.add(i.id));
-        if (state.currentItems.length) state.lastSelectedId = state.currentItems[state.currentItems.length - 1].id;
-        updateBatchBar();
-        updateCheckboxesInView();
-      });
-      selAll.innerHTML = '<span>全选当前视图</span><kbd>Ctrl+A</kbd>';
-      const inv = button('', () => { closeDesktopContextMenu(); invertSelection(); });
-      inv.innerHTML = '<span>反选</span>';
       const clr = button('', () => {
         closeDesktopContextMenu();
         state.selectedIds.clear();
@@ -362,16 +343,19 @@
         updateBatchBar();
         updateCheckboxesInView();
       });
-      clr.innerHTML = '<span>取消选择</span><kbd>Esc</kbd>';
-      sep.before(selAll, inv, clr);
+      clr.innerHTML = iconClose() + '<span>取消选择</span><kbd>Esc</kbd>';
+      sep.before(clr);
     }
     if (studio) {
-      window.galleryTools.menu(menu,()=>targets(item.id),item.id);
+      const editSep = document.createElement('div');
+      editSep.className = 'item-context-separator';
+      sep.before(editSep);
       for (const [kind,name,key] of [['tag','快速打标','T'],['folder','添加至文件夹','F']]) {
         const b = button('',()=>{ closeDesktopContextMenu(); open(kind,targets(item.id)); });
         b.innerHTML = (kind==='tag'?iconTag():iconFolder())+'<span>'+name+'</span><kbd>'+key+'</kbd>';
         sep.before(b);
       }
+      window.galleryTools.menu(menu,()=>targets(item.id),item.id);
     }
   };
   window.desktopStudio = api => {
@@ -521,10 +505,26 @@
   });
   gallery.addEventListener('dragstart', e => {
     const node = e.target.closest(card);
-    if (!node || !studio) return;
-    drag = {ids:targets(node.dataset.itemId),source:currentFolder()};
-    e.dataTransfer.clearData();
-    e.dataTransfer.setData('application/x-eagle-selection',String(drag.ids.length));
+    if (!node) return;
+    const itemId = node.dataset.itemId;
+    const item = state.currentItems.find(i => i.id === itemId);
+    if (studio) {
+      drag = {ids:targets(itemId),source:currentFolder()};
+      e.dataTransfer.setData('application/x-eagle-selection',String(drag.ids.length));
+    }
+    if (item && (!drag || drag.ids.length === 1)) {
+      const ext = String(item.ext || 'png').toLowerCase();
+      const mimeMap = {
+        jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+        gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp',
+        svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm',
+        pdf: 'application/pdf'
+      };
+      const mime = mimeMap[ext] || 'application/octet-stream';
+      const safeName = (String(item.name || item.id).replace(/[\\/:*?"<>|]/g, '_').trim() || item.id) + (ext ? '.' + ext : '');
+      const fileUrl = new URL(API + '/api/items/' + encodeURIComponent(item.id) + '/file?download=1', location.href).href;
+      try { e.dataTransfer.setData('DownloadURL', mime + ':' + safeName + ':' + fileUrl); } catch {}
+    }
     e.dataTransfer.effectAllowed = 'copyMove';
   });
   function clearDrop() {

@@ -79,12 +79,9 @@ function openDesktopContextMenu(item, x, y, sourceEl, options) {
       ? '<button type="button" role="menuitem" data-context-action="close-preview">' + iconClose() + '<span>关闭预览</span><kbd>Esc</kbd></button>'
       : '<button type="button" role="menuitem" data-context-action="preview">' + iconEye() + '<span>大图预览</span><kbd>Enter</kbd></button>') +
     '<button type="button" role="menuitem" data-context-action="inspect">' + iconInfo() + '<span>查看详情</span></button>' +
-    (primaryFolder ? '<button type="button" role="menuitem" data-context-action="folder">' + iconFolder() + '<span>打开目录</span></button>' : '') +
-    '<button type="button" role="menuitem" data-context-action="select">' + iconCollection() + '<span>加入选择</span></button>' +
     '<div class="item-context-separator"></div>' +
-    '<button type="button" role="menuitem" data-context-action="copy-link">' + iconExternalLink() + '<span>复制链接</span></button>' +
     (canCopyImage(item.ext) ? '<button type="button" role="menuitem" data-context-action="copy">' + iconCopy() + '<span>复制图片</span></button>' : '') +
-    '<div class="item-context-separator"></div>' +
+    '<button type="button" role="menuitem" data-context-action="copy-link">' + iconExternalLink() + '<span>复制链接</span></button>' +
     '<button type="button" role="menuitem" data-context-action="download">' + iconDownload() + '<span>下载文件</span></button>';
   if (!inPreview) window.extendGalleryMenu?.(menu, item);
   document.body.appendChild(menu);

@@ -2043,3 +2043,102 @@ body.studio-enabled .mobile-search-modes {
     margin-left: auto !important;
   }
 }
+
+/* ==========================================================================
+   12. Crisp Context Menu Layout & Translucent Minimal Fullscreen Preview
+   ========================================================================== */
+.item-context-menu {
+  width: 196px !important;
+  padding: 5px !important;
+  border-radius: 10px !important;
+  background: var(--card-bg) !important;
+  border: 1px solid var(--border) !important;
+}
+.item-context-menu button {
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  width: 100% !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 9px !important;
+  border-radius: 6px !important;
+  color: var(--text) !important;
+  font-size: 12.5px !important;
+  white-space: nowrap !important;
+}
+.item-context-menu button > svg {
+  width: 14px !important;
+  height: 14px !important;
+  flex-shrink: 0 !important;
+  opacity: 0.82 !important;
+}
+.item-context-menu button > span {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.item-context-menu button > kbd {
+  margin-left: auto !important;
+  flex-shrink: 0 !important;
+  font-size: 10.5px !important;
+  color: var(--text-muted) !important;
+}
+.item-context-menu button:hover,
+.item-context-menu button:focus-visible {
+  background: var(--ev-pick) !important;
+  color: var(--text) !important;
+}
+.item-context-menu button:hover kbd,
+.item-context-menu button:focus-visible kbd {
+  color: var(--text-muted) !important;
+}
+.item-context-menu button.context-danger {
+  color: #ff5b52 !important;
+}
+.item-context-menu button.context-danger:hover,
+.item-context-menu button.context-danger:focus-visible {
+  background: rgba(255, 69, 58, 0.14) !important;
+  color: #ff6961 !important;
+}
+.item-context-separator {
+  height: 1px !important;
+  margin: 4px 6px !important;
+  background: var(--border) !important;
+}
+
+/* Fullscreen Preview: translucent top HUD, hide 1:1 button, hide bottom action bar */
+.preview-overlay .preview-info-hud {
+  background: rgba(24, 24, 24, 0.48) !important;
+  background-image: none !important;
+  backdrop-filter: blur(12px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(120%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24) !important;
+}
+.preview-overlay .preview-info-meta > span,
+.preview-overlay .preview-info-meta > button {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: rgba(255, 255, 255, 0.86) !important;
+}
+.preview-overlay .preview-info-meta button > span {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}
+.preview-overlay .preview-image-tools {
+  background: rgba(24, 24, 24, 0.52) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+}
+.preview-overlay .preview-image-tools [data-preview-tool="actual"] {
+  display: none !important;
+}
+.preview-overlay .preview-mobile-actions {
+  display: none !important;
+}
