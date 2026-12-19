@@ -156,3 +156,8 @@
 
 - Delay the original file response. Desktop at 1440×900 should show a single centered status without displacing the stage. In the touch shell verify the preview is actually under /mobile.html, with a mobile user agent. Check 320×568, 375×667, 390×844, 430×932, 844×390, 568×320 and 768×1024. Check stage-relative centering, action-label overflow and switching before completion.
 - With a real isolated CLIP worker, check natural-language search on the poster library. Verify a sunset and architecture query rank corresponding samples highly. Check that filtering rejects hidden and stale IDs, and a repeat build reuses vectors. Verify guest access cannot start/stop indexing, upload files or call AI.
+
+### 回收站（1.193）
+- 在独立测试库用右键及 Delete 移入两张图片。确认不打开弹窗，不显示成功提示，输入框和回收站内 Delete 不影响画廊。
+- 验证缩略图、名称搜索、本页全选、单项和批量恢复、恢复后标签保留、恢复后回收站缩略图不可访问。
+- 360px 手机版连续恢复两项，检查页面保持打开、无横向滚动及空状态。

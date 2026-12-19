@@ -46,16 +46,77 @@ window.discovery=(()=>{
     const marked=new Map();
     let offset=0, serial=0, timer, conditions=[], seed=0, op=mode;
     const report=msg=>{status.textContent=msg;};
-    const restore=btn('恢复',async()=>{
-      restore.disabled=true;
-      try {
-        await send('organize',{op:'restore',items:[...marked.values()]});
-        if (mobile) await window.refreshTouchGallery();
-        else {await Promise.all([fetchTree(),fetchTags()]);await refreshCurrentView();}
-        reset();
-      } catch(e){report(e.message);restore.disabled=false;}
+    let restoring=false;
+    const all=btn('全选本页',()=>{
+      if (marked.size===page.items.length) marked.clear();
+      else for (const {id,mtime} of page.items) marked.set(id,{id,mtime});
+      syncBin();
     });
-    restore.disabled=true;
+    const restore=btn('恢复',()=>recover([...marked.values()]),'bin-restore');
+    function syncBin() {
+      all.disabled=restoring || !page.items.length;
+      all.textContent=marked.size && marked.size===page.items.length?'取消全选':'全选本页';
+      restore.disabled=restoring || !marked.size;
+      restore.textContent=restoring?'恢复中…':marked.size?'恢复 '+marked.size+' 项':'恢复';
+      for (const card of grid.querySelectorAll('.bin-pick')) {
+        card.setAttribute('aria-pressed',String(marked.has(card.dataset.id)));
+        card.disabled=restoring;
+      }
+      grid.querySelectorAll('.bin-one').forEach(b=>b.disabled=restoring);
+    }
+    async function recover(items) {
+      if (restoring || !items.length) return;
+      restoring=true;
+      syncBin();
+      query.disabled=true;
+      footer.inert=true;
+      let saved=false;
+      try {
+        await send('organize',{op:'restore',items});
+        saved=true;
+        if (page===active) {
+          marked.clear();
+          if (offset && items.length===page.items.length) offset-=60;
+          await load();
+        }
+        if (mobile) {
+          await window.refreshTouchGallery();
+        } else {
+          await Promise.all([fetchTree(),fetchTags()]);
+          render.renderSidebar();
+          render.renderTagList();
+          await refreshCurrentView();
+        }
+      } catch(e) {report(saved?'已恢复，请刷新列表':e.message);}
+      finally {restoring=false;query.disabled=false;footer.inert=false;syncBin();}
+    }
+    function binCard(row) {
+      const {id,mtime}=row;
+      const tile=el('article',null,'bin-tile');
+      const pick=btn('',()=>{
+        if (marked.has(id)) marked.delete(id);
+        else marked.set(id,{id,mtime});
+        syncBin();
+      },'bin-pick');
+      pick.dataset.id=id;
+      pick.title=row.name+'.'+row.ext;
+      pick.setAttribute('aria-label','选择 '+pick.title);
+      const img=el('img');
+      img.loading='lazy';
+      img.alt='';
+      img.onerror=()=>img.replaceWith(el('b',row.ext.toUpperCase() || '文件','bin-file'));
+      img.src='/api/bin/'+encodeURIComponent(id)+'/thumbnail?v='+mtime;
+      pick.append(img,el('span',pick.title));
+      const line=el('div',null,'bin-line');
+      const date=new Date(mtime);
+      const stamp=el('time',mtime ? date.toLocaleDateString('zh-CN') : '—');
+      stamp.title=mtime ? date.toLocaleString('zh-CN') : '';
+      const one=btn('恢复',()=>recover([{id,mtime}]),'bin-one');
+      one.setAttribute('aria-label','恢复 '+pick.title);
+      line.append(stamp,one);
+      tile.append(pick,line);
+      grid.append(tile);
+    }
     function renderRows(data, navigate) {
       grid.replaceChildren();
       footer.replaceChildren();
@@ -71,23 +132,16 @@ window.discovery=(()=>{
           }
           grid.append(title);
         }
+        if (mode==='bin') return binCard(row);
         const card=btn('',()=>{
-          if (mode==='bin') {
-            if (marked.has(row.id)) marked.delete(row.id);
-            else marked.set(row.id,{id:row.id,mtime:row.mtime});
-            card.classList.toggle('marked',marked.has(row.id));
-            restore.disabled=!marked.size;
-            restore.textContent='恢复 '+marked.size+' 项';
-          } else if (mobile) window.previewGalleryResults(data.items,i);
+          if (mobile) window.previewGalleryResults(data.items,i);
           else previewItem(row,'/api/items/'+encodeURIComponent(row.id)+'/file');
         });
-        if (mode!=='bin') {
-          const img=el('img');
-          img.loading='lazy';
-          img.alt='';
-          img.src='/api/items/'+encodeURIComponent(row.id)+'/thumbnail';
-          card.append(img);
-        } else card.classList.toggle('marked',marked.has(row.id));
+        const img=el('img');
+        img.loading='lazy';
+        img.alt='';
+        img.src='/api/items/'+encodeURIComponent(row.id)+'/thumbnail';
+        card.append(img);
         card.title=row.name+'.'+row.ext;
         if(row.similarity!=null) card.append(el('small',row.similarity+' 分'));
         card.append(el('span',card.title));
@@ -95,6 +149,14 @@ window.discovery=(()=>{
       });
       const total=data.totalItems??data.total;
       if (!navigate && mode!=='duplicates') report(total?'共 '+total+' 项':'暂无匹配素材');
+      if (mode==='bin') {
+        marked.clear();
+        syncBin();
+        if (!total) {
+          report('');
+          grid.append(el('div',query.value?'未找到匹配素材':'回收站为空','bin-empty'));
+        }
+      }
       if(navigate) offset=data.offset;
       function turn(delta) {
         offset+=delta;
@@ -172,7 +234,12 @@ window.discovery=(()=>{
     } else {
       header.append(query);
       query.oninput=()=>{serial++;clearTimeout(timer);timer=setTimeout(reset,180);};
-      if (mode==='bin') header.append(restore);
+      if (mode==='bin') {
+        query.type='search';
+        query.placeholder='搜索回收站';
+        header.append(all,restore);
+        syncBin();
+      }
       if (mode==='history') header.append(btn('清空本机记录',()=>{
         if (confirm('清空本机的浏览记录？')) {localStorage.removeItem(historyKey());reset();}
       }));

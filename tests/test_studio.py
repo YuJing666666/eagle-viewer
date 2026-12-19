@@ -267,7 +267,13 @@ def test_gallery_roundtrip(library):
     parser.load_vault()
     row = run(root, backup, dict(op="bin"))["items"][0]
     assert row["name"] == "衬衣 01"
+    from app.api.organize import bin_preview
+    assert Image.open(io.BytesIO(bin_preview(root, key))).size == (64, 40)
+    with pytest.raises(ValueError):
+        bin_preview(root, "../" + key)
     run(root, backup, dict(op="restore", items=[dict(id=key, mtime=row["mtime"])]))
+    with pytest.raises(ValueError):
+        bin_preview(root, key)
     assert not parser.get_deleted_items()
     assert parser.get_item(key).tags == ["夏季"]
     assert not parser.get_library_status(deep=True)["changed"]

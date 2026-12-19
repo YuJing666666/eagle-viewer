@@ -68,3 +68,29 @@ body:has(.ds-page) .sidebar-item.active:not(.ds-active) {background:transparent!
   .ds-page .semantic-form input {flex-basis:65%}
   .visual-drop+div {padding:2px}
 }
+
+.ds-page[data-mode=bin] {background:var(--bg);color:var(--rv-ink);--bin-line:var(--rv-rule,#8883)}
+.ds-page[data-mode=bin] header {position:sticky;top:0;z-index:2;background:var(--bg);border-color:var(--bin-line);margin:0;gap:8px}
+.ds-page[data-mode=bin] :is(input,button) {background:var(--fill);border:none;border-radius:8px;min-height:34px}
+.ds-page[data-mode=bin] input {margin-right:auto}
+.ds-page[data-mode=bin] button:hover {background:var(--fill-hover)}
+.ds-page[data-mode=bin] .bin-restore:not(:disabled) {background:var(--rv-ink);color:var(--bg)}
+.ds-page[data-mode=bin] output:empty {display:none}
+.bin-tile {min-width:0;border-radius:11px;background:var(--card-bg,var(--fill));overflow:hidden;border:1px solid var(--bin-line)}
+.bin-tile:has([aria-pressed=true]) {border-color:var(--ev-ring);box-shadow:0 0 0 1px var(--ev-ring)}
+.ds-page[data-mode=bin] .bin-pick {display:block;position:relative;width:100%;padding:0;text-align:left;border-radius:0;background:transparent}
+.bin-pick::after {content:'';position:absolute;top:9px;left:9px;border-radius:50%;width:20px;height:20px;background:#18181870;border:1px solid #fffc;text-align:center;color:#181818;line-height:20px}
+.bin-pick[aria-pressed=true]::after {content:'✓';background:white;font-weight:700}
+.bin-pick img,.bin-file {display:grid;place-items:center;aspect-ratio:4/3;width:100%;height:auto;background:var(--bg);object-fit:contain;border-radius:0}
+.bin-file {font-size:20px;opacity:.6}
+.bin-pick span {padding:10px 10px 0;font-weight:500}
+.bin-line {display:flex;justify-content:space-between;align-items:center;padding:3px 5px 5px 10px}
+.bin-line time {font-size:11px;opacity:.66}
+.ds-page[data-mode=bin] .bin-one {background:transparent;font-size:12px}
+.bin-empty {grid-column:1/-1;text-align:center;padding:20vh 0;color:var(--rv-ink);opacity:.6}
+@media(max-width:650px) {
+  .ds-page[data-mode=bin] header {display:grid;grid-template-columns:auto 1fr auto auto;gap:6px}
+  .ds-page[data-mode=bin] header strong {margin:0}
+  .ds-page[data-mode=bin] header input {grid-column:1/-1;grid-row:2;width:100%;max-width:none}
+  .ds-page[data-mode=bin] :is(input,button) {min-height:40px}
+}

@@ -198,3 +198,30 @@ def run(root, backup, data):
             changes["tags.json"] = tags
         writer.commit(root, backup, changes, moves=moves)
         return dict(count=len(p.items))
+
+
+def bin_preview(root, key):
+    """Only render a small raster for an accessible, deleted item."""
+    import io
+    from PIL import Image, ImageOps
+
+    writer.check(re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", key) and key in parser.get_deleted_items(), "不可访问")
+    directory = writer.verify_path(root, f"images/{key}.info")
+    record = writer.load(writer.verify_path(directory, "metadata.json"))
+    writer.check(record.get("id") == key and record.get("isDeleted"), "素材状态已变化")
+    main, thumb = parser._find_main_file(directory, record)
+    for filename in (thumb, main):
+        path = Path(filename)
+        if not filename or path.parent != directory or not path.is_file() or path.stat().st_size > writer.MAX_BYTES:
+            continue
+        try:
+            with Image.open(path, formats=list(writer.FORMATS)) as img:
+                if img.width * img.height > 32000000:
+                    continue
+                img.thumbnail((320, 320))
+                out = io.BytesIO()
+                ImageOps.exif_transpose(img).convert("RGBA").save(out, format="PNG")
+                return out.getvalue()
+        except (OSError, Image.DecompressionBombError):
+            continue
+    raise ValueError("无预览")

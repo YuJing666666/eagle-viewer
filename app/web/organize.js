@@ -56,13 +56,21 @@
   async function save(data) {
     if (saving) return;
     saving = true;
-    message.textContent = '正在保存…';
+    const trash = data.op==='trash';
+    let committed=false;
+    if (!trash) message.textContent = '正在保存…';
     try {
+      if (trash) {
+        const rows=await api({op:'details',items:data.items});
+        data.items=rows.items.map(({id,mtime})=>({id,mtime}));
+      }
       const result = await api(data);
+      committed=true;
       dialog.close();
       if (mobile) {
         document.querySelector('.org-done')?.click();
         await window.refreshTouchGallery();
+        if (trash) return;
         const notice = el('div','已更新 '+result.count+' 项','org-notice');
         document.body.append(notice);
         setTimeout(()=>notice.remove(),1800);
@@ -73,12 +81,13 @@
       state.lastFocusedItemId = '';
       updateBatchBar();
       render.closeInspector?.();
-      showToast('已更新 '+result.count+' 项');
+      if (!trash) showToast('已更新 '+result.count+' 项');
       await Promise.all([fetchTags(),fetchTree()]);
       render.renderTagList();
       render.renderSidebar();
       await refreshCurrentView();
     } catch (e) {
+      if (trash) return trashError(committed?'已移入回收站，请刷新列表':e.message);
       if (dialog.open) message.textContent = e.message;
       else if (mobile) location.reload();
       else showToast('已保存，请刷新查看');
@@ -88,7 +97,7 @@
   function configure(op, rows, folders) {
     const items = rows.map(({id,mtime})=>({id,mtime}));
     const data = {op,items};
-    const submit = btn(op==='trash'?'移至回收站':'保存',()=>save(data),'org-primary');
+    const submit = btn('保存',()=>save(data),'org-primary');
     foot.append(el('span',rows.length+' 项'),submit);
     if (op==='rename') {
       const pattern = input('名称模板',rows.length===1?rows[0].name:'{原名}-{序号}');
@@ -144,13 +153,22 @@
       select.onchange();
       submit.disabled = !data.folder;
       body.append(el('small','添加至文件夹，保留原有归属'),select);
-    } else {
-      body.append(el('p','可在回收站恢复。原文件和标签将保留。'));
-      for (const row of rows) body.append(el('div',row.name+'.'+row.ext));
     }
   }
   const names = {rename:'重命名',tags:'整理标签',folder:'分类',trash:'移入回收站'};
+  function trashError(text) {
+    if (!mobile) return showToast(text,'error');
+    const notice=el('div',text,'org-notice');
+    document.body.append(notice);
+    setTimeout(()=>notice.remove(),3500);
+  }
   async function edit(op, list=ids()) {
+    if (op==='trash') {
+      if (saving) return;
+      if (dialog.open) dialog.close();
+      if (!list.length || list.length>100) return trashError('请选择 1 至 100 项素材');
+      return save({op,items:list.map(id=>({id,mtime:0}))});
+    }
     const token = open(names[op]);
     if (!list.length || list.length>100) { message.textContent='请选择 1 至 100 项素材'; return; }
     message.textContent = '读取素材…';
@@ -641,7 +659,7 @@
     window.addEventListener('keydown',e=>{
       if (!['F2','Delete'].includes(e.key) || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
           e.target.closest('input,textarea,select,[contenteditable=true]') ||
-          document.querySelector('dialog[open],.compare-overlay,.preview-overlay,#prefsModal:not([hidden]),.quick-action-overlay,.item-context-menu:not([hidden])') ||
+          document.querySelector('.ds-page,dialog[open],.compare-overlay,.preview-overlay,#prefsModal:not([hidden]),.quick-action-overlay,.item-context-menu:not([hidden])') ||
           !ids().length) return;
       e.preventDefault();
       e.stopPropagation();

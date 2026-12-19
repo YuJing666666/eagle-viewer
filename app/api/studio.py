@@ -275,3 +275,13 @@ def collector(req: Request):
             archive.write(directory / name, name)
     return Response(out.getvalue(), media_type="application/zip",
                     headers={"Content-Disposition": "attachment; filename=Eagle-Collector.zip"})
+
+
+@router.get("/api/bin/{key}/thumbnail")
+def bin_thumbnail(key: str, req: Request):
+    if not ENABLED or not req.session.get("logged_in") or req.session.get("role") != "studio":
+        raise HTTPException(403)
+    try:
+        return Response(organize.bin_preview(ROOT, key), media_type="image/png", headers={"Cache-Control": "no-store"})
+    except (OSError, ValueError) as exc:
+        raise HTTPException(404) from exc
