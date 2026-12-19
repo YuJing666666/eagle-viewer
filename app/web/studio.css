@@ -841,3 +841,233 @@ html[data-theme=dark] body:has(#app > #topbar) {
 #app > #view > #viewBody {
   padding-top: calc(env(safe-area-inset-top, 0px) + 58px);
 }
+
+/* ==========================================================================
+   7. Strict Light / Dark Color Unification (Eliminate Stray Blue/Green/Dark Leaks)
+   ========================================================================== */
+
+/* Status banners: adapt cleanly to both Light and Dark themes */
+.remote-status-strip,
+.offline-snapshot-banner {
+  background: var(--bg2) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+.remote-status-copy strong,
+.offline-snapshot-banner strong {
+  color: var(--text) !important;
+}
+.remote-status-copy span,
+.remote-status-copy small,
+.offline-snapshot-banner small {
+  color: var(--text-muted) !important;
+}
+.remote-status-orb,
+.offline-snapshot-dot {
+  background: var(--text-muted) !important;
+  box-shadow: none !important;
+}
+.remote-status-strip button,
+.offline-snapshot-banner button {
+  background: var(--fill) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+}
+.remote-status-strip button:hover,
+.offline-snapshot-banner button:hover {
+  background: var(--fill-hover) !important;
+}
+
+/* Preferences modal: neutral active tab & compact mobile sidebar header */
+.prefs-nav-item.active {
+  background: var(--ev-pick) !important;
+  color: var(--text) !important;
+  font-weight: 600 !important;
+}
+@media (max-width: 768px) {
+  .prefs-dialog {
+    grid-template-rows: auto minmax(0, 1fr) !important;
+  }
+  .prefs-sidebar {
+    padding: 12px 14px 10px !important;
+    gap: 8px !important;
+  }
+  .prefs-sidebar-title {
+    padding: 0 2px !important;
+  }
+}
+
+/* Mobile More Sheet: neutral icon badges & consistent remote card */
+.mobile-more-grid button > span {
+  background: var(--fill) !important;
+  color: var(--text) !important;
+}
+.mobile-more-grid button {
+  background: var(--bg) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+.mobile-more-grid button:hover,
+.mobile-more-grid button:active {
+  background: var(--fill) !important;
+}
+.mobile-remote-card {
+  background: var(--bg) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+.mobile-remote-card button {
+  background: var(--fill) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text) !important;
+}
+.mobile-remote-card button:hover {
+  background: var(--fill-hover) !important;
+}
+
+/* Mobile Search Sheet: eliminate all hardcoded blue/yellow pills */
+.mobile-search-guides button,
+.mobile-search-guides button:first-child,
+.mobile-search-guides button:nth-child(2) {
+  background: var(--fill) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+.mobile-search-types button {
+  background: var(--bg) !important;
+  border-color: var(--border) !important;
+  color: var(--text-muted) !important;
+}
+.mobile-search-types button.active {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #ffffff !important;
+}
+.mobile-search-sort button.active,
+.mobile-search-view button.active {
+  background: var(--ev-pick) !important;
+  color: var(--text) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+.mobile-search-sort [data-mobile-dir-toggle] {
+  background: var(--fill) !important;
+  color: var(--text) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+.mobile-search-quick button em,
+.mobile-search-result-group-title em,
+.mobile-search-result > span {
+  background: var(--fill) !important;
+  color: var(--text-muted) !important;
+}
+.mobile-search-box button {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+}
+
+/* Mobile List View: clean neutral light/dark pills and readable action buttons */
+.list-mobile-meta span {
+  background: var(--fill) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 5px !important;
+  color: var(--text-muted) !important;
+}
+.list-mobile-actions button {
+  height: 26px !important;
+  padding: 0 9px !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--fill) !important;
+  color: var(--text) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+.list-mobile-actions button:first-child {
+  border-color: var(--border) !important;
+  background: var(--fill-hover) !important;
+  color: var(--text) !important;
+}
+.list-mobile-actions button.is-selected {
+  border-color: var(--accent) !important;
+  background: var(--accent) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+.list-mobile-actions button:active {
+  background: var(--ev-pick) !important;
+}
+.list-table .col-actions button,
+.list-table .col-actions a {
+  background: var(--fill) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text) !important;
+}
+
+/* Remaining stray blue chips across cards, filter bar, inspector, and preview */
+.ef-pill.has-selection,
+.ef-active-chip {
+  border-color: var(--border) !important;
+  background: var(--ev-pick) !important;
+  color: var(--text) !important;
+}
+.card-details-tag,
+.inspector-tags a,
+.inspector-status-pill.sourced {
+  background: var(--fill) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-muted) !important;
+}
+.card-details-tag:hover,
+.inspector-tags a:hover {
+  background: var(--fill-hover) !important;
+  color: var(--text) !important;
+}
+.folder-card:hover .folder-card-thumb {
+  border-color: var(--ev-ring) !important;
+}
+.preview-info-meta .preview-source-domain {
+  border-color: rgba(255, 255, 255, .16) !important;
+  background: rgba(255, 255, 255, .10) !important;
+  color: #e5e5ea !important;
+}
+.sidebar-reload-btn {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 6px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: var(--text-muted) !important;
+}
+.sidebar-reload-btn:hover {
+  background: var(--fill) !important;
+  color: var(--text) !important;
+}
+.sidebar-reload-btn.is-spinning svg {
+  animation: eagleSpin 0.8s linear infinite;
+}
+.ev-tools button {
+  height: 30px !important;
+  padding: 0 11px !important;
+  margin: 0 !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 7px !important;
+  background: var(--fill) !important;
+  color: var(--text) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer;
+}
+.ev-tools button:hover {
+  background: var(--fill-hover) !important;
+}
+@keyframes eagleSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

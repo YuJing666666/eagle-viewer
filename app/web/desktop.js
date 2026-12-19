@@ -567,8 +567,13 @@
       },'已导入');
     }
   });
-  document.querySelector('.mobile-more-grid')?.append(button('素材管理设置',()=>{
-    window._closeMobileMoreSheet?.();
-    openPrefsModal('general');
-  }));
+  const moreGrid = document.querySelector('.mobile-more-grid');
+  if (moreGrid) {
+    const prefsBtn = button('', () => {
+      window._closeMobileMoreSheet?.();
+      openPrefsModal('general');
+    });
+    prefsBtn.innerHTML = '<span>' + iconSliders() + '</span><strong>偏好设置</strong><small>外观、布局与工具</small>';
+    moreGrid.append(prefsBtn);
+  }
 })();

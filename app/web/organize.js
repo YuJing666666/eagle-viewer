@@ -630,7 +630,12 @@
     },true);
   }
   if (!mobile && /Android.*Mobile|iPhone|iPod|Mobile/i.test(navigator.userAgent)) {
-    document.querySelector('.mobile-more-grid')?.prepend(btn('切换到手机版',()=>location.assign('/mobile.html')));
+    const grid = document.querySelector('.mobile-more-grid');
+    if (grid) {
+      const sw = btn('', () => location.assign('/mobile.html'));
+      sw.innerHTML = '<span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span><strong>手机版视图</strong><small>切换精简触控界面</small>';
+      grid.prepend(sw);
+    }
   }
   window.galleryTools = {enable,menu,remember,browse,mountInspector};
   shortcut('history','最近使用','◷');
