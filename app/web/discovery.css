@@ -76,17 +76,26 @@ body:has(.ds-page) .sidebar-item.active:not(.ds-active) {background:transparent!
 .ds-page[data-mode=bin] button:hover {background:var(--fill-hover)}
 .ds-page[data-mode=bin] .bin-restore:not(:disabled) {background:var(--rv-ink);color:var(--bg)}
 .ds-page[data-mode=bin] output:empty {display:none}
-.bin-tile {min-width:0;border-radius:11px;background:var(--card-bg,var(--fill));overflow:hidden;border:1px solid var(--bin-line)}
-.bin-tile:has([aria-pressed=true]) {border-color:var(--ev-ring);box-shadow:0 0 0 1px var(--ev-ring)}
-.ds-page[data-mode=bin] .bin-pick {display:block;position:relative;width:100%;padding:0;text-align:left;border-radius:0;background:transparent}
-.bin-pick::after {content:'';position:absolute;top:9px;left:9px;border-radius:50%;width:20px;height:20px;background:#18181870;border:1px solid #fffc;text-align:center;color:#181818;line-height:20px}
-.bin-pick[aria-pressed=true]::after {content:'✓';background:white;font-weight:700}
-.bin-pick img,.bin-file {display:grid;place-items:center;aspect-ratio:4/3;width:100%;height:auto;background:var(--bg);object-fit:contain;border-radius:0}
+.ds-page[data-mode=bin] .ds-grid {align-items:start;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(var(--bin-size,164px),100%),1fr))}
+.bin-tile.card {min-width:0;position:relative;margin:0;padding:0;overflow:hidden;border-radius:6px;border:1px solid var(--border);background:var(--card-bg)}
+.ds-page[data-mode=bin] .bin-pick {display:block;width:100%;padding:0;text-align:left;border-radius:0;background:transparent}
+.bin-tile .card-thumb {display:flex;position:relative;align-items:center;justify-content:center;aspect-ratio:4/3;overflow:hidden;background:var(--bg3)}
+.bin-tile .card-thumb img {display:block;width:100%;height:100%;object-fit:contain;border-radius:0}
+.bin-pick[aria-pressed=true] .card-thumb::after {content:""!important;position:absolute;inset:0;opacity:1!important;box-shadow:inset 0 0 0 2px #0a84ff;background:none!important;pointer-events:none}
 .bin-file {font-size:20px;opacity:.6}
-.bin-pick span {padding:10px 10px 0;font-weight:500}
-.bin-line {display:flex;justify-content:space-between;align-items:center;padding:3px 5px 5px 10px}
-.bin-line time {font-size:11px;opacity:.66}
-.ds-page[data-mode=bin] .bin-one {background:transparent;font-size:12px}
+.bin-tile .card-details {display:flex!important;flex-direction:column;gap:3px;padding:6px 8px 8px;background:var(--card-bg)}
+.bin-tile .card-details-name {font-size:12px;line-height:1.35;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bin-line {display:flex;align-items:center;gap:5px;padding-right:38px;font-size:10px;color:var(--text-muted)}
+.bin-line time {overflow:hidden;text-overflow:ellipsis}
+.bin-tile .card-thumb::before,.bin-tile .card-thumb::after {content:none!important}
+.bin-tile .card-details-pills {display:flex;align-items:center;min-height:20px}
+.bin-tile .card-details-ext {font-size:10px;font-weight:500;color:var(--text-muted)}
+.ds-page[data-mode=bin] .bin-one {position:absolute;bottom:2px;right:3px;min-height:28px;padding:0 5px;background:transparent;color:var(--text-muted);font-size:11px}
+.ds-page[data-mode=bin] .bin-one:hover {color:var(--text);background:var(--fill-hover)}
+@media(max-width:650px) {
+  .ds-page[data-mode=bin] .ds-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .ds-page[data-mode=bin] .bin-one {min-height:36px}
+}
 .bin-empty {grid-column:1/-1;text-align:center;padding:20vh 0;color:var(--rv-ink);opacity:.6}
 @media(max-width:650px) {
   .ds-page[data-mode=bin] header {display:grid;grid-template-columns:auto 1fr auto auto;gap:6px}

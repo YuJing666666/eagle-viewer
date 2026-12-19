@@ -181,12 +181,12 @@
     } catch(e) { if (token===generation) message.textContent=e.message; }
   }
   const browse = (op,reference)=>window.discovery.open(op,{reference,mobile,el,btn,input,historyIds,historyKey,send});
+  const visualSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.6"/></svg>';
+  const renameSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  const trashSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
   function menu(menu, targets, itemId) {
     const seps = menu.querySelectorAll('.item-context-separator');
     const sep = seps[seps.length - 1];
-    const visualSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.6"/></svg>';
-    const renameSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-    const trashSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
     const find = btn('', () => { closeDesktopContextMenu(); browse('visual', itemId); });
     find.innerHTML = visualSvg + '<span>以图搜图</span>';
     const ren = btn('', () => { closeDesktopContextMenu(); edit('rename', targets()); });
@@ -208,7 +208,10 @@
     b.dataset.page=op;
     b.append(el('span',symbol,'sidebar-item-icon'),el('span',label,'sidebar-item-name'));
     if (mobile) document.querySelector('.ev-settings').append(b);
-    else document.getElementById('tagManagerBtn').after(b);
+    else if (op==='bin') {
+      b.querySelector('.sidebar-item-icon').innerHTML=trashSvg;
+      document.querySelector('[data-page="history"]').after(b);
+    } else document.getElementById('tagManagerBtn').after(b);
   }
   function touchSelection() {
     const bar = el('div',null,'org-bar');
@@ -721,34 +724,78 @@
     if (state.inspectorItem) mountInspector(state.inspectorItem,document.getElementById('inspectorInner'));
     document.getElementById('eagleFilterBar').prepend(btn('◉ 颜色',()=>browse('color'),'ef-pill'));
     const actions=document.querySelector('.batch-actions');
-    const more=btn('更多',()=>{
-      const list = ids();
+    const popup=el('div',null,'ev-batch-menu');
+    popup.id='batchMoreMenu';
+    popup.setAttribute('popover','auto');
+    popup.setAttribute('role','menu');
+    popup.setAttribute('aria-label','更多操作');
+    document.body.append(popup);
+    const more=btn('更多',event=>{
+      event.preventDefault();
+      if (popup.matches(':popover-open')) return popup.hidePopover();
+      const list=ids();
       if (!list.length) return;
-      open('整理 '+list.length+' 项');
-      if (list.length===1) {
-        const current = state.currentItems.find(i=>i.id===list[0]);
-        if (current) body.append(btn('查看与编辑属性',()=>{dialog.close();render.openInspector(current);}));
-        body.append(btn('以图搜图（找相似）',()=>{dialog.close();browse('visual',list[0]);}));
+      popup.replaceChildren();
+      function action(icon,text,run,danger=false) {
+        const b=btn('',()=>{popup.hidePopover();run();},danger?'context-danger':'');
+        b.setAttribute('role','menuitem');
+        b.innerHTML=icon;
+        b.append(el('span',text));
+        popup.append(b);
       }
-      const imgs = getSelectedItems().filter(i=>isImageExt(i.ext));
-      if (imgs.length>1) body.append(btn('对比图片',()=>{dialog.close();openCompare(imgs);}));
-      body.append(
-        btn('评分 0–5',()=>window.tagDesk.rate(list)),
-        btn('复制到其他资源库',()=>window.libraryTransfer.copy(list)),
-        btn('复制链接',()=>{dialog.close();copySelectedLinks();})
-      );
-      if(window.tagDesk.canUndo()) body.append(btn('撤销上次评分或合并',window.tagDesk.undo));
-      for (const op of ['tags','rename','trash']) body.append(btn(names[op],()=>edit(op)));
-      body.append(
-        btn('全选当前视图',()=>{
-          dialog.close();
-          state.currentItems.forEach(i=>state.selectedIds.add(i.id));
-          updateBatchBar();
-          updateCheckboxesInView();
-        }),
-        btn('反选',()=>{dialog.close();invertSelection();})
-      );
+      const separator=()=>popup.append(el('div',null,'item-context-separator'));
+      const imgs=getSelectedItems().filter(i=>isImageExt(i.ext));
+      if (list.length===1) {
+        const current=state.currentItems.find(i=>i.id===list[0]);
+        action(iconInfo(),'查看详情',()=>render.openInspector(current));
+        action(visualSvg,'以图搜图',()=>browse('visual',list[0]));
+      } else if (imgs.length>1) action(iconCompare(),'对比图片',()=>openCompare(imgs));
+      action(renameSvg,'重命名',()=>edit('rename',list));
+      action(iconTag(),'整理标签',()=>edit('tags',list));
+      action(iconSliders(),'评分',()=>window.tagDesk.rate(list));
+      if (window.tagDesk.canUndo()) action(iconRefresh(),'撤销上次评分或合并',()=>window.tagDesk.undo());
+      separator();
+      action(iconCopy(),'复制链接',()=>copySelectedLinks());
+      action(iconFolder(),'复制到其他资源库',()=>window.libraryTransfer.copy(list));
+      if (window.exportSelection) {
+        action(iconDownload(),list.length>1?'打包下载':'下载原件',()=>window.exportSelection(list,true));
+        if (imgs.length===list.length) action(iconExport(),'调整尺寸与格式…',()=>window.exportSelection(list));
+      }
+      separator();
+      action(iconCheck(),'全选当前视图',()=>{
+        state.currentItems.forEach(i=>state.selectedIds.add(i.id));
+        updateBatchBar();
+        updateCheckboxesInView();
+      });
+      action(iconCollection(),'反选',()=>invertSelection());
+      separator();
+      action(trashSvg,'移入回收站',()=>edit('trash',list),true);
+      const r=more.getBoundingClientRect();
+      popup.style.bottom=(innerHeight-r.top+14)+'px';
+      popup.style.maxHeight=Math.max(80,r.top-22)+'px';
+      popup.showPopover();
+      popup.style.left=Math.max(8,Math.min(innerWidth-popup.offsetWidth-8,r.right-popup.offsetWidth))+'px';
+      popup.querySelector('button').focus({preventScroll:true});
     },'batch-touch-more');
+    more.popoverTargetElement=popup;
+    more.setAttribute('aria-haspopup','menu');
+    more.setAttribute('aria-controls',popup.id);
+    popup.addEventListener('beforetoggle',e=>{
+      const show=e.newState==='open';
+      popup.classList.toggle('item-context-menu',show);
+      popup.classList.toggle('open',show);
+      more.setAttribute('aria-expanded',String(show));
+    });
+    popup.onkeydown=e=>{
+      e.stopPropagation();
+      if (e.key==='Escape') {popup.hidePopover();more.focus();}
+      if (['ArrowDown','ArrowUp'].includes(e.key)) {
+        e.preventDefault();
+        const items=[...popup.querySelectorAll('button')];
+        items[(items.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();
+      }
+    };
+    window.addEventListener('resize',()=>{if(popup.matches(':popover-open')) popup.hidePopover();});
     const clearBtn = document.getElementById('clearSelectBtn');
     if (clearBtn) clearBtn.before(more);
     else actions.append(more);

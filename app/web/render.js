@@ -421,7 +421,8 @@ function renderTagList() {
     var moreBtn = document.createElement('button');
     moreBtn.type = 'button';
     moreBtn.className = 'tag-more-btn';
-    moreBtn.textContent = '更多标签 (共 ' + matched.length + ' 个) →';
+    moreBtn.textContent = '更多';
+    moreBtn.title = '查看全部 ' + matched.length + ' 个标签';
     moreBtn.onclick = openTagManager;
     list.appendChild(moreBtn);
   }

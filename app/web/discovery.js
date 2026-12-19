@@ -129,7 +129,7 @@ window.discovery=(()=>{
     }
     function binCard(row) {
       const {id,mtime}=row;
-      const tile=el('article',null,'bin-tile');
+      const tile=el('article',null,'card bin-tile');
       const pick=btn('',()=>{
         if (marked.has(id)) marked.delete(id);
         else marked.set(id,{id,mtime});
@@ -143,15 +143,24 @@ window.discovery=(()=>{
       img.alt='';
       img.onerror=()=>img.replaceWith(el('b',row.ext.toUpperCase() || '文件','bin-file'));
       img.src='/api/bin/'+encodeURIComponent(id)+'/thumbnail?v='+mtime;
-      pick.append(img,el('span',pick.title));
-      const line=el('div',null,'bin-line');
+      const thumb=el('div',null,'card-thumb');
+      thumb.append(img);
+      img.onload=()=>{
+        if (img.naturalHeight) thumb.style.aspectRatio=String(Math.max(.42,Math.min(2.5,img.naturalWidth/img.naturalHeight)));
+      };
+      const details=el('div',null,'card-details');
+      const line=el('div',null,'card-details-meta bin-line');
       const date=new Date(mtime);
       const stamp=el('time',mtime ? date.toLocaleDateString('zh-CN') : '—');
       stamp.title=mtime ? date.toLocaleString('zh-CN') : '';
       const one=btn('恢复',()=>recover([{id,mtime}]),'bin-one');
       one.setAttribute('aria-label','恢复 '+pick.title);
-      line.append(stamp,one);
-      tile.append(pick,line);
+      line.append(stamp);
+      const pills=el('div',null,'card-details-pills');
+      pills.append(el('b',row.ext.toUpperCase(),'card-details-ext'));
+      details.append(el('div',row.name,'card-details-name'),line,pills);
+      pick.append(thumb,details);
+      tile.append(pick,one);
       grid.append(tile);
     }
     function renderRows(data, navigate) {
@@ -275,6 +284,7 @@ window.discovery=(()=>{
         serial++;clearTimeout(timer);timer=setTimeout(reset,180);
       };
       if (mode==='bin') {
+        if (!mobile) grid.style.setProperty('--bin-size',getGridThumbWidth()+'px');
         query.type='search';
         query.placeholder='搜索回收站';
         header.append(all,restore,destroy);

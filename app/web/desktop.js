@@ -198,6 +198,8 @@
           groups = [['最近使用',used,''],['全部文件夹',list,'']];
         }
       }
+      const counts=new Map();
+      for (const row of list) if (row.parents) counts.set(row.name,(counts.get(row.name)||0)+1);
       for (const [title,group,mark] of groups) {
         if (!group.length) continue;
         if (title) results.append(label(title+' ('+group.length+')','ev-group'));
@@ -213,7 +215,7 @@
           }
           b.append(label(r.name,'ev-name'));
           if (r.count != null) b.append(label('('+r.count+')','ev-count'));
-          if (r.parents?.length) b.append(label(r.parents.at(-1),'ev-parent'));
+          if (r.parents?.length && counts.get(r.name)>1) b.append(label(r.parents.join(' / '),'ev-parent'));
           if (r.assigned) {
             b.classList.add('ev-assigned');
             b.title='已添加';
@@ -448,27 +450,6 @@
       }
       lpSuppressCard = null;
     }, true);
-    // Tablet selection toggle inside content-toolbar-controls (visible on 769px-1024px / coarse pointer)
-    const ctControls = document.querySelector('.content-toolbar-controls');
-    if (ctControls && !document.getElementById('tabletSelectToggle')) {
-      const selBtn = button('选择', () => {
-        const active = document.body.classList.contains('touch-select-mode') || state.selectedIds.size > 0;
-        window._setTouchSelectMode(!active);
-        selBtn.classList.toggle('active', !active);
-        selBtn.textContent = !active ? '完成' : '选择';
-      });
-      selBtn.id = 'tabletSelectToggle';
-      selBtn.className = 'tablet-select-btn';
-      ctControls.prepend(selBtn);
-      const syncTabletSelBtn = () => {
-        const on = document.body.classList.contains('touch-select-mode') || state.selectedIds.size > 0;
-        selBtn.classList.toggle('active', on);
-        selBtn.textContent = on ? '完成' : '选择';
-      };
-      const origSet = window._setTouchSelectMode;
-      window._setTouchSelectMode = active => { origSet(active); syncTabletSelBtn(); };
-      new MutationObserver(syncTabletSelBtn).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    }
   })();
   window._evMarqueeOwned = true;
   gallery.addEventListener('pointerdown', e => {

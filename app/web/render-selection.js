@@ -15,7 +15,7 @@ function updateBatchBar() {
     countPill.textContent = n ? ('已选 ' + n + ' 项') : '选择素材';
   }
   if (clearBtn) {
-    clearBtn.textContent = isTouchViewport ? '取消' : '×';
+    clearBtn.textContent = '取消';
   }
   if (breakdownEl) {
     var counts = {};
@@ -33,6 +33,7 @@ function updateBatchBar() {
     hintEl.textContent = isTouchViewport ? '点素材多选' : '⌘/Ctrl+A 全选 · Shift 范围 · Esc 取消';
   }
   var show = window.innerWidth > 768 && (n > 0 || (isTouchViewport && touchSelecting));
+  if (!show) document.getElementById('batchMoreMenu')?.hidePopover?.();
   if (bar) {
     bar.classList.toggle('visible', show);
     bar.querySelectorAll('.batch-action-btn, .batch-touch-more').forEach(function(btn) {

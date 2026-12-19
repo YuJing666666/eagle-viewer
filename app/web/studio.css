@@ -414,16 +414,14 @@ html .sidebar-footer-dot {background:var(--ev-ring)!important;box-shadow:none!im
 body.studio-enabled #batchBar .batch-readonly-only {
   display: none !important;
 }
-@media (min-width: 1025px) {
-  #batchBar .batch-touch-more {
-    display: none !important;
-  }
-}
-@media (pointer: coarse) {
-  #batchBar .batch-touch-more {
-    display: inline-flex !important;
-  }
-}
+#batchBar .batch-touch-more {display:inline-flex!important}
+body.has-selection #contentBody {padding-bottom:calc(86px + env(safe-area-inset-bottom))!important}
+#batchMoreMenu {position:fixed;inset:auto;margin:0;overflow-y:auto;overscroll-behavior:contain}
+#batchMoreMenu:not(:popover-open) {display:none!important}
+#batchMoreMenu button:focus-visible {outline:1px solid var(--ev-ring);outline-offset:-2px}
+#tagList .tag-more-btn {width:auto!important;border:none!important;margin:0!important;background:transparent!important;font-size:inherit!important;padding:0 6px!important}
+#tagList .tag-more-btn:hover {background:var(--fill-hover)!important}
+@media (pointer:coarse) {#batchMoreMenu button {min-height:38px!important}}
 
 /* 2. Remote status strip: in-flow banner so it NEVER overlaps workbar or cards */
 .remote-status-strip {
@@ -580,13 +578,16 @@ body.studio-enabled #batchBar .batch-readonly-only {
   }
 }
 
-/* 4. Unified touch bottom selection bar (tablet <=1024px & mobile <=768px & coarse pointer) */
+/* Shared floating selection bar */
 @media (max-width: 1024px), (pointer: coarse) {
   .card, .card img {
     -webkit-touch-callout: none;
   }
+}
+@media (min-width:769px) {
   #batchBar {
     position: fixed !important;
+    top: auto !important;
     left: 12px !important;
     right: 12px !important;
     bottom: calc(14px + env(safe-area-inset-bottom)) !important;

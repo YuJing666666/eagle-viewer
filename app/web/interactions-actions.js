@@ -92,7 +92,7 @@ function openDesktopContextMenu(item, x, y, sourceEl, options) {
   if (sourceEl) sourceEl.classList.add('context-active');
   updateDesktopContextMenuState(menu, item);
   if (window.exportSelection && exportIds.length>1) {
-    menu.querySelector('[data-context-action="download"] span').textContent='下载原件 ZIP · '+exportIds.length;
+    menu.querySelector('[data-context-action="download"] span').textContent='打包下载';
   }
 
   var rect = menu.getBoundingClientRect();
