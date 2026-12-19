@@ -346,6 +346,9 @@ def test_folder_changes_reject_protected_or_stale_tree(library):
         dict(op="renameFolder", folder="child", title="Changed"),
         dict(op="create", target="child", title="New"),
         dict(op="move", folder="other", target="missing"),
+        dict(op="deleteFolder", folder="locked"),
+        dict(op="deleteFolder", folder="child"),
+        dict(op="deleteFolder", folder="missing"),
     ]:
         with pytest.raises(ValueError):
             run(root, backup, payload)
@@ -718,3 +721,53 @@ def test_organize_folder_move_replaces_source_and_skips_noop(library):
     # Moving again to same folder is a no-op (count == 0)
     noop = run(root, backup, {"op": "folder", "items": [{"id": moved.id, "mtime": moved.mtime}], "folder": f2, "target": f1})
     assert noop["count"] == 0
+
+
+def test_delete_folder_removes_subtree_and_cleans_item_refs(library):
+    import base64
+    import io
+    from PIL import Image
+    from app.api.organize import run
+
+    parent = run(studio.ROOT, studio.BACKUP, dict(op="create", title="Parent"))["id"]
+    child = run(studio.ROOT, studio.BACKUP, dict(op="create", title="Child", target=parent))["id"]
+    keep = run(studio.ROOT, studio.BACKUP, dict(op="create", title="Keep"))["id"]
+
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 24), (120, 140, 160)).save(buf, format="PNG")
+    img2 = base64.b64encode(buf.getvalue()).decode()
+
+    active_id = studio.dispatch("add", dict(**library, folders=[child, keep], tags=[]))["id"]
+    trashed_id = studio.dispatch("add", dict(image=img2, name="Trashed", folders=[parent], tags=[]))["id"]
+    assert active_id != trashed_id
+    trashed_item = parser.get_item(trashed_id)
+    run(
+        studio.ROOT,
+        studio.BACKUP,
+        dict(op="trash", items=[dict(id=trashed_id, mtime=trashed_item.mtime)]),
+    )
+
+    res = run(studio.ROOT, studio.BACKUP, dict(op="deleteFolder", folder=parent))
+    assert res["deleted"] == parent
+    assert res["removedFolders"] == 2
+    assert res["updatedItems"] == 2
+
+    # Tree only retains Keep; both Parent and Child are gone
+    tree_ids = [n.id for n in parser.get_folder_tree()]
+    assert parent not in tree_ids and child not in tree_ids and keep in tree_ids
+
+    # Active item survives intact with only `keep` remaining
+    active_after = parser.get_item(active_id)
+    assert active_after is not None
+    assert active_after.folders == [keep]
+
+    # Trashed item had its deleted folder ref cleaned and can still be restored cleanly
+    deleted_row = parser.get_deleted_items()[trashed_id]
+    run(
+        studio.ROOT,
+        studio.BACKUP,
+        dict(op="restore", items=[dict(id=trashed_id, mtime=deleted_row["mtime"])]),
+    )
+    restored = parser.get_item(trashed_id)
+    assert restored is not None and restored.folders == []
+

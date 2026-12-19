@@ -38,6 +38,7 @@
   }
   function open(title) {
     generation++;
+    dialog.classList.remove('ev-move-dialog');
     head.replaceChildren(el('strong',title),btn('关闭',()=>{if (!saving) dialog.close();}));
     body.replaceChildren();
     message.textContent = '';
@@ -46,7 +47,7 @@
     return generation;
   }
   dialog.oncancel = e=>{if (saving) e.preventDefault();};
-  dialog.onclose = ()=>{ generation++; };
+  dialog.onclose = ()=>{ generation++; dialog.classList.remove('ev-move-dialog'); };
   dialog.onkeydown = e=>e.stopPropagation();
   function ids() {
     if (mobile) return [...picked];
@@ -531,9 +532,32 @@
           if (current && row.isConnected) inlineFolder(wrap,parent,current,submit);
         } catch {edit.textContent='重试';}
       },'ev-folder-edit');
+      const del=btn('删除',()=>{
+        const name=row.querySelector('.fn')?.textContent || row.textContent.trim();
+        const box=el('dialog',null,'bin-confirm');
+        const cancel=btn('取消',()=>box.close());
+        const ok=btn('删除文件夹',async()=>{
+          cancel.disabled=ok.disabled=true;
+          ok.textContent='删除中…';
+          try {
+            await submit({op:'deleteFolder',folder:row.dataset.fid});
+            box.close();
+          } catch {
+            cancel.disabled=ok.disabled=false;
+            ok.textContent='删除文件夹';
+          }
+        },'bin-danger');
+        const actions=el('footer');
+        actions.append(cancel,ok);
+        box.append(el('strong','删除文件夹？'),el('p','将删除「'+name+'」。仅移除文件夹，素材文件仍保留在资料库中。'),actions);
+        box.onclose=()=>box.remove();
+        box.onclick=e=>{if (e.target===box && !ok.disabled) box.close();};
+        document.body.append(box);
+        box.showModal();
+      },'ev-folder-edit ev-folder-del');
       const wrap=el('div',null,'ev-touch-folder');
       row.replaceWith(wrap);
-      wrap.append(row,edit);
+      wrap.append(row,edit,del);
     });
   }
   function folderControls() {
@@ -554,59 +578,254 @@
       if (e.key==='Escape' && !menu.hidden) {hide();e.preventDefault();e.stopPropagation();}
     },true);
     let writing=false;
+    function findParentId(nodes,targetId,parentId='') {
+      for (const n of nodes || []) {
+        if (n.id===targetId) return parentId;
+        const found=findParentId(n.children,targetId,n.id);
+        if (found!==null) return found;
+      }
+      return null;
+    }
+    function collectSubtreeIds(node,out=new Set()) {
+      if (!node) return out;
+      out.add(node.id);
+      for (const child of node.children || []) collectSubtreeIds(child,out);
+      return out;
+    }
+    function hasLockedDescendant(node) {
+      if (!node) return false;
+      if (node.locked) return true;
+      return (node.children || []).some(hasLockedDescendant);
+    }
+    function menuSvg(path) {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
+    }
+    function menuItem(label,iconPath,action,opts={}) {
+      const b=el('button',null,opts.danger ? 'ev-menu-danger' : '');
+      b.type='button';
+      b.innerHTML=menuSvg(iconPath)+'<span></span>'+(opts.kbd ? '<kbd>'+opts.kbd+'</kbd>' : '');
+      b.querySelector('span').textContent=label;
+      b.onclick=()=>{hide();action();};
+      return b;
+    }
+    function confirmDeleteFolder(id) {
+      const node=findFolderNodeById(id,state.treeData);
+      if (!node || node.locked) return;
+      if (hasLockedDescendant(node)) {showToast('包含受保护的子文件夹，无法删除');return;}
+      const subtree=collectSubtreeIds(node);
+      const subCount=subtree.size-1;
+      const box=el('dialog',null,'bin-confirm');
+      const desc=subCount
+        ? '将删除「'+node.name+'」及其 '+subCount+' 个子文件夹。仅移除文件夹，素材文件仍保留在资料库中。'
+        : '将删除「'+node.name+'」。仅移除文件夹，素材文件仍保留在资料库中。';
+      const cancel=btn('取消',()=>box.close());
+      const del=btn('删除文件夹',async()=>{
+        cancel.disabled=del.disabled=true;
+        del.textContent='删除中…';
+        try {
+          await commit({op:'deleteFolder',folder:id,removedSet:subtree});
+          box.close();
+          showToast('已删除文件夹「'+node.name+'」');
+        } catch(err) {
+          cancel.disabled=del.disabled=false;
+          del.textContent='删除文件夹';
+          showToast(err.message || '删除失败');
+        }
+      },'bin-danger');
+      const actions=el('footer');
+      actions.append(cancel,del);
+      box.append(el('strong','删除文件夹？'),el('p',desc),actions);
+      box.onclose=()=>box.remove();
+      box.onclick=e=>{if (e.target===box && !del.disabled) box.close();};
+      document.body.append(box);
+      box.showModal();
+      cancel.focus();
+    }
     async function commit(data) {
       if (writing) throw new Error('请等待保存完成');
       writing=true;
+      const removedSet=data.removedSet;
+      const payload={...data};
+      delete payload.removedSet;
       try {
-        const result=await api(data);
+        const result=await api(payload);
         if (dialog.open) dialog.close();
         await fetchTree();
+        if (payload.op==='deleteFolder') {
+          if (result.id) expandFolderPathTo(result.id,state.treeData);
+          render.renderSidebar();
+          if (state.currentView==='folder' && removedSet?.has(state.currentFolderId)) {
+            if (result.id) await loadFolderItems(result.id,true,false);
+            else await loadAllItems(true,false);
+          } else {
+            await refreshCurrentView({ silent: true });
+          }
+          return result;
+        }
         expandFolderPathTo(result.id,state.treeData);
         render.renderSidebar();
         await refreshCurrentView({ silent: true });
         tree.querySelector('[data-folder-id="'+CSS.escape(result.id)+'"]')?.scrollIntoView({block:'nearest'});
+        if (payload.op==='move') {
+          const destNode=payload.target ? findFolderNodeById(payload.target,state.treeData) : null;
+          showToast(destNode ? '已移动至「'+destNode.name+'」' : '已移动至顶层目录');
+        }
+        return result;
       } catch(e) {
-        if (data.op!=='move') throw e;
+        if (payload.op!=='move') throw e;
         if (dialog.open) message.textContent=e.message;
         else showToast(e.message);
       } finally {writing=false;}
     }
+    function openMoveFolderDialog(folderId) {
+      const movingNode=findFolderNodeById(folderId,state.treeData);
+      if (!movingNode || movingNode.locked) return;
+      if (hasLockedDescendant(movingNode)) {showToast('包含受保护的子文件夹，无法移动');return;}
+      const currentParentId=findParentId(state.treeData,folderId) || '';
+      const forbidden=collectSubtreeIds(movingNode);
+      open('移动文件夹');
+      dialog.classList.add('ev-move-dialog');
+      const closeBtn=el('button',null,'ev-move-close');
+      closeBtn.type='button';
+      closeBtn.setAttribute('aria-label','关闭');
+      closeBtn.innerHTML=menuSvg('<path d="M18 6 6 18M6 6l12 12"/>');
+      closeBtn.onclick=()=>{if (!writing) dialog.close();};
+      head.replaceChildren(el('strong','移动文件夹'),closeBtn);
+      foot.replaceChildren();
+
+      const searchWrap=el('label',null,'ev-move-search');
+      searchWrap.innerHTML=menuSvg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>');
+      const searchInput=input('搜索');
+      searchWrap.append(searchInput);
+      const hint=el('div','在下方列表选择移动的位置：','ev-move-hint');
+      const list=el('div',null,'ev-move-tree');
+      body.append(searchWrap,hint,list);
+
+      const expanded=new Set();
+      // Auto-expand ancestors of the moving folder so user immediately has spatial context
+      (function expandAncestors(nodes,trail) {
+        for (const n of nodes || []) {
+          if (n.id===folderId) {trail.forEach(t=>expanded.add(t));return true;}
+          if (expandAncestors(n.children,[...trail,n.id])) return true;
+        }
+        return false;
+      })(state.treeData,[]);
+
+      const folderSvg=menuSvg('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l1.8 2h9A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/>');
+      const rootSvg=menuSvg('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/>');
+      const chevSvg=menuSvg('<path d="m9 6 6 6-6 6"/>');
+
+      function matches(node,q) {
+        if (!q) return true;
+        if ((node.name || '').toLowerCase().includes(q)) return true;
+        return (node.children || []).some(ch=>!ch.locked && matches(ch,q));
+      }
+
+      function renderTree() {
+        const q=searchInput.value.trim().toLowerCase();
+        list.replaceChildren();
+
+        if (!q || '顶层目录 根目录'.includes(q)) {
+          const rootDisabled=currentParentId==='';
+          const rootRow=el('button',null,'ev-move-row ev-move-root'+(rootDisabled ? ' is-disabled' : ''));
+          rootRow.type='button';
+          rootRow.disabled=rootDisabled;
+          rootRow.innerHTML='<span class="ev-move-spacer"></span>'+rootSvg+'<span class="ev-move-name">顶层（根目录）</span>'
+            +(rootDisabled ? '<small class="ev-move-badge">当前位置</small>' : '');
+          if (!rootDisabled) rootRow.onclick=()=>commit({op:'move',folder:folderId,target:''});
+          list.append(rootRow);
+        }
+
+        function buildNodes(nodes,container) {
+          let count=0;
+          for (const n of nodes || []) {
+            if (n.locked || !matches(n,q)) continue;
+            count++;
+            const visibleChildren=(n.children || []).filter(ch=>!ch.locked && matches(ch,q));
+            const hasChildren=visibleChildren.length>0;
+            const isOpen=q ? true : expanded.has(n.id);
+            const isSelfOrChild=forbidden.has(n.id);
+            const isCurrentParent=n.id===currentParentId;
+            const disabled=isSelfOrChild || isCurrentParent;
+
+            const wrap=el('div',null,'ev-move-node');
+            const row=el('div',null,'ev-move-row'+(disabled ? ' is-disabled' : ''));
+            if (hasChildren) {
+              const tog=el('button',null,'ev-move-toggle'+(isOpen ? ' is-open' : ''));
+              tog.type='button';
+              tog.setAttribute('aria-label',isOpen ? '收起' : '展开');
+              tog.innerHTML=chevSvg;
+              tog.onclick=e=>{
+                e.stopPropagation();
+                if (expanded.has(n.id)) expanded.delete(n.id);
+                else expanded.add(n.id);
+                renderTree();
+              };
+              row.append(tog);
+            } else {
+              row.append(el('span',null,'ev-move-spacer'));
+            }
+            const pick=el('button',null,'ev-move-pick');
+            pick.type='button';
+            pick.disabled=disabled;
+            pick.innerHTML=folderSvg+'<span class="ev-move-name"></span>'
+              +(isCurrentParent ? '<small class="ev-move-badge">当前位置</small>' : '');
+            pick.querySelector('.ev-move-name').textContent=n.name;
+            if (!disabled) pick.onclick=()=>commit({op:'move',folder:folderId,target:n.id});
+            row.append(pick);
+            wrap.append(row);
+
+            if (hasChildren && isOpen) {
+              const branch=el('div',null,'ev-move-children');
+              buildNodes(visibleChildren,branch);
+              wrap.append(branch);
+            }
+            container.append(wrap);
+          }
+          return count;
+        }
+
+        const matched=buildNodes(state.treeData,list);
+        if (!matched && q) list.append(el('div','没有匹配的文件夹','ev-move-empty'));
+      }
+
+      searchInput.oninput=renderTree;
+      renderTree();
+      searchInput.focus();
+    }
     function editFolder(op,folder,title) {
       hide();
-      if (op!=='move') {
-        const node=folder ? tree.querySelector('[data-folder-id="'+CSS.escape(folder)+'"]') : null;
-        const current=op==='renameFolder' ? findFolderNodeById(folder,state.treeData) : null;
-        if (folder && !node) return;
-        if (node) {
-          expandFolderPathTo(folder,state.treeData);
-          for (let el=node.parentElement;el && el!==tree;el=el.parentElement) el.classList.remove('collapsed');
-        }
-        if (innerWidth<=1024) document.getElementById('sidebar').classList.add('mobile-open');
-        inlineFolder(node?.querySelector('.folder-row') || tree,folder,current,commit);
+      if (op==='move') {
+        openMoveFolderDialog(folder);
         return;
       }
-      open('移动至…');
-      const dest=el('select');
-      dest.add(new Option('顶层目录',''));
-      function walk(nodes,path='') {
-        for (const n of nodes) {
-          if (n.locked || (op==='move' && n.id===folder)) continue;
-          dest.add(new Option(path+n.name,n.id));
-          walk(n.children||[],path+n.name+' / ');
-        }
+      const node=folder ? tree.querySelector('[data-folder-id="'+CSS.escape(folder)+'"]') : null;
+      const current=op==='renameFolder' ? findFolderNodeById(folder,state.treeData) : null;
+      if (folder && !node) return;
+      if (node) {
+        expandFolderPathTo(folder,state.treeData);
+        for (let el=node.parentElement;el && el!==tree;el=el.parentElement) el.classList.remove('collapsed');
       }
-      walk(state.treeData);
-      body.append(el('small','上级文件夹'),dest);
-      foot.append(btn('取消',()=>dialog.close()),btn('移动',()=>commit({op,folder,target:dest.value}),'org-primary'));
-      dest.focus();
+      if (innerWidth<=1024) document.getElementById('sidebar').classList.add('mobile-open');
+      inlineFolder(node?.querySelector('.folder-row') || tree,folder,current,commit);
     }
     const rowOf=e=>e.target.closest('.folder-row:not(.locked)');
     const idOf=row=>row.parentElement.dataset.folderId;
     function folderMenu(id,x,y) {
       const node=findFolderNodeById(id,state.treeData);
       if (!node || node.locked) return;
-      menu.replaceChildren(btn('编辑文件夹',()=>editFolder('renameFolder',id,node.name)),
-        btn('新建子文件夹',()=>editFolder('create',id,'')),btn('移动至…',()=>editFolder('move',id,'')));
+      const parentId=findParentId(state.treeData,id) || '';
+      const sep1=el('div',null,'item-context-separator');
+      const sep2=el('div',null,'item-context-separator');
+      menu.replaceChildren(
+        menuItem('新增文件夹','<path d="M12 10v6M9 13h6"/><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l1.8 2h9A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/>',()=>editFolder('create',parentId,'')),
+        menuItem('新增子文件夹','<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l1.8 2h9A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M10 13h5M12.5 10.5v5"/>',()=>editFolder('create',id,'')),
+        menuItem('移动文件夹','<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l1.8 2h9A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M9 13h6m-2.5-2.5L15 13l-2.5 2.5"/>',()=>editFolder('move',id,'')),
+        sep1,
+        menuItem('编辑文件夹','<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',()=>editFolder('renameFolder',id,node.name),{kbd:'F2'}),
+        sep2,
+        menuItem('删除文件夹','<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l1.8 2h9A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="m10 11 4 4m0-4-4 4"/>',()=>confirmDeleteFolder(id),{danger:true,kbd:'Del'})
+      );
       menu.hidden=false;
       menu.classList.add('open');
       menu.style.left=Math.max(8,Math.min(x,innerWidth-menu.offsetWidth-8))+'px';
@@ -622,9 +841,13 @@
     },true);
     tree.addEventListener('keydown',e=>{
       const row=rowOf(e);
-      if (row && e.key==='F2') {
+      if (!row) return;
+      if (e.key==='F2') {
         e.preventDefault();e.stopPropagation();
         editFolder('renameFolder',idOf(row),'');
+      } else if ((e.key==='Delete' || e.key==='Backspace') && !state.selectedIds.size) {
+        e.preventDefault();e.stopPropagation();
+        confirmDeleteFolder(idOf(row));
       }
     },true);
     tree.addEventListener('click',e=>{

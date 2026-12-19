@@ -39,6 +39,7 @@ class Request(BaseModel):
         "move",
         "create",
         "renameFolder",
+        "deleteFolder",
     ]
     items: list[Selection] = Field(default_factory=list, max_length=100)
     add: list[str] = Field(default_factory=list, max_length=100)
@@ -116,6 +117,52 @@ def change_tree(root, backup, meta, p):
         check(p.folder in entries, "文件夹已变化")
         node, siblings, parents = entries[p.folder]
         check(not any(p.folder in entries[k][2] for k in locked), "包含受保护的子文件夹")
+    if p.op == "deleteFolder":
+        removed_ids: set[str] = set()
+
+        def collect_ids(entry):
+            removed_ids.add(entry["id"])
+            for child in entry.get("children") or []:
+                collect_ids(child)
+
+        collect_ids(node)
+        siblings.remove(node)
+        meta["modificationTime"] = now
+        changes: dict[str, object] = {"metadata.json": meta}
+        times = writer.load(writer.verify_path(root, "mtime.json"), {})
+        updated_items = 0
+        candidate_ids: list[tuple[str, int]] = []
+        for item in parser.get_all_items():
+            if removed_ids.intersection(item.folders or ()):
+                candidate_ids.append((item.id, item.mtime))
+        for key, row in parser.get_deleted_items().items():
+            candidate_ids.append((key, int(row.get("mtime") or 0)))
+        for item_id, item_mtime in candidate_ids:
+            rel = f"images/{item_id}.info/metadata.json"
+            path = writer.verify_path(root, rel)
+            if not path.exists():
+                continue
+            record = writer.load(path)
+            old_folders = list(record.get("folders") or [])
+            new_folders = [fid for fid in old_folders if fid not in removed_ids]
+            if new_folders == old_folders:
+                continue
+            record["folders"] = new_folders
+            stamp = max(now, item_mtime + 1, int(record.get("modificationTime", record.get("mtime", 0))) + 1)
+            times[item_id] = stamp
+            record.update(modificationTime=stamp, lastModified=stamp)
+            changes[rel] = record
+            updated_items += 1
+        if updated_items:
+            changes["mtime.json"] = times
+        writer.commit(root, backup, changes)
+        return dict(
+            id=parents[-1] if parents else "",
+            deleted=p.folder,
+            name=node.get("name", ""),
+            removedFolders=len(removed_ids),
+            updatedItems=updated_items,
+        )
     if p.op in ("create", "renameFolder"):
         name = p.title.strip()
         check(name and len(name) <= 100 and "/" not in name, "请输入有效文件夹名称")
@@ -148,7 +195,7 @@ def run(root, backup, data):
             return purge(root, backup, p)
         if p.op in ("bin", "color"):
             return browse(p)
-        if p.op in ("move", "create", "renameFolder"):
+        if p.op in ("move", "create", "renameFolder", "deleteFolder"):
             check(not parser.get_library_status()["changed"], "外部图库已变化，请重新加载")
             meta = writer.load(writer.verify_path(root, "metadata.json"))
             check(str(meta.get("applicationVersion", "")).startswith("4."), "仅支持 Eagle 4")
