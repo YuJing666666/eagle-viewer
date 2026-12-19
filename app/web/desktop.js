@@ -183,11 +183,24 @@
       if (token !== revision) return;
       results.replaceChildren();
       results.scrollTop = 0;
-      const groups = mode==='tag' ? tagGroups(list) : [['',list,'']];
+      let groups = [['',list,'']];
+      if (mode==='tag' && !query) groups = tagGroups(list);
+      if (mode==='tag' && query) {
+        const exact = list.filter(r=>!r.add && r.name.toLowerCase()===text.toLowerCase());
+        const other = list.filter(r=>!r.add && !exact.includes(r));
+        groups = [['',exact.concat(other),'•'],['',list.filter(r=>r.add),'＋']];
+      }
+      if (mode==='folder' && tab===0 && !query) {
+        const byId = new Map(list.map(r=>[r.id,r]));
+        const used = recent('folders').map(id=>byId.get(id)).filter(Boolean).slice(0,3);
+        if (used.length) {
+          groups = [['最近使用',used,''],['全部文件夹',list,'']];
+        }
+      }
       for (const [title,group,mark] of groups) {
         if (!group.length) continue;
         if (title) results.append(label(title+' ('+group.length+')','ev-group'));
-        if (alpha && mode==='tag') group.sort((a,b)=>a.name.localeCompare(b.name,'zh'));
+        if (alpha && mode==='tag' && !query) group.sort((a,b)=>a.name.localeCompare(b.name,'zh'));
         for (const r of group) {
           const b = button('',()=>choose(r));
           if (mark) b.append(label(mark,'ev-marker'));
@@ -250,9 +263,9 @@
     pick.style.removeProperty('top');
     pin.setAttribute('aria-pressed',String(pinned));
     pin.hidden=sort.hidden=kind!=='tag';
-    close.hidden=kind!=='jump';
+    close.hidden=false;
     input.value = '';
-    input.placeholder = kind === 'jump' ? '搜索（支持拼音、模糊关键字）' : '搜索…';
+    input.placeholder = kind === 'jump' ? '搜索…' : kind === 'tag' ? '搜索或新建，逗号分隔' : '搜索文件夹';
     input.setAttribute('aria-label',kind==='jump'?'快速查找':(kind==='tag'?'搜索或新建标签':'添加至文件夹')+' · '+ids.length+' 项');
     const names = kind === 'jump' ? ['文件夹','标签','智能文件夹','文档'] :
       kind === 'folder' ? ['全部','最近使用','已归属'] : [];
@@ -289,7 +302,10 @@
   pick.onkeydown = e => {
     e.stopPropagation();
     if (e.isComposing) return;
-    if (e.key === 'Escape') pick.close();
+    if (e.key === 'Escape') {
+      if (input.value) { input.value=''; input.focus(); paint(); }
+      else pick.close();
+    }
     else if (e.key === 'Tab' && tabs.children.length) changeTab(tab+(e.shiftKey?-1:1));
     else if (mode==='tag' && !input.value && ['ArrowLeft','ArrowRight'].includes(e.key)) activate(index+(e.key==='ArrowRight'?1:-1));
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
