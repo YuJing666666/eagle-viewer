@@ -1,10 +1,12 @@
 import logging
+import re
 import threading
 import os
 import json
 import hmac
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from fastapi import FastAPI, HTTPException, Request, Form
 from pydantic import BaseModel
@@ -22,7 +24,7 @@ from app.config import (
     VIEWER_WRITE_KEY,
 )
 from app.api.folders import router as folders_router
-from app.api.items import router as items_router
+from app.api.items import router as items_router, verify_drag_token
 from app.vault import (
     APP_VERSION,
     discover_libraries,
@@ -102,6 +104,20 @@ PUBLIC_LOGIN_ASSETS = frozenset({
 })
 
 
+_DRAG_FILE_PATH_RE = re.compile(r"^/api/items/([a-zA-Z0-9_-]+)/file(?:/[^/]+)?$")
+
+
+def _has_valid_drag_token(scope: dict) -> bool:
+    if scope.get("method") not in ("GET", "HEAD"):
+        return False
+    m = _DRAG_FILE_PATH_RE.match(scope.get("path", ""))
+    if not m:
+        return False
+    qs = parse_qs((scope.get("query_string") or b"").decode("latin-1"), keep_blank_values=False)
+    token = (qs.get("drag") or [""])[0]
+    return verify_drag_token(m.group(1), token, VIEWER_SECRET_KEY)
+
+
 class AuthMiddleware:
     """未设置密码时放行；设置了密码则校验 session，未登录时 API 返回 401、页面重定向到 /login。"""
 
@@ -138,6 +154,9 @@ class AuthMiddleware:
         # Session 由 SessionMiddleware 填充，需在 Auth 之前执行
         session = scope.get("session") or {}
         if session.get("logged_in"):
+            await self.app(scope, receive, send)
+            return
+        if _has_valid_drag_token(scope):
             await self.app(scope, receive, send)
             return
         if path.startswith("/api/"):

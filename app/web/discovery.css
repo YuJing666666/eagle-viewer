@@ -118,24 +118,34 @@ body:has(.ds-page:not(.ds-inline)) .sidebar-item.active:not(.ds-active) {backgro
 .ds-page[data-mode=bin] input {user-select:text}
 .ds-page[data-mode=bin] .bin-pick img {-webkit-user-drag:none}
 
-#mainArea:has(>.ds-inline.has-results)>#contentBody {display:none}
-.ds-page.ds-inline {padding:0 14px 10px;border-bottom:1px solid #8883}
-.ds-inline:not(.has-results) {flex:0 0 auto;max-height:45vh}
-.ds-inline:not(.has-results) :is(.ds-grid,footer) {display:none}
-.ds-inline header,.ds-quick-image header {padding:6px 0;margin:0;border:0}
-.ds-inline header button:last-child,.ds-quick-image header button:last-child {margin-left:auto}
-.ds-inline summary {cursor:pointer;opacity:.78;padding:4px 0}
+#mainArea:has(>.ds-inline.has-results)>#contentBody,#mainArea:has(>.ds-inline.has-results)>#contentToolbar {display:none}
+.ds-page.ds-inline {padding:0 16px 24px}
+.ds-inline-bar {border-bottom:1px solid var(--border);padding:8px 0;margin-bottom:10px}
+.ds-inline-bar output {padding:0;margin-right:auto;font-size:12px}
+.ds-search-popover {position:fixed;z-index:820;max-height:min(70vh,540px);overflow:auto;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--card-bg);color:var(--text);font-size:13px;box-shadow:0 18px 48px rgba(0,0,0,.46);box-sizing:border-box}
+[data-theme="light"] .ds-search-popover {box-shadow:0 14px 36px rgba(0,0,0,.14)}
+.ds-search-popover[hidden] {display:none!important}
+.ds-search-popover header {padding:0 0 8px;margin-bottom:8px;border-bottom:1px solid var(--border)}
+.ds-search-popover strong {font-size:13px;font-weight:600;margin-right:auto}
+.ds-search-popover :is(button,input,select) {background:var(--fill);border:1px solid var(--border);color:var(--text);border-radius:7px;font:inherit;padding:5px 9px;min-width:0;max-width:100%}
+.ds-search-popover button {cursor:pointer}
+.ds-search-popover button:hover {background:var(--fill-hover)}
+.ds-search-popover button.primary {background:var(--ev-pick);border-color:var(--border);font-weight:600}
+.ds-search-popover .ds-pop-close {display:inline-grid;place-items:center;width:28px;height:28px;padding:0;background:transparent;border-color:transparent;color:var(--text-muted)}
+.ds-search-popover .ds-pop-close:hover {background:var(--fill-hover);color:var(--text)}
+.ds-search-popover input {flex:1 1 130px}
+.ds-search-popover option {background:var(--card-bg);color:var(--text)}
+.ds-search-popover fieldset {min-width:0;border:1px solid var(--border);border-radius:9px;padding:6px 10px;margin:0 0 8px;background:var(--bg)}
+.ds-search-popover fieldset .ds-row {padding:4px 0}
+.ds-search-popover details {margin-top:4px;padding-top:6px;border-top:1px solid var(--border)}
+.ds-search-popover summary {cursor:pointer;opacity:.78;padding:4px 0;font-size:12px}
+.ds-search-popover .ds-pop-status {display:block;font-size:12px;color:var(--danger,#e15555);padding:6px 0 0}
+.ds-search-popover .ds-pop-status:empty {display:none}
+.ds-search-popover [hidden] {display:none!important}
+.ds-quick-image header {padding:6px 0;margin:0;border:0}
+.ds-quick-image header button:last-child {margin-left:auto}
 .ds-quick-image .visual-drop {min-height:42px;flex:0 1 auto;gap:8px}
 .ds-quick-image .visual-drop img {width:36px;height:36px}
-
-.ds-inline output:empty {display:none}
-.ds-inline fieldset {padding:3px 8px;margin:0}
-.ds-inline fieldset .ds-row {padding:3px 0}
-.ds-inline :is(button,input,select) {padding:5px 8px}
-@media(min-width:1050px) {
-  .ds-inline fieldset {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  .ds-inline .ds-rule {flex:1 1 320px}
-}
 .mobile-search-modes button:only-child {grid-column:1/-1}
 
 #inspector.open #inspectorInner {width:100%;box-sizing:border-box}

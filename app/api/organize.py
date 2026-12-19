@@ -165,6 +165,7 @@ def run(root, backup, data):
         deleted = parser.get_deleted_items()
         now = int(time.time() * 1000)
         changes, moves = {}, []
+        updated = 0
         times = writer.load(writer.verify_path(root, "mtime.json"), {})
         for i in p.items:
             item = parser.get_item(i.id)
@@ -198,19 +199,27 @@ def run(root, backup, data):
                 check(len(record["tags"]) <= 100, "标签过多")
             elif p.op == "folder":
                 check(p.folder in folders, "目标文件夹不可用")
-                record["folders"] = list(dict.fromkeys((record.get("folders") or []) + [p.folder]))
+                old_folders = list(record.get("folders") or [])
+                current = [f for f in old_folders if not p.target or f != p.target or f == p.folder]
+                new_folders = list(dict.fromkeys(current + [p.folder]))
+                if new_folders == old_folders:
+                    continue
+                record["folders"] = new_folders
             elif p.op in ("trash", "restore"):
                 record["isDeleted"] = not restoring
             times[i.id] = max(now, i.mtime + 1)
             record.update(modificationTime=times[i.id], lastModified=times[i.id])
             changes[rel] = record
+            updated += 1
+        if not updated:
+            return dict(count=0)
         changes["mtime.json"] = times
         if p.op in ("tags", "properties") and p.add:
             tags = writer.load(writer.verify_path(root, "tags.json"), {})
             tags["historyTags"] = list(dict.fromkeys((tags.get("historyTags") or []) + p.add))
             changes["tags.json"] = tags
         writer.commit(root, backup, changes, moves=moves)
-        return dict(count=len(p.items))
+        return dict(count=updated)
 
 
 def bin_preview(root, key):

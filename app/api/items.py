@@ -1,14 +1,52 @@
 import base64
+import hashlib
+import hmac
 import mimetypes
+import re
+import time
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 
+from app.config import VIEWER_PASSWORD, VIEWER_SECRET_KEY
 from app.vault import get_item, item_to_dict
 
 router = APIRouter(prefix="/api", tags=["items"])
+
+DRAG_TOKEN_TTL = 60
+
+
+def create_drag_token(item_id: str, secret: str | None = None, ttl: int = DRAG_TOKEN_TTL) -> str:
+    key = VIEWER_SECRET_KEY if secret is None else secret
+    exp = int(time.time()) + ttl
+    sig = hmac.new(key.encode(), f"drag:{item_id}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return f"{exp}.{sig}"
+
+
+def verify_drag_token(item_id: str, token: str, secret: str | None = None) -> bool:
+    key = VIEWER_SECRET_KEY if secret is None else secret
+    if not key or not token or "." not in token:
+        return False
+    exp_str, sig = token.split(".", 1)
+    if not exp_str.isdigit() or len(sig) != 32:
+        return False
+    exp = int(exp_str)
+    now = int(time.time())
+    if exp < now or exp > now + DRAG_TOKEN_TTL + 15:
+        return False
+    expected = hmac.new(key.encode(), f"drag:{item_id}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.compare_digest(sig, expected)
+
+
+def _safe_drag_filename(item) -> str:
+    ext = re.sub(r"[^a-zA-Z0-9]", "", str(item.ext or "")).lower()
+    base = re.sub(r'[\\/:*?"<>|#%\x00-\x1f]', "_", str(item.name or item.id)).strip(" .") or item.id
+    suffix = f".{ext}" if ext else ""
+    if suffix and not base.lower().endswith(suffix):
+        return base + suffix
+    return base
 
 # 1x1 transparent PNG (avoid 404 when item has no thumbnail file)
 _PLACEHOLDER_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
@@ -137,12 +175,30 @@ def api_item_thumbnail(item_id: str):
     )
 
 
+@router.post("/items/{item_id}/drag-token")
+def api_item_drag_token(item_id: str):
+    """Issue a short-lived single-item read URL for dragging an image into native desktop apps."""
+    item = get_item(item_id)
+    if not item or not _is_image_item(item):
+        raise HTTPException(status_code=404, detail="Item not found")
+    path = Path(item.main_file_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="File not found")
+    safe_name = _safe_drag_filename(item)
+    url = f"/api/items/{quote(item.id, safe='')}/file/{quote(safe_name, safe='')}"
+    if VIEWER_PASSWORD and VIEWER_SECRET_KEY:
+        token = create_drag_token(item.id)
+        url = f"{url}?drag={token}"
+    return {"url": url, "filename": safe_name, "ttl": DRAG_TOKEN_TTL}
+
+
 @router.get("/items/{item_id}/file")
 @router.get("/items/{item_id}/file/{download_name}")
 def api_item_file(
     item_id: str,
     download: bool = False,
     download_name: str | None = None,
+    drag: str | None = None,
     request: Request = None,
 ):
     """Stream the main media file for preview or download (read-only)."""
@@ -155,7 +211,7 @@ def api_item_file(
     media_type = _guess_media_type(path)
     filename = f"{item.name}.{item.ext}" if item.ext else path.name
     # 预览（inline）允许浏览器缓存整图，避免每次左右切换都重新从远端挂载拉全图导致卡顿；
-    # 下载（attachment）不缓存。SW 仍不缓存 /api，此处仅设置 HTTP 响应头，不违反 PWA 契约。
+    # 下载（attachment）与临时拖拽链接不缓存。SW 仍不缓存 /api，此处仅设置 HTTP 响应头，不违反 PWA 契约。
     size = path.stat().st_size
     range_header = request.headers.get("range") if request else None
     byte_range = _parse_range(range_header, size)
@@ -163,7 +219,9 @@ def api_item_file(
         "Accept-Ranges": "bytes",
         "Content-Disposition": _content_disposition(filename, download),
     }
-    if not download:
+    if drag:
+        headers["Cache-Control"] = "private, no-store"
+    elif not download:
         headers["Cache-Control"] = "private, max-age=86400"
     if media_type == "application/pdf" and not download:
         # The mobile preview embeds PDFs in a same-origin iframe. Keep the

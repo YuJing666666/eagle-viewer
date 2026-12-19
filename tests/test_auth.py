@@ -200,3 +200,47 @@ def test_studio_origin_validation_behind_reverse_proxy():
             },
         )
     )
+
+
+def test_signed_drag_token_allows_unauthenticated_single_item_fetch(monkeypatch, sample_library):
+    from starlette.middleware.sessions import SessionMiddleware
+
+    import app.api.items as items_api
+
+    monkeypatch.setattr(main, "VIEWER_PASSWORD", "secret-pass")
+    monkeypatch.setattr(main, "VIEWER_SECRET_KEY", "test-signing-key-32bytes")
+    monkeypatch.setattr(items_api, "VIEWER_PASSWORD", "secret-pass")
+    monkeypatch.setattr(items_api, "VIEWER_SECRET_KEY", "test-signing-key-32bytes")
+    monkeypatch.setattr(main, "VIEWER_API_TOKEN", "")
+
+    secured = SessionMiddleware(AuthMiddleware(main.app), secret_key="test-signing-key-32bytes")
+    with TestClient(secured) as authed, TestClient(secured) as anon:
+        # Unauthenticated cannot mint drag token or fetch image directly
+        assert anon.post("/api/items/item-one/drag-token").status_code == 401
+        assert anon.get("/api/items/item-one/file/a.png").status_code == 401
+
+        # Authenticated user mints a short-lived drag token
+        login = authed.post("/login", data={"password": "secret-pass", "mode": "viewer"}, follow_redirects=False)
+        assert login.status_code == 302
+        tok_resp = authed.post("/api/items/item-one/drag-token")
+        assert tok_resp.status_code == 200
+        signed_url = tok_resp.json()["url"]
+        assert "?drag=" in signed_url
+
+        # Native desktop app (no cookies!) can download that exact image
+        fetched = anon.get(signed_url)
+        assert fetched.status_code == 200
+        assert fetched.headers["content-type"].startswith("image/")
+        assert fetched.headers["cache-control"] == "private, no-store"
+        assert fetched.content == authed.get("/api/items/item-one/file").content
+
+        # Token is strictly bound to item-one (cannot access another item)
+        wrong_item = signed_url.replace("item-one", "item-wide")
+        assert anon.get(wrong_item).status_code == 401
+
+        # Forged or expired tokens are rejected
+        assert anon.get("/api/items/item-one/file/a.png?drag=9999999999." + "0" * 32).status_code == 401
+        assert anon.get("/api/items/item-one/file/a.png?drag=1." + "0" * 32).status_code == 401
+
+        # Locked items cannot get a drag token
+        assert authed.post("/api/items/item-locked/drag-token").status_code == 404

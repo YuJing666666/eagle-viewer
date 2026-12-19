@@ -16,6 +16,14 @@ window.discovery=(()=>{
   });
   document.addEventListener('click',e=>{
     if (active?.classList.contains('ds-docked') && e.target.closest('#searchInput')) return;
+    if (active?.classList.contains('ds-inline')) {
+      if (e.target.closest('.ds-search-popover,.search-tool-btn[data-page=search],[data-inline-toggle]')) return;
+      if (active.closePopover && !active.popoverHidden?.()) {
+        if (active.classList.contains('has-results')) { active.closePopover(); return; }
+        close();
+        return;
+      }
+    }
     if (active && e.target.closest('#sidebar,#tabs,#topbar,.toolbar') && !e.target.closest('[data-page]')) close();
   },true);
   document.addEventListener('input',e=>{
@@ -24,11 +32,20 @@ window.discovery=(()=>{
   document.addEventListener('keydown',e=>{
     if (!active || document.querySelector('.preview-overlay,.compare-overlay,dialog[open]')) return;
     if (active.binKey?.(e)) {e.preventDefault();e.stopImmediatePropagation();return;}
-    if (e.key==='Escape') {e.preventDefault();close();}
-    if (!e.target.closest('.ds-page input,.ds-page select')) e.stopImmediatePropagation();
+    if (e.key==='Escape') {
+      e.preventDefault();
+      if (active.classList.contains('ds-inline') && active.classList.contains('has-results') && !active.popoverHidden?.()) {
+        active.closePopover?.();
+      } else close();
+      return;
+    }
+    if (!e.target.closest('.ds-page input,.ds-page select,.ds-search-popover input,.ds-search-popover select')) e.stopImmediatePropagation();
   },true);
   function open(mode,ui,push=true) {
-    if (ui.inline && active?.classList.contains('ds-inline')) return close();
+    if (ui.inline && active?.classList.contains('ds-inline')) {
+      if (active.classList.contains('has-results')) return active.togglePopover?.();
+      return close();
+    }
     if (ui.inline && history.state?.discovery) close();
     // Keep clipboard images out of navigation history.
     context={...ui};
@@ -50,26 +67,79 @@ window.discovery=(()=>{
     const footer=el('footer',null,'ds-row');
     header.append(btn('‹ 返回',close),el('strong',titles[mode]));
     page.append(header,editor,status,grid,footer);
+    let popStatus;
     if (ui.inline) {
       page.classList.add('ds-inline');
+      page.hidden=true;
       const toggle=document.querySelector('.search-tool-btn[data-page=search]');
-      toggle?.setAttribute('aria-expanded','true');
-      page.dispose=()=>toggle?.setAttribute('aria-expanded','false');
+      const popover=el('div',null,'ds-search-popover');
+      popover.setAttribute('role','dialog');
+      popover.setAttribute('aria-label','高级搜索');
+      popStatus=el('output',null,'ds-pop-status');
       const upload=el('input');
       upload.type='file';
       upload.hidden=true;
       upload.accept='image/jpeg,image/png,image/webp,image/gif';
       upload.onchange=()=>{if(upload.files.length) ui.openSearchTool('visual','',upload.files[0]);};
+      const closePopBtn=btn('',()=>{
+        if (page.classList.contains('has-results')) hidePopover();
+        else close();
+      },'ds-pop-close');
+      closePopBtn.title='关闭';
+      closePopBtn.setAttribute('aria-label','关闭');
+      closePopBtn.innerHTML='<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
       header.replaceChildren(el('strong','高级搜索'),upload,
         btn('以图搜图',()=>upload.click()),
         btn('语义搜索',()=>ui.openSearchTool('semantic',ui.initialQuery)),
-        btn('收起',close));
+        closePopBtn);
+      popover.append(header,editor,popStatus);
+      document.body.append(popover);
+      const resultBar=el('div',null,'ds-row ds-inline-bar');
+      const adjustBtn=btn('调整条件',()=>showPopover());
+      adjustBtn.dataset.inlineToggle='1';
+      resultBar.append(el('strong','高级筛选'),status,adjustBtn,btn('退出筛选',close));
+      page.replaceChildren(resultBar,grid,footer);
       document.getElementById('contentBody').before(page);
+      function positionPopover() {
+        const anchor=document.querySelector('.toolbar .search-box')||toggle;
+        if (!anchor) return;
+        const r=anchor.getBoundingClientRect();
+        const w=Math.min(Math.max(r.width,520),window.innerWidth-20);
+        const left=Math.max(10,Math.min(r.right-w,window.innerWidth-w-10));
+        popover.style.top=(r.bottom+6)+'px';
+        popover.style.left=left+'px';
+        popover.style.width=w+'px';
+      }
+      function showPopover() {
+        popover.hidden=false;
+        positionPopover();
+        toggle?.setAttribute('aria-expanded','true');
+        toggle?.classList.add('ds-active');
+      }
+      function hidePopover() {
+        popover.hidden=true;
+        toggle?.setAttribute('aria-expanded','false');
+        if (!page.classList.contains('has-results')) toggle?.classList.remove('ds-active');
+      }
+      showPopover();
+      window.addEventListener('resize',positionPopover);
+      page.closePopover=hidePopover;
+      page.popoverHidden=()=>popover.hidden;
+      page.togglePopover=()=>{if(popover.hidden) showPopover(); else hidePopover();};
+      page.dispose=()=>{
+        window.removeEventListener('resize',positionPopover);
+        popover.remove();
+        toggle?.setAttribute('aria-expanded','false');
+        toggle?.classList.remove('ds-active');
+      };
     } else document.getElementById(mobile?'view':'mainArea').append(page);
     const query=input('搜索名称'),color=input('选择颜色','#cc4949');
     const marked=new Map();
     let offset=0, serial=0, timer, conditions=[], seed=0, op=mode;
-    const report=msg=>{status.textContent=msg;};
+    const report=msg=>{
+      status.textContent=msg;
+      if (popStatus) popStatus.textContent=page.classList.contains('has-results')?'':msg;
+    };
     let restoring=false;
     const all=btn('全选本页',()=>{
       if (marked.size===page.items.length) marked.clear();
@@ -404,7 +474,12 @@ window.discovery=(()=>{
       return shuffle();
     } else if (mode==='search'||mode==='smart') {
       window.mountRuleEditor(editor,ui,(next,rules)=>{
-        if(ui.inline) page.classList.add('has-results');
+        if(ui.inline) {
+          page.classList.add('has-results');
+          page.hidden=false;
+          page.closePopover?.();
+          if (popStatus) popStatus.textContent='';
+        }
         op=next;
         conditions=rules;
         report('查找中…');

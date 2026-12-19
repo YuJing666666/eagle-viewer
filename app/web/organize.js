@@ -61,6 +61,14 @@
     if (!trash) message.textContent = '正在保存…';
     try {
       if (trash) {
+        const trashIds = data.items.map(i => i.id);
+        if (!mobile) {
+          state.selectedIds.clear();
+          state.lastSelectedId = '';
+          state.lastFocusedItemId = '';
+          updateBatchBar();
+          render.removeItemsFromView?.(trashIds);
+        }
         const rows=await api({op:'details',items:data.items});
         data.items=rows.items.map(({id,mtime})=>({id,mtime}));
       }
@@ -85,9 +93,12 @@
       await Promise.all([fetchTags(),fetchTree()]);
       render.renderTagList();
       render.renderSidebar();
-      await refreshCurrentView();
+      await refreshCurrentView({ silent: true });
     } catch (e) {
-      if (trash) return trashError(committed?'已移入回收站，请刷新列表':e.message);
+      if (trash) {
+        if (!mobile) refreshCurrentView({ silent: true }).catch(()=>{});
+        return trashError(committed?'已移入回收站，请刷新列表':e.message);
+      }
       if (dialog.open) message.textContent = e.message;
       else if (mobile) location.reload();
       else showToast('已保存，请刷新查看');
@@ -552,7 +563,7 @@
         await fetchTree();
         expandFolderPathTo(result.id,state.treeData);
         render.renderSidebar();
-        await refreshCurrentView();
+        await refreshCurrentView({ silent: true });
         tree.querySelector('[data-folder-id="'+CSS.escape(result.id)+'"]')?.scrollIntoView({block:'nearest'});
       } catch(e) {
         if (data.op!=='move') throw e;

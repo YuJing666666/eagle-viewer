@@ -1,7 +1,8 @@
 'use strict';
 
 // ===== Main render =====
-function renderContent() {
+function renderContent(options) {
+  var opts = options || {};
   var body = document.getElementById('contentBody');
   var toolbar = document.getElementById('contentToolbar');
   var titleEl = document.getElementById('contentTitle');
@@ -28,6 +29,71 @@ function renderContent() {
     return;
   }
   if (controlsEl) controlsEl.style.display = '';
+
+  var filteredItems = typeof getFilteredItemsForView === 'function' ? getFilteredItemsForView(state.currentItems) : state.currentItems;
+  var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
+  var showSubfolders = prefs.showSubfoldersAbove !== false && state.currentSubfolders.length > 0;
+  if (EagleViewer.modules.interactions && EagleViewer.modules.interactions.updateEagleFilterBarUI) {
+    EagleViewer.modules.interactions.updateEagleFilterBarUI();
+  }
+
+  // Seamless in-place grid reconciliation: keeps decoded <img> cards alive so moves/imports never flash.
+  if (opts.silent && state.viewMode === 'grid' && filteredItems.length) {
+    var existingMasonry = body.querySelector('.masonry');
+    var hasSubfolders = !!body.querySelector('.subfolder-section');
+    if (existingMasonry && hasSubfolders === showSubfolders) {
+      var prevScroll = opts.preserveScroll != null ? opts.preserveScroll : body.scrollTop;
+      var existingMap = new Map();
+      Array.prototype.slice.call(existingMasonry.querySelectorAll(':scope > .card[data-item-id]')).forEach(function(el) {
+        existingMap.set(el.dataset.itemId, el);
+      });
+      var targetIds = new Set(filteredItems.map(function(i) { return i.id; }));
+      existingMap.forEach(function(el, id) {
+        if (!targetIds.has(id)) el.remove();
+      });
+      var scratch = document.createElement('div');
+      filteredItems.forEach(function(item, idx) {
+        var existing = existingMap.get(item.id);
+        var fKey = (item.folders || []).join(',');
+        var tKey = (item.tags || []).join(',');
+        var mKey = String(item.mtime || 0);
+        var nameEl = existing ? existing.querySelector('.card-details-name') : null;
+        var unchanged = existing && existing.dataset.mtime === mKey && existing.dataset.foldersKey === fKey &&
+          existing.dataset.tagsKey === tKey && (!nameEl || nameEl.textContent === (item.name || '未命名'));
+        var node;
+        if (unchanged) {
+          node = existing;
+        } else {
+          scratch.innerHTML = '';
+          renderItemCard(item, scratch);
+          node = scratch.firstElementChild;
+          if (existing) {
+            var oldImg = existing.querySelector('.card-thumb img');
+            var newImg = node.querySelector('.card-thumb img');
+            if (oldImg && newImg && oldImg.complete && oldImg.naturalWidth > 0) {
+              oldImg.alt = newImg.alt;
+              newImg.replaceWith(oldImg);
+            }
+            existing.replaceWith(node);
+          }
+        }
+        if (existingMasonry.children[idx] !== node) {
+          existingMasonry.insertBefore(node, existingMasonry.children[idx] || null);
+        }
+      });
+      existingMasonry.classList.toggle('compact-grid', useCompactGridLayout());
+      applyMasonryColumnCount(existingMasonry, filteredItems.length);
+      var wrap = existingMasonry.parentElement;
+      if (wrap) {
+        var oldStatus = wrap.querySelector('.load-more-status');
+        if (oldStatus) oldStatus.remove();
+        renderLoadMoreStatus(wrap);
+      }
+      updateCheckboxesInView();
+      body.scrollTop = prevScroll;
+      return;
+    }
+  }
 
   body.innerHTML = '';
 
@@ -59,13 +125,6 @@ function renderContent() {
         body.innerHTML = '<div class="empty-state">' + iconFolderOutline() + '<span>' + (state.currentEmptyMsg || '暂无素材') + '</span></div>';
       }
     return;
-  }
-
-  var filteredItems = typeof getFilteredItemsForView === 'function' ? getFilteredItemsForView(state.currentItems) : state.currentItems;
-  var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
-  var showSubfolders = prefs.showSubfoldersAbove !== false && state.currentSubfolders.length > 0;
-  if (EagleViewer.modules.interactions && EagleViewer.modules.interactions.updateEagleFilterBarUI) {
-    EagleViewer.modules.interactions.updateEagleFilterBarUI();
   }
 
   if (state.viewMode === 'list') {
@@ -135,8 +194,39 @@ function renderContent() {
     bindOfflineSnapshotBanner();
   }
   updateCheckboxesInView();
+  if (opts.preserveScroll != null) body.scrollTop = opts.preserveScroll;
   focusPendingItemWhenLoaded();
 }
+
+function removeItemsFromView(ids) {
+  var removeSet = new Set(ids || []);
+  if (!removeSet.size) return;
+  var before = state.currentItems.length;
+  state.currentItems = state.currentItems.filter(function(i) { return !removeSet.has(i.id); });
+  var removedCount = before - state.currentItems.length;
+  if (!removedCount) return;
+  state.currentTotal = Math.max(0, (state.currentTotal || 0) - removedCount);
+  if (state.inspectorItem && removeSet.has(state.inspectorItem.id) && renderModule.closeInspector) {
+    renderModule.closeInspector();
+  }
+  if (state.viewMode === 'grid') {
+    var masonry = document.querySelector('#contentBody .masonry');
+    if (masonry) {
+      removeSet.forEach(function(id) {
+        var el = masonry.querySelector('.card[data-item-id="' + CSS.escape(id) + '"]');
+        if (el) el.remove();
+      });
+      if (state.currentItems.length) {
+        applyMasonryColumnCount(masonry, state.currentItems.length);
+        updateContentTitle();
+        return;
+      }
+    }
+  }
+  var body = document.getElementById('contentBody');
+  renderContent({ preserveScroll: body ? body.scrollTop : 0 });
+}
+renderModule.removeItemsFromView = removeItemsFromView;
 
 function renderSubfoldersSection(subfolders, parentWrap) {
   var section = document.createElement('div');

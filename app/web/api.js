@@ -106,17 +106,18 @@ async function fetchLibraryStatus(deep) {
   return fetchJson('/api/library/status' + (deep ? '?deep=true' : ''));
 }
 
-async function refreshCurrentView() {
-  if (state.currentView === 'folder' && state.currentFolderId) return loadFolderItems(state.currentFolderId);
-  if (state.currentView === 'smart-folder' && state.currentSmartFolderId) return loadSmartFolderItems(state.currentSmartFolderId);
-  if (state.currentView === 'tag' && state.currentTagName) return loadTagItems(state.currentTagName);
+async function refreshCurrentView(options) {
+  var silent = !!(options && options.silent);
+  if (state.currentView === 'folder' && state.currentFolderId) return loadFolderItems(state.currentFolderId, true, silent);
+  if (state.currentView === 'smart-folder' && state.currentSmartFolderId) return loadSmartFolderItems(state.currentSmartFolderId, true, silent);
+  if (state.currentView === 'tag' && state.currentTagName) return loadTagItems(state.currentTagName, true, silent);
   if (state.currentView === 'tags-manager') {
     if (render.renderTagManager) render.renderTagManager();
     return;
   }
-  if (state.currentView === 'recent') return loadRecentItems(state.recentDays);
-  if (state.currentView === 'search') return doSearch();
-  return loadAllItems(true);
+  if (state.currentView === 'recent') return loadRecentItems(state.recentDays, true, silent);
+  if (state.currentView === 'search') return doSearch(true, silent);
+  return loadAllItems(true, silent);
 }
 
 function closeMobileSidebarIfNeeded() {
@@ -155,25 +156,29 @@ function findFolderNodeById(folderId, nodes) {
   return null;
 }
 
-function buildBasicListQuery() {
+function buildBasicListQuery(limitOverride) {
   var params = new URLSearchParams();
   params.set('sort', state.listSort || state.sortKey || 'mtime');
   params.set('dir', state.listDir || state.sortDir || 'desc');
   params.set('type', state.listType || 'all');
   params.set('offset', String(state.incrementalOffset || 0));
-  params.set('limit', String(INCREMENTAL_PAGE_SIZE));
+  params.set('limit', String(limitOverride || INCREMENTAL_PAGE_SIZE));
   return params.toString();
 }
 
 async function loadIncrementalView(options) {
   var reset = options.reset !== false;
+  var silent = !!options.silent;
   if (state.incrementalLoading && !reset) return;
   var requestId = reset ? state.activeListRequest + 1 : state.activeListRequest;
+  var bodyEl = document.getElementById('contentBody');
+  var prevScroll = bodyEl ? bodyEl.scrollTop : 0;
+  var silentLimit = silent ? Math.min(500, Math.max(INCREMENTAL_PAGE_SIZE, state.currentItems.length)) : INCREMENTAL_PAGE_SIZE;
   if (reset) {
     state.activeListRequest = requestId;
     state.incrementalOffset = 0;
     state.incrementalHasMore = false;
-    state.currentItems = [];
+    if (!silent) state.currentItems = [];
   }
   state.currentView = options.view;
   state.currentFolderId = options.folderId || null;
@@ -181,17 +186,17 @@ async function loadIncrementalView(options) {
   state.currentTagName = options.tagName || null;
   if (options.searchQuery !== undefined) state.searchQuery = options.searchQuery;
   if (options.days) state.recentDays = options.days;
-  closeMobileSidebarIfNeeded();
+  if (!silent) closeMobileSidebarIfNeeded();
   state.incrementalLoading = true;
   if (reset && activeListAbortController) activeListAbortController.abort();
   if (reset && typeof AbortController !== 'undefined') activeListAbortController = new AbortController();
-  if (reset) {
-    document.getElementById('contentBody').innerHTML = '<div class="loading-spinner">加载中…</div>';
+  if (reset && !silent) {
+    bodyEl.innerHTML = '<div class="loading-spinner">加载中…</div>';
     document.getElementById('contentToolbar').style.display = 'flex';
   }
   try {
     var separator = options.apiPath.indexOf('?') >= 0 ? '&' : '?';
-    var data = await fetchJson(options.apiPath + separator + buildBasicListQuery(), activeListAbortController ? { signal: activeListAbortController.signal } : undefined);
+    var data = await fetchJson(options.apiPath + separator + buildBasicListQuery(silent ? silentLimit : null), activeListAbortController ? { signal: activeListAbortController.signal } : undefined);
     if (!data || requestId !== state.activeListRequest) return;
     var newItems = data.items || [];
     state.currentTitle = options.title;
@@ -208,36 +213,36 @@ async function loadIncrementalView(options) {
       updateUrlFromState();
       return;
     }
-    render.renderContent();
+    render.renderContent(silent ? { silent: true, preserveScroll: prevScroll } : undefined);
     updateUrlFromState();
   } catch (error) {
     if (error && error.name === 'AbortError') return;
     if (requestId !== state.activeListRequest) return;
     state.incrementalLoading = false;
-    if (reset) {
+    if (reset && !silent) {
       var title = error && error.message === 'offline' ? '远程 Vault 暂不可达' : '加载失败';
-      document.getElementById('contentBody').innerHTML = '<div class="empty-state offline-state">' + iconFolderOutline() + '<strong>' + title + '</strong><span>请检查网络连接、VPN 或远程挂载状态。</span></div>';
+      bodyEl.innerHTML = '<div class="empty-state offline-state">' + iconFolderOutline() + '<strong>' + title + '</strong><span>请检查网络连接、VPN 或远程挂载状态。</span></div>';
     }
   } finally {
     if (reset && requestId === state.activeListRequest) activeListAbortController = null;
   }
 }
 
-function loadAllItems(reset) {
-  return loadIncrementalView({ view: 'all', apiPath: '/api/items', title: '全部文件', emptyMsg: '资源库中暂无素材', reset: reset });
+function loadAllItems(reset, silent) {
+  return loadIncrementalView({ view: 'all', apiPath: '/api/items', title: '全部文件', emptyMsg: '资源库中暂无素材', reset: reset, silent: silent });
 }
 
-function loadRecentItems(days, reset) {
+function loadRecentItems(days, reset, silent) {
   days = Number(days) === 30 ? 30 : 7;
   setRecentActive(days);
-  return loadIncrementalView({ view: 'recent', apiPath: '/api/recent?days=' + days, title: '最近 ' + days + ' 天', emptyMsg: '最近暂无素材', reset: reset, days: days });
+  return loadIncrementalView({ view: 'recent', apiPath: '/api/recent?days=' + days, title: '最近 ' + days + ' 天', emptyMsg: '最近暂无素材', reset: reset, days: days, silent: silent });
 }
 
-function loadTagItems(tagName, reset) {
-  return loadIncrementalView({ view: 'tag', apiPath: '/api/tags/' + encodeURIComponent(tagName) + '/items', title: '标签「' + tagName + '」', emptyMsg: '该标签下暂无素材', reset: reset, tagName: tagName });
+function loadTagItems(tagName, reset, silent) {
+  return loadIncrementalView({ view: 'tag', apiPath: '/api/tags/' + encodeURIComponent(tagName) + '/items', title: '标签「' + tagName + '」', emptyMsg: '该标签下暂无素材', reset: reset, tagName: tagName, silent: silent });
 }
 
-function loadFolderItems(folderId, reset) {
+function loadFolderItems(folderId, reset, silent) {
   var folder = findFolderNodeById(folderId, state.treeData);
   if (folder && folder.locked) {
     if (render.showLockedFolderNotice) render.showLockedFolderNotice(folder);
@@ -250,6 +255,7 @@ function loadFolderItems(folderId, reset) {
     title: findFolderPathById(folderId, state.treeData, []) || '文件夹',
     emptyMsg: '此文件夹暂无素材',
     reset: reset,
+    silent: silent,
     folderId: folderId,
     getSubfolders: function(data) { return data.subfolders || []; }
   });
@@ -265,7 +271,7 @@ function findSmartFolderById(sfId, nodes) {
   return null;
 }
 
-function loadSmartFolderItems(smartFolderId, reset) {
+function loadSmartFolderItems(smartFolderId, reset, silent) {
   var sf = findSmartFolderById(smartFolderId, state.smartFoldersData);
   return loadIncrementalView({
     view: 'smart-folder',
@@ -273,15 +279,16 @@ function loadSmartFolderItems(smartFolderId, reset) {
     title: (sf && sf.name) || '智能文件夹',
     emptyMsg: '该智能文件夹下暂无匹配素材',
     reset: reset,
+    silent: silent,
     smartFolderId: smartFolderId
   });
 }
 
-function doSearch(reset) {
+function doSearch(reset, silent) {
   var input = document.getElementById('searchInput');
   var query = String((input && input.value) || state.searchQuery || '').trim();
-  if (!query) return loadAllItems(true);
-  return loadIncrementalView({ view: 'search', apiPath: '/api/search?q=' + encodeURIComponent(query), title: '搜索「' + query + '」', emptyMsg: '没有匹配的素材', reset: reset, searchQuery: query });
+  if (!query) return loadAllItems(true, silent);
+  return loadIncrementalView({ view: 'search', apiPath: '/api/search?q=' + encodeURIComponent(query), title: '搜索「' + query + '」', emptyMsg: '没有匹配的素材', reset: reset, silent: silent, searchQuery: query });
 }
 
 function maybeLoadMoreIncrementalView() {

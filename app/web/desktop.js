@@ -34,7 +34,7 @@
     if (selected.length || state.selectedIds.size) return selected;
     return state.currentItems.filter(i => i.id === state.lastFocusedItemId).map(i => i.id);
   }
-  async function batch(list, run, label, ignored=0) {
+  async function batch(list, run, label, ignored=0, refreshTags=true) {
     if (busy) return showToast('正在保存，请稍候');
     busy = true;
     let saved = 0, skipped = 0, failed = 0, error = '';
@@ -49,19 +49,64 @@
       }
       showToast(label+' '+saved+' 项'+(ignored?' · 不支持 '+ignored+' 项':'')+(skipped?' · 已存在 '+skipped:'')+(failed?' · 失败 '+failed+' 项，'+error:''));
       if (!saved) return;
-      await Promise.all([fetchTags(), fetchTree()]);
-      render.renderSidebar();
-      render.renderTagList();
+      if (refreshTags) {
+        await Promise.all([fetchTags(), fetchTree()]);
+        render.renderSidebar();
+        render.renderTagList();
+      } else {
+        await fetchTree();
+        render.renderSidebar();
+      }
       if (location.hash === view) {
-        await refreshCurrentView();
+        await refreshCurrentView({ silent: true });
         select(new Set(targets().filter(id=>state.selectedIds.has(id))));
       }
     } catch { showToast('刷新失败，请重新加载页面'); }
     finally { busy = false; if (pick.open && mode==='tag') paint(); }
   }
+  async function moveToFolderFast(list, dest, source) {
+    if (busy) return showToast('正在保存，请稍候');
+    busy = true;
+    const view = location.hash;
+    const movingOut = !!(source && state.currentView === 'folder' && state.currentFolderId === source && dest !== source);
+    const byId = new Map(state.currentItems.map(i => [i.id, i]));
+    let items = list.map(id => byId.get(id)).filter(Boolean).map(i => ({ id: i.id, mtime: Number(i.mtime || 0) }));
+    if (movingOut) {
+      select(new Set());
+      render.removeItemsFromView?.(list);
+    }
+    try {
+      if (items.length !== list.length || items.some(i => !i.mtime)) {
+        const rows = await studio.send('organize', { op: 'details', items: list.map(id => ({ id, mtime: 0 })) });
+        items = rows.items.map(({ id, mtime }) => ({ id, mtime }));
+      }
+      const res = await studio.send('organize', { op: 'folder', items, folder: dest, target: source || '' });
+      const saved = Number(res?.count || 0);
+      const skipped = Math.max(0, list.length - saved);
+      lastFolder = dest;
+      remember('folders', [dest]);
+      const label = source ? '已移动' : '已加入文件夹';
+      showToast(label + ' ' + saved + ' 项' + (skipped ? ' · 已存在 ' + skipped : ''));
+      if (saved) {
+        await fetchTree();
+        render.renderSidebar();
+        if (location.hash === view) {
+          await refreshCurrentView({ silent: true });
+          if (!movingOut) select(new Set(targets().filter(id => state.selectedIds.has(id))));
+        }
+      }
+    } catch (e) {
+      showToast((e && e.message) || '移动失败', 'error');
+      if (movingOut && location.hash === view) await refreshCurrentView({ silent: true });
+    } finally {
+      busy = false;
+    }
+  }
   function edit(list, field, additions, source) {
     if (!studio || !list.length) return;
-
+    if (field === 'folders' && additions.length === 1 && list.length <= 100) {
+      return moveToFolderFast(list, additions[0], source);
+    }
     batch(list, async id => {
       const item = await studio.send('get',{id});
       const old = item[field];
@@ -73,7 +118,7 @@
       if (field==='folders') lastFolder=additions[0];
       remember(field,additions);
       return true;
-    },field === 'tags' ? '已打标' : source ? '已移动' : '已加入文件夹');
+    },field === 'tags' ? '已打标' : source ? '已移动' : '已加入文件夹', 0, field === 'tags');
   }
   const historyKey = key=>'ev-picker:'+ (state.activeLibrary?.id || 'default')+':'+key;
   function recent(key) {
@@ -501,7 +546,7 @@
       const result = await studio.send('add',{name:file.name.replace(/\.[^.]+$/,'') || 'Image',
         image:await studio.encode(file),folders:folder?[folder]:[]});
       return !result.duplicate;
-    },'已导入',files.length-images.length);
+    },'已导入',files.length-images.length,false);
   }
   document.addEventListener('paste', e => {
     if (blocked() || e.target.closest(editable) || !e.clipboardData.files.length) return;
@@ -523,6 +568,25 @@
   }
   function dragFileUrl(item) {
     return API+'/api/items/'+encodeURIComponent(item.id)+'/file/'+encodeURIComponent(dragFileName(item));
+  }
+  const dragTokens=new Map();
+  function getValidDragToken(id) {
+    const cached=dragTokens.get(id);
+    if (cached && cached.expiresAt>Date.now()+10000) return cached.url;
+    if (cached) dragTokens.delete(id);
+    return '';
+  }
+  async function ensureDragToken(item, signal) {
+    const existing=getValidDragToken(item.id);
+    if (existing) return existing;
+    const response=await fetch(API+'/api/items/'+encodeURIComponent(item.id)+'/drag-token',{method:'POST',signal});
+    if (!response.ok || response.redirected) return '';
+    const data=await response.json();
+    if (!data?.url) return '';
+    if (dragTokens.size>=32) dragTokens.delete(dragTokens.keys().next().value);
+    const ttlMs=Math.max(15000,(Number(data.ttl)||60)*1000-15000);
+    dragTokens.set(item.id,{url:data.url,expiresAt:Date.now()+ttlMs});
+    return data.url;
   }
   let hoverTimer;
   let prepared;
@@ -546,12 +610,14 @@
     if (prepared?.key===key && prepared.node===node) {
       clearTimeout(prepared.timer);
       prepared.timer=setTimeout(()=>{if(!dragging) clearPrepared();},30000);
+      if (items.length===1 && !getValidDragToken(items[0].id)) ensureDragToken(items[0],prepared.controller.signal).catch(()=>{});
       return;
     }
     clearPrepared();
     const entry=prepared={node,key,ids,controller:new AbortController(),timer:setTimeout(()=>{if(!dragging) clearPrepared();},30000)};
     const image=node.querySelector('img');
     if (items.length===1 && image && image.isConnected) {
+      ensureDragToken(items[0],entry.controller.signal).catch(()=>{});
       const url=dragFileUrl(items[0]);
       const absUrl=new URL(url,location.href).href;
       if (image.src===absUrl) { entry.image=image; entry.previous=image.src; entry.url=absUrl; return; }
@@ -587,7 +653,7 @@
     const node=e.target.closest(dragSource);
     if(!node || node.contains(e.relatedTarget)) return;
     clearTimeout(hoverTimer);
-    hoverTimer=setTimeout(()=>{if(node.matches(':hover')) prepare(node);},100);
+    hoverTimer=setTimeout(()=>{if(node.matches(':hover')) prepare(node);},40);
   });
   document.addEventListener('pointerdown',e=>{
     clearTimeout(hoverTimer);
@@ -604,9 +670,20 @@
     dragging=true;
     const itemId=node.dataset.itemId||item.id;
     const outgoing=items.map(i=>i.id);
-    // Strip authenticated URLs/HTML so desktop chat apps consume native image file bytes.
     if(isImageExt(item.ext)) {
+      // Keep native CFSTR_FILECONTENTS for web/design apps (never set DownloadURL),
+      // and provide a short-lived signed image URL in text/html for native chat apps like WeChat.
       for(const type of ['text/plain','text/html','text/uri-list','DownloadURL']) e.dataTransfer.clearData(type);
+      const signedPath=outgoing.length===1 ? getValidDragToken(item.id) : '';
+      if (signedPath) {
+        const absUrl=new URL(signedPath,location.href).href;
+        const safeName=dragFileName(item);
+        const tag=document.createElement('img');
+        tag.src=absUrl;
+        tag.alt=safeName;
+        e.dataTransfer.setData('text/uri-list',absUrl);
+        e.dataTransfer.setData('text/html',tag.outerHTML);
+      }
     }
     if(node.matches(card)) {
       e.dataTransfer.setData('application/x-eagle-item',itemId);

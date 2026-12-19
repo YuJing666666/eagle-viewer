@@ -698,3 +698,23 @@ def test_purge_rolls_back_on_write_failure(library, monkeypatch):
         run(root, backup, dict(op="emptyBin", confirmation=plan["confirmation"]))
     assert key in parser.get_deleted_items()
     assert (root / "images" / (key + ".info") / "Test.png").read_bytes() == base64.b64decode(library["image"])
+
+
+def test_organize_folder_move_replaces_source_and_skips_noop(library):
+    from app.api.organize import run
+
+    root, backup = studio.ROOT, studio.BACKUP
+    f1 = writer.execute(root, backup, "folder", {"name": "SourceA"})["id"]
+    f2 = writer.execute(root, backup, "folder", {"name": "DestB"})["id"]
+    added = writer.execute(root, backup, "add", {"name": "MoveMe", "folders": [f1]}, base64.b64decode(library["image"]))
+    item = parser.get_item(added["id"])
+
+    # Move from SourceA -> DestB in one single atomic organize call
+    res = run(root, backup, {"op": "folder", "items": [{"id": item.id, "mtime": item.mtime}], "folder": f2, "target": f1})
+    assert res["count"] == 1
+    moved = parser.get_item(item.id)
+    assert moved.folders == [f2]
+
+    # Moving again to same folder is a no-op (count == 0)
+    noop = run(root, backup, {"op": "folder", "items": [{"id": moved.id, "mtime": moved.mtime}], "folder": f2, "target": f1})
+    assert noop["count"] == 0

@@ -16,6 +16,9 @@ function renderItemCard(item, container) {
   var card = document.createElement('div');
   card.className = 'card' + (state.selectedIds.has(item.id) ? ' selected' : '');
   card.dataset.itemId = item.id;
+  card.dataset.mtime = String(item.mtime || 0);
+  card.dataset.foldersKey = (item.folders || []).join(',');
+  card.dataset.tagsKey = (item.tags || []).join(',');
   card.draggable = !(item.hasThumbnail || isImageExt(item.ext));
   card.dataset.mediaKind = getViewMediaKind(item);
   var rawAspect = item.width && item.height ? Number(item.width) / Number(item.height) : (getViewMediaKind(item) === 'document' ? 0.78 : 1);
