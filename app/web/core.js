@@ -566,6 +566,7 @@ function renderInspectorPreview(container, item, thumbUrl, fileUrl) {
     return;
   }
   var img = document.createElement('img');
+  img.draggable = true;
   img.alt = item.name || '';
   setImageFallback(img, isImageExt(item.ext) ? fileUrl : '', function() {
     container.innerHTML = renderFilePlaceholder(item, true);

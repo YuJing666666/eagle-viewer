@@ -118,3 +118,21 @@ def test_webp_and_modern_image_extensions_resolve_image_mime_types(tmp_path, mon
 
     original = items_api.api_item_file("stub-webp")
     assert original.media_type == "image/webp"
+
+
+def test_named_item_file_route_serves_original_image(sample_library):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    base = client.get("/api/items/item-one/file")
+    res = client.get("/api/items/item-one/file/First%20Asset.png")
+    assert base.status_code == 200
+    assert res.status_code == 200
+    assert res.headers["content-type"] == base.headers["content-type"]
+    assert res.content == base.content
+
+    # Cosmetic filename never influences filesystem lookup
+    res_other = client.get("/api/items/item-one/file/anything.png")
+    assert res_other.status_code == 200
+    assert res_other.content == base.content

@@ -137,3 +137,15 @@ body:has(.ds-page:not(.ds-inline)) .sidebar-item.active:not(.ds-active) {backgro
   .ds-inline .ds-rule {flex:1 1 320px}
 }
 .mobile-search-modes button:only-child {grid-column:1/-1}
+
+#inspector.open #inspectorInner {width:100%;box-sizing:border-box}
+.ds-docked > header,.ds-docked > header + div,.search-box:has(.reference-chip) #searchIcon {display:none!important}
+.ds-docked output {padding:8px 0 10px;font-size:12px}
+.reference-chip {display:inline-flex;align-items:center;flex:none;gap:3px;height:28px;padding:2px 4px 2px 2px;border-radius:6px;background:var(--card-bg);border:1px solid var(--border);box-sizing:border-box}
+.reference-chip.is-dragover {border-color:var(--text-muted);background:var(--fill-hover)}
+.reference-chip button {display:inline-grid;place-items:center;color:var(--text-muted);background:transparent;border:0;padding:0;cursor:pointer;width:22px;height:22px;border-radius:4px;flex:none}
+.reference-chip button:hover {background:var(--fill-hover);color:var(--text)}
+.reference-chip button.visual-drop {width:34px;height:22px;background:var(--bg2);border-radius:4px;overflow:hidden}
+.reference-chip img {width:100%;height:100%;object-fit:cover;display:block}
+.reference-chip .visual-drop span {display:none}
+.reference-chip .visual-drop:has(img[hidden])::before {content:'＋';font-size:13px;color:var(--text-muted)}

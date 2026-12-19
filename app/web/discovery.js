@@ -15,8 +15,12 @@ window.discovery=(()=>{
     else if (!e.state?.discovery) close();
   });
   document.addEventListener('click',e=>{
+    if (active?.classList.contains('ds-docked') && e.target.closest('#searchInput')) return;
     if (active && e.target.closest('#sidebar,#tabs,#topbar,.toolbar') && !e.target.closest('[data-page]')) close();
   },true);
+  document.addEventListener('input',e=>{
+    if(e.target.id==='searchInput' && active?.classList.contains('ds-docked')) close();
+  });
   document.addEventListener('keydown',e=>{
     if (!active || document.querySelector('.preview-overlay,.compare-overlay,dialog[open]')) return;
     if (active.binKey?.(e)) {e.preventDefault();e.stopImmediatePropagation();return;}
@@ -311,8 +315,10 @@ window.discovery=(()=>{
           else previewItem(row,'/api/items/'+encodeURIComponent(row.id)+'/file');
         });
         const img=el('img');
+        if(!mobile) card.dataset.resultId=row.id;
+        img.draggable=!mobile;
         img.loading='lazy';
-        img.alt='';
+        img.alt=row.name||'';
         img.src='/api/items/'+encodeURIComponent(row.id)+'/thumbnail';
         card.append(img);
         card.title=row.name+'.'+row.ext;

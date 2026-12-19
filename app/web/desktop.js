@@ -508,53 +508,119 @@
     e.preventDefault();
     importImages(e.clipboardData.files,currentFolder());
   });
-  // dragstart is synchronous. Only prepare originals on an explicit mouse press.
+  // Native image drag uses the decoded source before dragstart runs.
+  const dragSource=card+', #inspectorPreview, .ds-grid [data-result-id]';
+  function sourceItems(node) {
+    if(node.id==='inspectorPreview') return [state.inspectorItem];
+    if(node.dataset.resultId) return [node.closest('.ds-page').items.find(i=>i.id===node.dataset.resultId)];
+    return targets(node.dataset.itemId).map(id=>state.currentItems.find(i=>i.id===id));
+  }
+  function dragFileName(item) {
+    const ext=String(item.ext||'').replace(/[^a-z0-9]/gi,'').toLowerCase();
+    const base=String(item.name||item.id).replace(/[\\/:*?"<>|#%]/g,'_').trim()||item.id;
+    const suffix=ext ? '.'+ext : '';
+    return suffix && !base.toLowerCase().endsWith(suffix) ? base+suffix : base;
+  }
+  function dragFileUrl(item) {
+    return API+'/api/items/'+encodeURIComponent(item.id)+'/file/'+encodeURIComponent(dragFileName(item));
+  }
+  let hoverTimer;
   let prepared;
+  let dragging=false;
   function clearPrepared() {
     if (!prepared) return;
     prepared.controller.abort();
+    if(prepared.url && prepared.image?.src===prepared.url) prepared.image.src=prepared.previous;
     clearTimeout(prepared.timer);
     prepared=null;
   }
   window.addEventListener('pagehide',clearPrepared);
-  gallery.addEventListener('pointerdown',e=>{
-    if (e.pointerType!=='mouse' || e.button!==0 || e.target.closest('button,input,a')) return;
-    const node=e.target.closest(card);
-    if (!node) return;
-    const ids=targets(node.dataset.itemId);
-    if (ids.length>8) return;
-    const items=ids.map(id=>state.currentItems.find(i=>i.id===id));
+  function prepare(node) {
+    if(!node.isConnected || dragging) return;
+    const items=sourceItems(node);
+    if(items.length>8) return;
     if (!items.length || items.some(i=>!i || !canCopyImage(i.ext) || !(i.size>0)) ||
         items.reduce((sum,i)=>sum+Number(i.size),0)>32*1024*1024) return;
+    const ids=items.map(i=>i.id);
     const key=JSON.stringify(items.map(i=>[i.id,i.mtime,i.size]));
-    if (prepared?.key===key && prepared.node===node) return;
+    if (prepared?.key===key && prepared.node===node) {
+      clearTimeout(prepared.timer);
+      prepared.timer=setTimeout(()=>{if(!dragging) clearPrepared();},30000);
+      return;
+    }
     clearPrepared();
-    const entry=prepared={node,key,ids,controller:new AbortController(),timer:setTimeout(clearPrepared,30000)};
+    const entry=prepared={node,key,ids,controller:new AbortController(),timer:setTimeout(()=>{if(!dragging) clearPrepared();},30000)};
+    const image=node.querySelector('img');
+    if (items.length===1 && image && image.isConnected) {
+      const url=dragFileUrl(items[0]);
+      const absUrl=new URL(url,location.href).href;
+      if (image.src===absUrl) { entry.image=image; entry.previous=image.src; entry.url=absUrl; return; }
+      const pre=new Image();
+      const apply=()=>{
+        if(prepared!==entry || !image.isConnected || dragging) return;
+        entry.image=image;
+        entry.previous=image.src;
+        entry.url=absUrl;
+        image.src=url;
+      };
+      pre.onload=()=>{
+        if(typeof pre.decode==='function') pre.decode().then(apply,apply);
+        else apply();
+      };
+      pre.onerror=()=>{if(prepared===entry) clearPrepared();};
+      pre.src=url;
+      return;
+    }
     Promise.all(items.map(async i=>{
-      const response=await fetch(API+'/api/items/'+encodeURIComponent(i.id)+'/file',{signal:entry.controller.signal});
+      const response=await fetch(dragFileUrl(i),{signal:entry.controller.signal});
       if (!response.ok || response.redirected) throw Error();
       const blob=await response.blob();
       if (!blob.type.startsWith('image/') || blob.size!==Number(i.size)) throw Error();
-      const name=String(i.name||i.id).replace(/[\\/:*?"<>|]/g,'_');
-      return new File([blob],name+'.'+i.ext,{type:blob.type});
-    })).then(files=>{entry.files=files;}).catch(()=>{if (prepared===entry) clearPrepared();});
+      return new File([blob],dragFileName(i),{type:blob.type});
+    })).then(files=>{
+      if(prepared!==entry) return;
+      entry.files=files;
+    }).catch(()=>{if (prepared===entry) clearPrepared();});
+  }
+  document.addEventListener('pointerover',e=>{
+    if(e.pointerType!=='mouse' || e.buttons || dragging) return;
+    const node=e.target.closest(dragSource);
+    if(!node || node.contains(e.relatedTarget)) return;
+    clearTimeout(hoverTimer);
+    hoverTimer=setTimeout(()=>{if(node.matches(':hover')) prepare(node);},100);
   });
-  gallery.addEventListener('dragstart', e => {
-    const node = e.target.closest(card);
-    if (!node) return;
-    const itemId = node.dataset.itemId;
-    const item = state.currentItems.find(i => i.id === itemId);
-    e.dataTransfer.setData('application/x-eagle-item',itemId);
-    if (studio) {
-      drag = {ids:targets(itemId),source:currentFolder()};
-      e.dataTransfer.setData('application/x-eagle-selection',String(drag.ids.length));
+  document.addEventListener('pointerdown',e=>{
+    clearTimeout(hoverTimer);
+    if(e.pointerType!=='mouse'||e.button!==0) return;
+    const node=e.target.closest(dragSource);
+    if(node) prepare(node);
+  },true);
+  document.addEventListener('dragstart', e => {
+    const node=e.target.closest(dragSource);
+    if(!node || !e.dataTransfer) return;
+    const items=sourceItems(node);
+    const item=items[0];
+    if(!item || items.some(i=>!i)) return;
+    dragging=true;
+    const itemId=node.dataset.itemId||item.id;
+    const outgoing=items.map(i=>i.id);
+    // Strip authenticated URLs/HTML so desktop chat apps consume native image file bytes.
+    if(isImageExt(item.ext)) {
+      for(const type of ['text/plain','text/html','text/uri-list','DownloadURL']) e.dataTransfer.clearData(type);
     }
-    const outgoing=targets(itemId);
-    if (prepared?.node===node && prepared.files && prepared.ids.length===outgoing.length &&
+    if(node.matches(card)) {
+      e.dataTransfer.setData('application/x-eagle-item',itemId);
+      if (studio) {
+        drag = {ids:targets(itemId),source:currentFolder()};
+        e.dataTransfer.setData('application/x-eagle-selection',String(drag.ids.length));
+      }
+    }
+    if ((outgoing.length>1 || e.target.tagName!=='IMG') &&
+        prepared?.node===node && prepared.files && prepared.ids.length===outgoing.length &&
         prepared.ids.every((id,index)=>id===outgoing[index])) {
       try { for (const file of prepared.files) e.dataTransfer.items.add(file); } catch {}
     }
-    if (item && outgoing.length===1) {
+    if (!isImageExt(item.ext) && outgoing.length===1) {
       const ext = String(item.ext || 'png').toLowerCase();
       const mimeMap = {
         jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
@@ -563,20 +629,11 @@
         pdf: 'application/pdf'
       };
       const mime = mimeMap[ext] || 'application/octet-stream';
-      const safeName = (String(item.name || item.id).replace(/[\\/:*?"<>|]/g, '_').trim() || item.id) + (ext ? '.' + ext : '');
+      const safeName = dragFileName(item);
       const fileUrl = new URL(API + '/api/items/' + encodeURIComponent(item.id) + '/file?download=1', location.href).href;
-      if (isImageExt(ext)) {
-        const original = new URL(fileUrl);
-        original.search = '';
-        const image = document.createElement('img');
-        image.src = original.href;
-        image.alt = safeName;
-        e.dataTransfer.setData('text/uri-list',original.href);
-        e.dataTransfer.setData('text/html',image.outerHTML);
-      }
       try { e.dataTransfer.setData('DownloadURL', mime + ':' + safeName + ':' + fileUrl); } catch {}
     }
-    e.dataTransfer.effectAllowed = 'copyMove';
+    e.dataTransfer.effectAllowed = node.matches(card) ? 'copyMove' : 'copy';
   });
   function clearDrop() {
     document.querySelector('.ev-drop')?.classList.remove('ev-drop');
@@ -593,7 +650,7 @@
     else gallery.classList.add('ev-import');
   });
   document.addEventListener('dragleave',e=>{ if (!e.relatedTarget) clearDrop(); });
-  document.addEventListener('dragend',()=>{drag=null;clearDrop();});
+  document.addEventListener('dragend',()=>{dragging=false;drag=null;clearDrop();});
   document.addEventListener('drop', e => {
     if (blocked() || e.target.closest(editable)) return;
     if (e.target.closest('.folder-row.locked,.folder-card.locked')) {

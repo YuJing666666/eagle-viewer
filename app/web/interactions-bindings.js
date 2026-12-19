@@ -355,7 +355,13 @@ function bindEvents() {
       input.focus();
     };
   }
-  document.getElementById('searchInput').onfocus = renderSearchSuggest;
+  document.getElementById('searchInput').onfocus = function() {
+    if (document.querySelector('.search-box .reference-chip')) {
+      closeSearchSuggest();
+      return;
+    }
+    renderSearchSuggest();
+  };
   document.body.addEventListener('mousedown', function(e) {
     if (e.target.closest('.search-box')) return;
     closeSearchSuggest();

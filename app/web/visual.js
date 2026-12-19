@@ -256,9 +256,21 @@ window.visualSearch=(()=>{
         if(running) timer=setTimeout(()=>sync(),1600);
       } catch(e) {if(ticket===poll) report(e.message);}
     }
+    let dock, dockCleanup;
+    function undock() {
+      if(!dock) return;
+      dockCleanup?.();
+      dockCleanup=null;
+      panel.append(file,drop);
+      header.hidden=false;
+      page.classList.remove('ds-docked');
+      dock.remove();
+      dock=null;
+    }
     if(compact) {
       page.classList.add('ds-quick-image');
       const expand=btn('搜索设置',()=>{
+        undock();
         page.classList.remove('ds-quick-image');
         header.append(find,semantic,group);
         panel.append(smart);
@@ -268,13 +280,76 @@ window.visualSearch=(()=>{
       });
       for(const part of [find,semantic,group,controls,smart,meter,build]) part.remove();
       header.append(expand);
+      const box=document.querySelector('.toolbar .search-box');
+      if(!semanticMode && box?.getClientRects().length) {
+        dock=el('div',null,'reference-chip');
+        dock.dataset.page='reference';
+        drop.title='更换参考图';
+        drop.setAttribute('aria-label','更换参考图');
+        const options=btn('',()=>expand.click());
+        options.title='搜索设置';
+        options.setAttribute('aria-label',options.title);
+        options.innerHTML='<svg width="13" height="13" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 5h12M3 13h12M6 3v4M12 11v4"/></svg>';
+        const remove=btn('',()=>header.firstElementChild.click());
+        remove.title='退出以图搜图';
+        remove.setAttribute('aria-label',remove.title);
+        remove.innerHTML='<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+        dock.append(file,drop,options,remove);
+        box.prepend(dock);
+        page.classList.add('ds-docked');
+        header.hidden=true;
+        const searchInput=document.getElementById('searchInput');
+        const prevPlaceholder=searchInput?.placeholder ?? '';
+        if (searchInput) {
+          if (searchInput.value) {
+            searchInput.value='';
+            const clearBtn=document.getElementById('searchClearBtn');
+            if (clearBtn) clearBtn.hidden=true;
+          }
+          searchInput.placeholder='输入文字或粘贴新图';
+        }
+        document.getElementById('searchSuggest')?.classList.remove('open');
+        const onDragOver=e=>{
+          if (!e.dataTransfer?.types?.includes('Files')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          dock.classList.add('is-dragover');
+        };
+        const onDragLeave=e=>{
+          if (!box.contains(e.relatedTarget)) dock.classList.remove('is-dragover');
+        };
+        const onDrop=e=>{
+          if (!e.dataTransfer?.files?.length) return;
+          e.preventDefault();
+          e.stopPropagation();
+          dock.classList.remove('is-dragover');
+          choose(e.dataTransfer.files[0]);
+        };
+        const onKeyDown=e=>{
+          if (e.key==='Backspace' && !searchInput.value && !e.isComposing) {
+            e.preventDefault();
+            header.firstElementChild.click();
+          }
+        };
+        box.addEventListener('dragover',onDragOver);
+        box.addEventListener('dragleave',onDragLeave);
+        box.addEventListener('drop',onDrop);
+        searchInput?.addEventListener('keydown',onKeyDown);
+        dockCleanup=()=>{
+          box.removeEventListener('dragover',onDragOver);
+          box.removeEventListener('dragleave',onDragLeave);
+          box.removeEventListener('drop',onDrop);
+          searchInput?.removeEventListener('keydown',onKeyDown);
+          if (searchInput) searchInput.placeholder=prevPlaceholder;
+        };
+      }
     }
     if(initialQuery && semanticMode) text.value=initialQuery;
     if(reference) changeSource(source,'/api/items/'+encodeURIComponent(reference)+'/thumbnail');
     else switchMode(mode);
     if(initialFile) choose(initialFile);
     sync();
-    return ()=>{disposed=true;clearTimeout(timer);clearTimeout(updateTimer);document.removeEventListener('paste',paste,true);};
+    return ()=>{undock();disposed=true;clearTimeout(timer);clearTimeout(updateTimer);document.removeEventListener('paste',paste,true);};
   }
   return {camera,mountSearchTools,mount};
 })();

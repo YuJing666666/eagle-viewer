@@ -249,10 +249,11 @@ function renderListRow(item, tbody) {
   thumbCell.className = 'col-thumb';
   if (item.hasThumbnail || isImageExt(item.ext)) {
     var thumbImg = document.createElement('img');
+    thumbImg.draggable = true;
     thumbImg.loading = 'lazy';
     thumbImg.decoding = 'async';
     thumbImg.fetchPriority = 'low';
-    thumbImg.alt = '';
+    thumbImg.alt = item.name || '';
     setImageFallback(thumbImg, isImageExt(item.ext) ? fileUrl : '', function() {
       thumbCell.innerHTML = '<span class="placeholder">' + iconFile() + '</span>';
     });

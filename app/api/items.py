@@ -138,7 +138,13 @@ def api_item_thumbnail(item_id: str):
 
 
 @router.get("/items/{item_id}/file")
-def api_item_file(item_id: str, download: bool = False, request: Request = None):
+@router.get("/items/{item_id}/file/{download_name}")
+def api_item_file(
+    item_id: str,
+    download: bool = False,
+    download_name: str | None = None,
+    request: Request = None,
+):
     """Stream the main media file for preview or download (read-only)."""
     item = get_item(item_id)
     if not item:
