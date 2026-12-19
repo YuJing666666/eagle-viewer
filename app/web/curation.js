@@ -21,6 +21,7 @@ window.tagDesk=(()=>{
     if(groups.selectedIndex<0) {group='';groups.value='';}
     groups.onchange=()=>{group=groups.value;renderTagManagerGroups();};
     container.append(groups,btn('整理标签',()=>organizeTag(),'tm-tab'));
+    if(canUndo()) container.append(btn('撤销批量操作',undo,'tm-tab'));
   }
   function decorate(wrap) {
     if (!ui) return;
@@ -119,5 +120,6 @@ window.tagDesk=(()=>{
       preview({op:'rate',ids:ctx.ids(),star:Number(e.key)});
     },true);
   }
-  return {init,rate,matches,mount,decorate,undo,canUndo:()=>!!localStorage.getItem(undoKey())};
+  const canUndo=()=>!!localStorage.getItem(undoKey());
+  return {init,rate,matches,mount,decorate,undo,canUndo};
 })();

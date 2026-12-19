@@ -224,7 +224,9 @@
     if (mode === 'folder' && tab === 1) rows = recent('folders').map(id=>folders.find(r=>r.id===id)).filter(Boolean);
     else if (mode === 'folder' && tab === 2) rows = folders.filter(r=>chosen.some(i=>i.folders?.includes(r.id)));
     else rows = mode === 'tag' || tab === 1 ? state.tagData : tab === 2 ? flatten(state.smartFoldersData) : folders;
-    rows = rows.filter(r=>matches(r.name,query) || r.parents?.some(p=>matches(p,query)));
+    const aliases = new Map((window.libraryWorkspace.read().tags||[]).map(t=>[t.name,t.alias]));
+    rows = rows.filter(r=>matches(r.name,query) || r.parents?.some(p=>matches(p,query)) ||
+      ((mode==='tag'||(mode==='jump' && tab===1)) && matches(aliases.get(r.name)||'',query)));
     if (mode === 'tag') rows = rows.map(r=>({...r,assigned:chosen.length && chosen.every(i=>i.tags?.includes(r.name))}));
     if (mode === 'tag' && text && !rows.some(r=>r.name===text)) {
       const values = text.split(/[,，]/).map(v=>v.trim()).filter(Boolean);

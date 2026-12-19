@@ -138,3 +138,10 @@
 - Preview an item. Check Recent and Trash in the main area, switch to Random, preview a result and return. At 390×844 check mobile Random fits the viewport.
 - Use a temporary library with four byte-identical pairs. Expect four groups, eight images. Apply a name rule, save a smart folder, verify the sidebar after reload. Never test writes on production.
 - Additional device checks: two-finger pinch in the desktop shell, restore a selection across pages, cancel during a large scan, verify saved rules in Eagle desktop on a copy.
+
+## Studio 2.6
+
+- Pin a view, assign a local group and alias to a tag, search by the alias, save ratio criteria and fill missing colors on a synthetic library. Verify numeric rating preview when the folder context menu exists but is hidden.
+- Merge tags containing both the old and new value, undo, then edit another field before attempting undo again. Expect a conflict without overwriting later edits.
+- Export a synthetic image to a second temporary library, repeat the import, verify one copy. Repeat with missing legacy size. Check 390px mobile date input and results width.
+- On an isolated guest instance verify unauthenticated API denial, authenticated browsing, rating and undo, and blocked uploads and model requests.

@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.api import duplicates
+from app.api import duplicates, palettes
 from app.vault import parser, writer
 
 NUMERIC = {"width", "height", "size", "star", "duration", "mtime", "btime"}
@@ -31,6 +31,7 @@ class Group(BaseModel):
 class Query(BaseModel):
     op: Literal["search", "random", "list", "save", "start", "cancel", "status"]
     offset: int = Field(0, ge=0)
+    fill: bool = False
     seed: int = Field(0, ge=0, le=2**32)
     id: str = ""
     revision: str = ""
@@ -116,7 +117,7 @@ def smart(root, backup, p):
         return dict(id=node["id"])
 
 
-def matches(item, groups):
+def matches(item, groups, colors):
     def rule(r):
         prop = r["property"]
         if prop == "ratio":
@@ -133,8 +134,10 @@ def matches(item, groups):
                 "lessOrEqual": ratio <= value,
             }[r["method"]]
         if prop == "color":
+            if not colors:
+                return False
             target = bytes.fromhex(r["value"][1:])
-            near = any(sum((a - b) ** 2 for a, b in zip(rgb, target)) <= 90**2 for rgb in item.colors or [])
+            near = any(sum((a - b) ** 2 for a, b in zip(rgb, target)) <= 90**2 for rgb in colors)
             return near == (r["method"] == "equal")
         return parser._eval_smart_rule(item, r)
 
@@ -153,9 +156,15 @@ def run(root, backup, data):
     if p.op in ("start", "cancel", "status"):
         return duplicates.scan(root, p.op, p.offset)
     items = parser.get_all_items()
+    pending = 0
     if p.conditions or p.op == "search":
         conditions = validate(p.conditions)
-        items = [i for i in items if matches(i, conditions)]
+        colors = {}
+        if any(r["property"] == "color" for g in conditions for r in g["rules"]):
+            colors, pending = palettes.enrich(root, items, p.fill)
+        items = [i for i in items if matches(i, conditions, colors.get(i.id, []))]
     if p.op == "random":
         random.Random(p.seed).shuffle(items)
-    return dict(total=len(items), items=[parser.item_to_dict(i) for i in items[p.offset : p.offset + 60]])
+    return dict(
+        pending=pending, total=len(items), items=[parser.item_to_dict(i) for i in items[p.offset : p.offset + 60]]
+    )

@@ -444,3 +444,21 @@ def test_import_without_legacy_size_does_not_duplicate(library):
     parser.load_vault()
     assert studio.dispatch("add", library)["duplicate"]
     assert len(parser.get_all_items()) == 1
+
+
+def test_missing_palette_can_be_filled_without_writing(library):
+    from app.api import discovery
+
+    key = studio.dispatch("add", library)["id"]
+    path = studio.ROOT / "images" / (key + ".info") / "metadata.json"
+    record = json.loads(path.read_text())
+    record.pop("palettes")
+    path.write_text(json.dumps(record))
+    parser.load_vault()
+    payload = dict(
+        op="search", conditions=[dict(match="AND", rules=[dict(property="color", method="equal", value="#99aa33")])]
+    )
+    assert discovery.run(studio.ROOT, studio.BACKUP, payload)["pending"] == 1
+    result = discovery.run(studio.ROOT, studio.BACKUP, dict(**payload, fill=True))
+    assert result["total"] == 1 and result["pending"] == 0
+    assert json.loads(path.read_text()) == record

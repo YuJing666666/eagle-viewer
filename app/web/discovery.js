@@ -91,7 +91,7 @@ window.discovery=(()=>{
       if (offset) footer.append(btn('上一页',()=>turn(-60)));
       if (offset+data.items.length<total) footer.append(btn('下一页',()=>turn(60)));
     }
-    async function load(action=op) {
+    async function load(action=op,fill=false) {
       const ticket=++serial;
       clearTimeout(timer);
       try {
@@ -103,7 +103,7 @@ window.discovery=(()=>{
           data={total:items.length,items:items.slice(offset,offset+60)};
         } else if (mode==='bin'||mode==='color') {
           data=await send('organize',{op,offset,color:color.value,query:query.value});
-        } else data=await send('discover',{op:action,offset,seed,conditions});
+        } else data=await send('discover',{op:action,offset,seed,conditions,fill});
         if (ticket!==serial || page!==active) return;
         if (mode==='duplicates') {
           const running=data.status==='running';
@@ -113,7 +113,16 @@ window.discovery=(()=>{
             running:data.phase+' · '+data.done+' / '+data.total,done:data.groups+' 组 · '+data.totalItems+' 张 · 跳过 '+data.skipped+' 张'})[data.status]);
           if (running) timer=setTimeout(()=>{if(page===active) load();},900);
         }
+        if (fill && data.pending && page===active) {
+          report('正在补算色板 · 剩余 '+data.pending+' 项 ');
+          status.append(btn('停止',()=>{clearTimeout(timer);load();}));
+          timer=setTimeout(()=>{if(active===page) load(op,true);},150);
+          return;
+        }
         renderRows(data);
+        if (data.pending) {
+          status.append(' · ',btn('补算缺失色板（'+data.pending+'）',()=>{offset=0;load(op,true);}));
+        }
       } catch(e) {if (ticket===serial) report(e.message);}
     }
     function reset() {
