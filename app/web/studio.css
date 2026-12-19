@@ -1071,3 +1071,311 @@ html[data-theme=dark] body:has(#app > #topbar) {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* ==========================================================================
+   8. Unified PC & Mobile Palette, Identical Card/List Chips, Clean Mobile List,
+      and Icon-Only Bottom Navigation
+   ========================================================================== */
+
+/* Exact single palette shared across PC (index.html) and Mobile (mobile.html) */
+html[data-theme="dark"] body:has(#app > #topbar),
+html[data-theme="dark"]:has(#app > #topbar) {
+  --bg: #212124 !important;
+  --bg2: #18181a !important;
+  --bg3: rgba(255, 255, 255, 0.06) !important;
+  --card-bg: #27272a !important;
+  --fill: rgba(255, 255, 255, 0.06) !important;
+  --fill-hover: rgba(255, 255, 255, 0.10) !important;
+  --border: rgba(255, 255, 255, 0.08) !important;
+  --separator: rgba(255, 255, 255, 0.08) !important;
+  --card-separator: rgba(255, 255, 255, 0.08) !important;
+  --text: #eaeaec !important;
+  --text-muted: #8e8e93 !important;
+  --accent: #606060 !important;
+  --accent-solid: #555555 !important;
+  --accent-solid-fg: #ffffff !important;
+  --accent-text: #eaeaec !important;
+}
+html[data-theme="light"] body:has(#app > #topbar),
+html[data-theme="light"]:has(#app > #topbar) {
+  --bg: #f5f5f7 !important;
+  --bg2: #eaeaec !important;
+  --bg3: rgba(0, 0, 0, 0.05) !important;
+  --card-bg: #ffffff !important;
+  --fill: rgba(0, 0, 0, 0.05) !important;
+  --fill-hover: rgba(0, 0, 0, 0.08) !important;
+  --border: rgba(0, 0, 0, 0.08) !important;
+  --separator: rgba(0, 0, 0, 0.08) !important;
+  --card-separator: rgba(0, 0, 0, 0.08) !important;
+  --text: #1c1c1e !important;
+  --text-muted: #6e6e73 !important;
+  --accent: #606060 !important;
+  --accent-solid: #555555 !important;
+  --accent-solid-fg: #ffffff !important;
+  --accent-text: #1c1c1e !important;
+}
+#app > #topbar,
+#app > #tabs {
+  background: var(--bg2) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+#app > #view {
+  background: var(--bg) !important;
+  color: var(--text) !important;
+}
+#app .th,
+#app .fr,
+#app .srch {
+  background: var(--card-bg) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+}
+#app .th .ext {
+  background: rgba(24, 24, 26, 0.72) !important;
+  border: none !important;
+  color: #f5f5f7 !important;
+}
+#app .pt-chip {
+  background: var(--fill) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-muted) !important;
+}
+#app .mobile-brand-mark .ev-tile {
+  fill: var(--accent) !important;
+}
+
+/* Card pills: 100% identical soft borderless neutral style for folder, ext, tag, source */
+.card-details-folder,
+.card-details-ext,
+.card-details-tag,
+.card-details-source {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  height: 19px !important;
+  padding: 0 6px !important;
+  border: none !important;
+  border-radius: 4px !important;
+  background: var(--fill) !important;
+  color: var(--text-muted) !important;
+  font-family: var(--font-ui) !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  line-height: 19px !important;
+  box-shadow: none !important;
+}
+.card-details-ext {
+  text-transform: uppercase !important;
+  letter-spacing: 0.02em !important;
+}
+.card-details-folder:hover,
+.card-details-ext:hover,
+.card-details-tag:hover,
+.card-details-source:hover {
+  background: var(--fill-hover) !important;
+  color: var(--text) !important;
+  border: none !important;
+}
+
+/* List table chips & row states: zero yellow hover leak, zero black pills on selected rows */
+.list-folder-chip,
+.list-ext-chip,
+.list-tag-chip,
+.list-table .col-name .list-source-domain {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  height: 22px !important;
+  padding: 0 7px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 5px !important;
+  background: var(--fill) !important;
+  color: var(--text-muted) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 20px !important;
+  box-shadow: none !important;
+  text-decoration: none !important;
+}
+.list-ext-chip {
+  text-transform: uppercase !important;
+  letter-spacing: 0.02em !important;
+}
+.list-folder-chip:hover,
+.list-ext-chip:hover,
+.list-tag-chip:hover,
+.list-table .col-name .list-source-domain:hover {
+  background: var(--fill-hover) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+.list-table tr:is(.selected, .keyboard-focus, .located-item) :is(.list-folder-chip, .list-ext-chip, .list-tag-chip, .list-source-domain) {
+  background: var(--fill-hover) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+.list-table tr:is(.selected, .keyboard-focus, .located-item) .col-meta,
+.list-table tr:is(.selected, .keyboard-focus, .located-item) .col-path,
+.list-table tr:is(.selected, .keyboard-focus, .located-item) .col-ext {
+  color: var(--text) !important;
+}
+.list-table td,
+.list-table th {
+  border-bottom-color: var(--border) !important;
+}
+.list-table tbody tr:hover td,
+.list-table tbody tr:hover td.col-check,
+.list-table tbody tr:hover td.col-name {
+  background: var(--hover) !important;
+}
+.list-table tr:is(.selected, .keyboard-focus, .located-item) td,
+.list-table tr:is(.selected, .keyboard-focus, .located-item) td.col-check,
+.list-table tr:is(.selected, .keyboard-focus, .located-item) td.col-name {
+  background: var(--ev-pick) !important;
+}
+
+/* Mobile list view (<=768px): clean single-column list with zero horizontal overflow */
+@media (max-width: 768px) {
+  .list-wrap {
+    overflow-x: hidden !important;
+    border-radius: 8px !important;
+    border: 1px solid var(--border) !important;
+  }
+  .list-table {
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+  .list-table th:nth-child(n+4),
+  .list-table td:nth-child(n+4) {
+    display: none !important;
+  }
+  .list-table th.col-check,
+  .list-table td.col-check {
+    position: static !important;
+    width: 36px !important;
+    padding: 8px 4px 8px 8px !important;
+    background: transparent !important;
+  }
+  .list-table th.col-thumb,
+  .list-table td.col-thumb {
+    width: 52px !important;
+    padding: 8px 4px !important;
+  }
+  .list-table th.col-name,
+  .list-table td.col-name {
+    position: static !important;
+    left: auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 8px 10px 8px 6px !important;
+    background: transparent !important;
+  }
+  .list-table .col-name .list-source-domain {
+    display: none !important;
+  }
+  .list-mobile-meta {
+    max-width: 100% !important;
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+  }
+  .list-mobile-meta span {
+    max-width: 140px !important;
+    height: 19px !important;
+    line-height: 17px !important;
+    padding: 0 6px !important;
+    border-radius: 4px !important;
+    font-size: 10.5px !important;
+  }
+
+  /* Icon-only sleek bottom tabbar on index.html (no text labels) */
+  .mobile-tabbar {
+    height: calc(46px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 4px 16px max(4px, env(safe-area-inset-bottom, 0px)) !important;
+    background: var(--bg2) !important;
+    border-top: 1px solid var(--border) !important;
+  }
+  .mobile-tab {
+    flex: 1 1 0 !important;
+    max-width: 76px !important;
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    border-radius: 9px !important;
+    color: var(--text-muted) !important;
+  }
+  .mobile-tab > span:last-of-type {
+    display: none !important;
+  }
+  .mobile-tab > span:first-child {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  .mobile-tab svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .mobile-tab.active {
+    background: var(--ev-pick) !important;
+    color: var(--text) !important;
+  }
+  .mobile-tab.active::before {
+    display: none !important;
+  }
+  .layout {
+    padding-bottom: calc(46px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #batchBar {
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .inspector,
+  .inspector.open {
+    bottom: calc(46px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .mobile-more-sheet,
+  .mobile-search-sheet {
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* Icon-only sleek bottom tabbar on mobile.html matching index.html 1:1 */
+#tabs {
+  min-height: calc(46px + env(safe-area-inset-bottom, 0px)) !important;
+  height: auto !important;
+  padding: 4px 12px max(4px, env(safe-area-inset-bottom, 0px)) !important;
+  gap: 8px !important;
+  align-items: center !important;
+}
+#tabs .tb,
+#tabs .ev-mobile-settings {
+  flex: 1 1 0 !important;
+  max-width: 76px !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 9px !important;
+  color: var(--text-muted) !important;
+}
+#tabs .tb > span,
+#tabs .ev-mobile-settings > span {
+  display: none !important;
+}
+#tabs .tb svg,
+#tabs .ev-mobile-settings svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+#tabs .tb.active {
+  background: var(--ev-pick) !important;
+  color: var(--text) !important;
+}
+#tabs .tb.active::before {
+  display: none !important;
+}

@@ -265,7 +265,9 @@ function renderListRow(item, tbody) {
   var nameCell = document.createElement('td');
   nameCell.className = 'col-name';
   var sourceDomain = getItemSourceDomain(item);
+  var primaryFolder = getItemFolderLinks(item, 1)[0];
   var mobileMeta = [];
+  if (primaryFolder && primaryFolder.label) mobileMeta.push(primaryFolder.label);
   if (item.ext) mobileMeta.push(String(item.ext).toUpperCase());
   if (item.width && item.height) mobileMeta.push(item.width + ' × ' + item.height);
   else if (item.size) mobileMeta.push(formatSize(item.size));
@@ -331,7 +333,7 @@ function renderListRow(item, tbody) {
 
   var extCell = document.createElement('td');
   extCell.className = 'col-ext';
-  extCell.innerHTML = item.ext ? '<button type="button" class="list-ext-chip" data-item-ext="' + escapeHtml(item.ext) + '" title="筛选格式：.' + escapeHtml(item.ext) + '">.' + escapeHtml(item.ext) + '</button>' : '—';
+  extCell.innerHTML = item.ext ? '<button type="button" class="list-ext-chip" data-item-ext="' + escapeHtml(item.ext) + '" title="筛选格式：' + escapeHtml(String(item.ext).toUpperCase()) + '">' + escapeHtml(String(item.ext).toUpperCase()) + '</button>' : '—';
   tr.appendChild(extCell);
 
   var dimsCell = document.createElement('td');

@@ -70,10 +70,10 @@
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
   <title>Eagle Vault Viewer</title>
-  <link rel="stylesheet" href="/static/mobile.css?v=1.184" />
-  <link rel="stylesheet" href="/static/eagle-native.css?v=1.184" />
-  <link rel="stylesheet" href="/static/studio.css?v=1.184">
-  <link rel="stylesheet" href="/static/discovery.css?v=1.184">
+  <link rel="stylesheet" href="/static/mobile.css?v=1.185" />
+  <link rel="stylesheet" href="/static/eagle-native.css?v=1.185" />
+  <link rel="stylesheet" href="/static/studio.css?v=1.185">
+  <link rel="stylesheet" href="/static/discovery.css?v=1.185">
 </head>
 <body>
   <div id="app">
@@ -89,19 +89,22 @@
 
     <dialog class="ev-settings"><button type="button" onclick="this.parentNode.close()">关闭</button><h3>设置 · 素材管理</h3><div class="ev-tools"></div></dialog>
     <nav class="tabs" id="tabs">
-      <button class="tb active" data-view="library">
+      <button class="tb active" data-view="library" aria-label="资料库" title="资料库">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4M3 17l9 4 9-4"/></svg>
         <span id="tabLibrary">资料库</span>
       </button>
-      <button class="tb" data-view="folders">
+      <button class="tb" data-view="folders" aria-label="文件夹" title="文件夹">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
         <span id="tabFolders">文件夹</span>
       </button>
-      <button class="tb" data-view="search">
+      <button class="tb" data-view="search" aria-label="搜索" title="搜索">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
         <span id="tabSearch">搜索</span>
       </button>
-      <button class="ev-mobile-settings" onclick="document.querySelector('.ev-settings').showModal()">⚙<span>设置</span></button>
+      <button class="ev-mobile-settings" aria-label="设置" title="设置" onclick="document.querySelector('.ev-settings').showModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>
+        <span>设置</span>
+      </button>
     </nav>
   </div>
 
@@ -143,15 +146,15 @@
     </div>
   </div>
 
-  <script src="/static/mobile.js?v=1.184"></script>
-  <script src="/static/workspace.js?v=1.184"></script>
-  <script src="/static/curation.js?v=1.184"></script>
-  <script src="/static/transfer.js?v=1.184"></script>
-  <script src="/static/rules.js?v=1.184"></script>
-  <script src="/static/visual.js?v=1.184"></script>
-  <script src="/static/discovery.js?v=1.184"></script>
-  <script src="/static/organize.js?v=1.184"></script>
-  <script src="/static/studio.js?v=1.184"></script>
-  <script src="/static/review.js?v=1.184"></script>
+  <script src="/static/mobile.js?v=1.185"></script>
+  <script src="/static/workspace.js?v=1.185"></script>
+  <script src="/static/curation.js?v=1.185"></script>
+  <script src="/static/transfer.js?v=1.185"></script>
+  <script src="/static/rules.js?v=1.185"></script>
+  <script src="/static/visual.js?v=1.185"></script>
+  <script src="/static/discovery.js?v=1.185"></script>
+  <script src="/static/organize.js?v=1.185"></script>
+  <script src="/static/studio.js?v=1.185"></script>
+  <script src="/static/review.js?v=1.185"></script>
 </body>
 </html>
