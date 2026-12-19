@@ -24,7 +24,11 @@ window.discovery=(()=>{
     if (!e.target.closest('.ds-page input,.ds-page select')) e.stopImmediatePropagation();
   },true);
   function open(mode,ui,push=true) {
-    context=ui;
+    if (ui.inline && active?.classList.contains('ds-inline')) return close();
+    if (ui.inline && history.state?.discovery) close();
+    // Keep clipboard images out of navigation history.
+    context={...ui};
+    delete context.file;
     const {mobile,el,btn,input,historyIds,historyKey,send}=ui;
     active?.dispose?.();
     active?.remove();
@@ -42,7 +46,22 @@ window.discovery=(()=>{
     const footer=el('footer',null,'ds-row');
     header.append(btn('‹ 返回',close),el('strong',titles[mode]));
     page.append(header,editor,status,grid,footer);
-    document.getElementById(mobile?'view':'mainArea').append(page);
+    if (ui.inline) {
+      page.classList.add('ds-inline');
+      const toggle=document.querySelector('.search-tool-btn[data-page=search]');
+      toggle?.setAttribute('aria-expanded','true');
+      page.dispose=()=>toggle?.setAttribute('aria-expanded','false');
+      const upload=el('input');
+      upload.type='file';
+      upload.hidden=true;
+      upload.accept='image/jpeg,image/png,image/webp,image/gif';
+      upload.onchange=()=>{if(upload.files.length) ui.openSearchTool('visual','',upload.files[0]);};
+      header.replaceChildren(el('strong','高级搜索'),upload,
+        btn('以图搜图',()=>upload.click()),
+        btn('语义搜索',()=>ui.openSearchTool('semantic',ui.initialQuery)),
+        btn('收起',close));
+      document.getElementById('contentBody').before(page);
+    } else document.getElementById(mobile?'view':'mainArea').append(page);
     const query=input('搜索名称'),color=input('选择颜色','#cc4949');
     const marked=new Map();
     let offset=0, serial=0, timer, conditions=[], seed=0, op=mode;
@@ -379,6 +398,7 @@ window.discovery=(()=>{
       return shuffle();
     } else if (mode==='search'||mode==='smart') {
       window.mountRuleEditor(editor,ui,(next,rules)=>{
+        if(ui.inline) page.classList.add('has-results');
         op=next;
         conditions=rules;
         report('查找中…');

@@ -1,4 +1,4 @@
-#mainArea:has(.ds-page)>:not(.ds-page), #view:has(.ds-page)>:not(.ds-page) {display:none!important}
+#mainArea:has(>.ds-page:not(.ds-inline))>:not(.ds-page), #view:has(.ds-page)>:not(.ds-page) {display:none!important}
 .ds-page {flex:1;min-height:0;overflow:auto;padding:0 16px 48px;font-size:13px;color:inherit}
 .ds-row {display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:5px 0}
 .ds-page header {border-bottom:1px solid #8883;padding:10px 0;margin-bottom:8px}
@@ -7,7 +7,7 @@
 .ds-page button {cursor:pointer}
 .ds-page button:disabled {opacity:.45}
 .ds-page button:hover,.ds-page .primary,.sidebar-item.ds-active {background:#8884}
-body:has(.ds-page) .sidebar-item.active:not(.ds-active) {background:transparent!important}
+body:has(.ds-page:not(.ds-inline)) .sidebar-item.active:not(.ds-active) {background:transparent!important}
 .ds-page input {flex:1 1 140px;max-width:340px}
 .ds-page option {background:Canvas;color:CanvasText}
 .ds-page fieldset {min-width:0;border:1px solid #8883;border-radius:8px;margin:6px 0}
@@ -117,3 +117,23 @@ body:has(.ds-page) .sidebar-item.active:not(.ds-active) {background:transparent!
 .ds-page[data-mode=bin] {user-select:none;outline:none}
 .ds-page[data-mode=bin] input {user-select:text}
 .ds-page[data-mode=bin] .bin-pick img {-webkit-user-drag:none}
+
+#mainArea:has(>.ds-inline.has-results)>#contentBody {display:none}
+.ds-page.ds-inline {padding:0 14px 10px;border-bottom:1px solid #8883}
+.ds-inline:not(.has-results) {flex:0 0 auto;max-height:45vh}
+.ds-inline:not(.has-results) :is(.ds-grid,footer) {display:none}
+.ds-inline header,.ds-quick-image header {padding:6px 0;margin:0;border:0}
+.ds-inline header button:last-child,.ds-quick-image header button:last-child {margin-left:auto}
+.ds-inline summary {cursor:pointer;opacity:.78;padding:4px 0}
+.ds-quick-image .visual-drop {min-height:42px;flex:0 1 auto;gap:8px}
+.ds-quick-image .visual-drop img {width:36px;height:36px}
+
+.ds-inline output:empty {display:none}
+.ds-inline fieldset {padding:3px 8px;margin:0}
+.ds-inline fieldset .ds-row {padding:3px 0}
+.ds-inline :is(button,input,select) {padding:5px 8px}
+@media(min-width:1050px) {
+  .ds-inline fieldset {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .ds-inline .ds-rule {flex:1 1 320px}
+}
+.mobile-search-modes button:only-child {grid-column:1/-1}

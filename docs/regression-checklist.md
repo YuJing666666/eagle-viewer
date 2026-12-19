@@ -176,3 +176,8 @@
 - 使用隔离样例库，拖框从空隙起选、从缩略图反向起选，Ctrl 或 Shift 追加，点击空白清选，Ctrl+A 全选本页，Esc 清选。检查触屏滑动不触发框选。
 - 框选两项按 Delete 核对确认数量，取消后改选单项并确认，另一张仍可恢复。空选和搜索框内 Delete 均不能打开清空确认。
 - 在安全上下文对单张素材按 Ctrl+C，检查剪贴板含 PNG。鼠标按下并等原图就绪，检查拖拽数据内单张、两张原文件的名称、类型和长度。浏览器模拟不代表系统或微信接收结果。
+
+## 1.197 — Search
+- In a test library, paste text into search, expand advanced search and verify the current gallery stays visible and the name field inherits the text. Apply, then collapse and verify the original view and URL.
+- Paste a PNG into desktop and mobile search. Verify local matches, unchanged item count and no automatic AI request. Expand search settings to change the model or index.
+- Check image and semantic search and similar-image grouping under Preferences → Asset management.

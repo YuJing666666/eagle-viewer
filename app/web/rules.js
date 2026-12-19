@@ -103,6 +103,7 @@ window.mountRuleEditor = async function(host, ui, run, report) {
     else addGroup();
   };
   picker.onchange();
+  if(ui.inline && ui.initialQuery) groups.querySelector('.ds-rule input').value=ui.initialQuery;
   const apply=async op=>{
     try {
       const conditions=read();
@@ -126,5 +127,9 @@ window.mountRuleEditor = async function(host, ui, run, report) {
     rules.forEach(addGroup);
     run('search',rules);
   },report,ui);
-  host.append(controls,saved,groups,actions);
+  if (ui.inline) {
+    const more=el('details');
+    more.append(el('summary','保存与管理筛选'),controls,saved);
+    host.append(groups,actions,more);
+  } else host.append(controls,saved,groups,actions);
 };

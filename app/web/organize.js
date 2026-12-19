@@ -180,7 +180,7 @@
       configure(op,rows.items,tree.folders);
     } catch(e) { if (token===generation) message.textContent=e.message; }
   }
-  const browse = (op,reference)=>window.discovery.open(op,{reference,mobile,el,btn,input,historyIds,historyKey,send});
+  const browse = (op,reference)=>window.discovery.open(op,{reference,compact:op==='visual'&&!!reference,mobile,el,btn,input,historyIds,historyKey,send});
   const visualSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.6"/></svg>';
   const renameSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   const trashSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
@@ -674,17 +674,22 @@
     });
     document.addEventListener('dragend',()=>{clear();dragged=null;});
   }
-  function openSearchTool(kind, initialQuery) {
+  function openSearchTool(kind, initialQuery, file) {
     if (!send) return;
     window._closeMobileSidebar?.();
     window._closeMobileSearchSheet?.();
     document.getElementById('prefsCloseBtn')?.click();
+    if (!mobile) {
+      clearTimeout(state.searchTimeout);
+      document.getElementById('searchSuggest')?.classList.remove('open');
+    }
+    const ui={mobile,el,btn,input,historyIds,historyKey,send};
     if (kind === 'semantic') {
-      window.discovery.open('visual', { semanticMode: true, initialQuery: initialQuery || '', mobile, el, btn, input, historyIds, historyKey, send });
+      window.discovery.open('visual', { semanticMode: true, compact:true, initialQuery: initialQuery || '', mobile, el, btn, input, historyIds, historyKey, send });
     } else if (kind === 'visual') {
-      browse('visual');
+      window.discovery.open('visual',{...ui,compact:true,file});
     } else if (kind === 'search') {
-      browse('search');
+      window.discovery.open('search',{...ui,inline:!mobile,initialQuery:initialQuery??document.getElementById("searchInput")?.value,openSearchTool},mobile);
     }
   }
   function enable(sender) {
@@ -695,6 +700,14 @@
     if (!mobile) window.libraryWorkspace.quick(ctx);
     shortcut('random','随机浏览','⤨');
     shortcut('bin','回收站','♲');
+    document.addEventListener('paste',e=>{
+      if (!e.target.matches?.('#searchInput,#mobileSearchInput,#srchInput,#srchInput2')) return;
+      const image=Array.from(e.clipboardData?.files||[]).find(f=>f.type.startsWith('image/'));
+      if (!image) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      openSearchTool('visual','',image);
+    },true);
     if (mobile) {
       shortcut('visual','以图搜图','▣');
       const semantic=btn('',()=>{
@@ -712,10 +725,13 @@
       return;
     }
     window.visualSearch.mountSearchTools({
-      onSemantic: q => openSearchTool('semantic', q),
-      onVisual: () => openSearchTool('visual'),
       onFilter: () => openSearchTool('search'),
     });
+    window.studioToolMenu.add(btn('图像与语义搜索',()=>browse('visual')), {
+      group:'maintain',desc:'更新本地索引、管理向量与 Magpie 模型'});
+    window.studioToolMenu.add(btn('相似图检测',()=>window.discovery.open('visual',
+      {groupMode:true,mobile,el,btn,input,historyIds,historyKey,send})), {
+      group:'maintain',desc:'按相似程度分组对比图片'});
     const dupBtn = btn('重复图片', () => browse('duplicates'));
     window.studioToolMenu.add(dupBtn, { group: 'maintain', desc: '扫描并清理完全重复的图片' });
     const smartBtn = btn('智能文件夹规则', () => browse('smart'));

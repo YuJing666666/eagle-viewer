@@ -31,7 +31,7 @@ window.visualSearch=(()=>{
       },
       onFilter && {
         page: 'search',
-        title: '高级筛选',
+        title: '高级搜索',
         cls: 'search-tool-btn',
         svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>',
         run: () => onFilter(),
@@ -53,7 +53,7 @@ window.visualSearch=(()=>{
     }
   }
 
-  function mount({page,header,editor,report,renderRows,el,btn,send,reference,groupMode,semanticMode,initialQuery}) {
+  function mount({page,header,editor,report,renderRows,el,btn,send,reference,groupMode,semanticMode,initialQuery,compact,file:initialFile}) {
     let source=reference?{id:reference}:null;
     let mode=semanticMode?'semantic':groupMode?'groups':'search';
     let timer,revision=0,poll=0,readId=0,ready=0,tags=[],running=false,disposed=false;
@@ -256,9 +256,23 @@ window.visualSearch=(()=>{
         if(running) timer=setTimeout(()=>sync(),1600);
       } catch(e) {if(ticket===poll) report(e.message);}
     }
+    if(compact) {
+      page.classList.add('ds-quick-image');
+      const expand=btn('搜索设置',()=>{
+        page.classList.remove('ds-quick-image');
+        header.append(find,semantic,group);
+        panel.append(smart);
+        form.append(meter,build);
+        editor.prepend(controls);
+        expand.remove();
+      });
+      for(const part of [find,semantic,group,controls,smart,meter,build]) part.remove();
+      header.append(expand);
+    }
     if(initialQuery && semanticMode) text.value=initialQuery;
     if(reference) changeSource(source,'/api/items/'+encodeURIComponent(reference)+'/thumbnail');
     else switchMode(mode);
+    if(initialFile) choose(initialFile);
     sync();
     return ()=>{disposed=true;clearTimeout(timer);clearTimeout(updateTimer);document.removeEventListener('paste',paste,true);};
   }
