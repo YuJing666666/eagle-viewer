@@ -15,7 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from app.config import VAULT_ROOT, VAULT_ROOTS, VAULTS_DIR, VIEWER_PASSWORD, VIEWER_SECRET_KEY, VIEWER_API_TOKEN
 from app.vault import writer, parser
-from app.api import vision, review, organize, discovery, curation
+from app.api import vision, review, organize, discovery, curation, visual
 
 router = APIRouter()
 ROOT = Path(VAULT_ROOT).resolve()
@@ -42,6 +42,8 @@ class Input(BaseModel):
 
 
 TOOLS = {
+    "visual_status": ("查看本地视觉索引的进度、可检索和跳过数量", [], []),
+    "visual_search": ("根据可见素材 ID 在本地找相似图片，返回前 20 项，不调用模型", ["id"], ["id"]),
     "vision_models": ("读取 Magpie 候选模型目录，不检查图像能力", [], []),
     "autotag": (
         "将移除元数据的缩略图交给指定视觉模型。默认只返回建议，apply=true 追加到原有标签",
@@ -97,6 +99,14 @@ def dispatch(action, params):
     if action == "vision_models":
         return {"models": vision.models()}
     writer.check(ROOT == parser._get_active_vault_root().resolve(), "图库已切换")
+    if action == "visual_status":
+        return visual.run(ROOT, BACKUP, {"op": "status"})
+    if action == "visual_search":
+        result = visual.run(ROOT, BACKUP, {"op": "search", "id": data["id"]})
+        result["items"] = [
+            {k: row[k] for k in ("id", "name", "ext", "similarity", "tags")} for row in result["items"][:20]
+        ]
+        return result
     if action == "autotag":
         return vision.autotag(ROOT, BACKUP, data)
     raw = None
@@ -132,6 +142,8 @@ async def studio(action: str, req: Request):
     if req.headers.get("origin") and req.headers["origin"] != str(req.base_url).rstrip("/"):
         raise HTTPException(403)
     try:
+        if action == "visual":
+            return await run_in_threadpool(visual.run, ROOT, BACKUP, await body(req))
         if action == "curate":
             return await run_in_threadpool(curation.run, ROOT, BACKUP, await body(req))
         if action == "discover":
@@ -166,7 +178,7 @@ async def mcp(req: Request):
         result = {
             "protocolVersion": ver if ver in ("2025-03-26", "2025-06-18", "2025-11-25") else "2025-06-18",
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "eagle-studio", "version": "2.1.0"},
+            "serverInfo": {"name": "eagle-studio", "version": "2.7.0"},
         }
     elif method == "ping":
         result = {}
@@ -183,7 +195,7 @@ async def mcp(req: Request):
                         "required": required,
                         "additionalProperties": False,
                     },
-                    "annotations": {"readOnlyHint": key in ("get", "search", "vision_models")},
+                    "annotations": {"readOnlyHint": key in ("get", "search", "vision_models", "visual_search", "visual_status")},
                 }
                 for key, (desc, fields, required) in TOOLS.items()
             ]

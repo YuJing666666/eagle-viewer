@@ -4,13 +4,10 @@
 function updateBatchBar() {
   var n = state.selectedIds.size;
   var bar = document.getElementById('batchBar');
-  var countEl = document.getElementById('selectedCount');
   var breakdownEl = document.getElementById('selectedBreakdown');
   var hintEl = document.getElementById('selectedHint');
-  var compareBtn = document.getElementById('batchCompareBtn');
   var removeCollectionBtn = document.getElementById('batchRemoveCollectionBtn');
   var selectedItems = getSelectedItems();
-  if (countEl) countEl.textContent = '已选 ' + n + ' 个';
   if (breakdownEl) {
     var counts = {};
     selectedItems.forEach(function(item) {
@@ -25,12 +22,6 @@ function updateBatchBar() {
   }
   if (hintEl && !(bar && bar.dataset.batchFeedback === 'true')) {
     hintEl.textContent = window.innerWidth <= 768 ? '移动选择模式 · 点素材继续选择' : '⌘/Ctrl+A 全选 · Shift 范围 · Esc 取消';
-  }
-  if (compareBtn) {
-    var comparableCount = selectedItems.filter(function(item) { return isImageExt(item.ext); }).length;
-    compareBtn.disabled = comparableCount < 2;
-    compareBtn.textContent = comparableCount > 4 ? '对比前 4 张' : ('对比图片' + (comparableCount ? ' ' + comparableCount : ''));
-    compareBtn.title = comparableCount < 2 ? '至少选择 2 张图片' : '打开 2–4 张图片并排审阅';
   }
   if (n) bar.classList.add('visible'); else bar.classList.remove('visible');
   if (n > 1 && state.inspectorItem) renderModule.closeInspector();

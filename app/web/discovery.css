@@ -45,3 +45,16 @@ body:has(.ds-page) .sidebar-item.active:not(.ds-active) {background:transparent!
 .ds-page [hidden] {display:none!important}
 .ds-page input[type=color] {flex:0 0 40px}
 @media(pointer:coarse) {.quick-links .sidebar-item+button {opacity:.8}}
+.visual-camera {display:grid;place-items:center;background:none;color:inherit;opacity:.72;cursor:pointer;border:0;padding:4px;flex:none;border-radius:4px}
+.visual-camera:hover {opacity:1;background:#8883}
+.ds-page[data-mode=visual] progress {accent-color:#999;height:6px;width:110px}
+.ds-page[data-mode=visual] .ds-row {row-gap:10px}
+.ds-page .visual-drop {border:1px dashed #8887;flex:1 1 200px;min-height:106px;display:flex;align-items:center;justify-content:center;gap:14px}
+.visual-drop img {width:94px;height:94px;object-fit:contain}
+.visual-drop+div {flex:2 1 300px;min-width:0;padding:8px}
+.visual-drop+div button,.visual-drop+div select {margin:3px 5px 3px 0}
+.visual-drop+div span {padding:4px 8px;background:#8882;border-radius:5px}
+.ds-page[data-mode=visual] small {line-height:1.6;opacity:.75}
+.ds-grid strong button {margin-left:12px}
+.ds-grid button small {display:block;font-variant-numeric:tabular-nums}
+@media(max-width:650px) {.visual-camera {min-width:32px}.ds-page .visual-drop {min-height:74px}}

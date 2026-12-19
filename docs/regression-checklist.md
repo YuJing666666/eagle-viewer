@@ -145,3 +145,9 @@
 - Merge tags containing both the old and new value, undo, then edit another field before attempting undo again. Expect a conflict without overwriting later edits.
 - Export a synthetic image to a second temporary library, repeat the import, verify one copy. Repeat with missing legacy size. Check 390px mobile date input and results width.
 - On an isolated guest instance verify unauthenticated API denial, authenticated browsing, rating and undo, and blocked uploads and model requests.
+
+## Studio 2.7
+
+- On a temporary library, search by a card context menu, compare a group, press Escape and verify the results stay open. Upload a reference, mock the vision gateway, verify reranking, then return and open the search camera. Check the standalone mobile view at 390px.
+- Confirm compressed/resized candidates score above the flipped control, cache survives a restart, changed stamps invalidate descriptors and inaccessible IDs never return. Verify that querying a reference does not insert it.
+- Guest demo allows library-only searches. Verify upload, AI and MCP remain blocked. Monitor the production index through completion without sending library images to any model.

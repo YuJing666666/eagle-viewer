@@ -68,6 +68,7 @@ def test_static_shell_uses_one_asset_revision():
         "curation.js",
         "transfer.js",
         "rules.js",
+        "visual.js",
         "discovery.js",
         "organize.js",
         "studio.js",
@@ -102,6 +103,7 @@ def test_desktop_asset_order_preserves_cascade_and_classic_script_dependencies()
         "curation.js",
         "transfer.js",
         "rules.js",
+        "visual.js",
         "discovery.js",
         "organize.js",
         "studio.js",
@@ -239,7 +241,8 @@ def test_navigation_exposes_only_basic_product_surfaces():
         "mobileContinueRail",
     ):
         assert f'id="{element_id}"' not in index
-    assert 'id="batchCompareBtn"' in index
+    assert 'id="batchCompareBtn"' not in index
+    assert 'id="selectedCount"' not in index
     # Basic product surfaces must remain.
     for element_id in (
         "viewGrid",

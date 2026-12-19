@@ -1,8 +1,9 @@
 window.discovery=(()=>{
-  const titles={history:'最近使用',bin:'回收站',color:'颜色筛选',search:'高级筛选',smart:'智能文件夹规则',random:'随机浏览',duplicates:'重复图片'};
+  const titles={visual:'以图搜图',history:'最近使用',bin:'回收站',color:'颜色筛选',search:'高级筛选',smart:'智能文件夹规则',random:'随机浏览',duplicates:'重复图片'};
   let active, context;
   function close() {
     if (!active) return;
+    active.dispose?.();
     active.remove();
     active=null;
     document.querySelectorAll('[data-page].ds-active').forEach(b=>b.classList.remove('ds-active'));
@@ -17,13 +18,14 @@ window.discovery=(()=>{
     if (active && e.target.closest('#sidebar,#tabs,#topbar,.toolbar') && !e.target.closest('[data-page]')) close();
   },true);
   document.addEventListener('keydown',e=>{
-    if (!active || document.querySelector('.preview-overlay,dialog[open]')) return;
+    if (!active || document.querySelector('.preview-overlay,.compare-overlay,dialog[open]')) return;
     if (e.key==='Escape') {e.preventDefault();close();}
     if (!e.target.closest('.ds-page input,.ds-page select')) e.stopImmediatePropagation();
   },true);
   function open(mode,ui,push=true) {
     context=ui;
     const {mobile,el,btn,input,historyIds,historyKey,send}=ui;
+    active?.dispose?.();
     active?.remove();
     const page=active=el('section',null,'ds-page');
     page.dataset.mode=mode;
@@ -54,7 +56,7 @@ window.discovery=(()=>{
       } catch(e){report(e.message);restore.disabled=false;}
     });
     restore.disabled=true;
-    function renderRows(data) {
+    function renderRows(data, navigate) {
       grid.replaceChildren();
       footer.replaceChildren();
       page.items=data.items;
@@ -62,7 +64,12 @@ window.discovery=(()=>{
       data.items.forEach((row,i)=>{
         if (row.group && row.group!==last) {
           last=row.group;
-          grid.append(el('strong','第 '+last+' 组'));
+          const title=el('strong','第 '+last+' 组');
+          const members=data.items.filter(item=>item.group===last);
+          if (mode==='visual' && !mobile && members.length>1) {
+            title.append(btn('对比',()=>openCompare(members)));
+          }
+          grid.append(title);
         }
         const card=btn('',()=>{
           if (mode==='bin') {
@@ -82,12 +89,18 @@ window.discovery=(()=>{
           card.append(img);
         } else card.classList.toggle('marked',marked.has(row.id));
         card.title=row.name+'.'+row.ext;
+        if(row.similarity!=null) card.append(el('small',row.similarity+' 分'));
         card.append(el('span',card.title));
         grid.append(card);
       });
       const total=data.totalItems??data.total;
-      if (mode!=='duplicates') report(total?'共 '+total+' 项':'暂无匹配素材');
-      function turn(delta) {offset+=delta;page.scrollTop=0;load();}
+      if (!navigate && mode!=='duplicates') report(total?'共 '+total+' 项':'暂无匹配素材');
+      if(navigate) offset=data.offset;
+      function turn(delta) {
+        offset+=delta;
+        page.scrollTop=0;
+        if(navigate) navigate(offset); else load();
+      }
       if (offset) footer.append(btn('上一页',()=>turn(-60)));
       if (offset+data.items.length<total) footer.append(btn('下一页',()=>turn(60)));
     }
@@ -136,11 +149,15 @@ window.discovery=(()=>{
       seed=crypto.getRandomValues(new Uint32Array(1))[0];
       reset();
     }
+    if(mode==='visual') {
+      page.dispose=window.visualSearch.mount({page,header,editor,report,renderRows,...ui});
+      return;
+    }
     const start=btn('开始检测',()=>{offset=0;load('start');}),cancel=btn('停止',()=>load('cancel'));
     if (mode==='duplicates') {
       op='status';
       cancel.hidden=true;
-      header.append(start,cancel);
+      header.append(start,cancel,btn('检测相似图',()=>open('visual',{...ui,reference:null,groupMode:true})));
     } else if (mode==='random') {
       header.append(btn('重新打乱',shuffle));
       return shuffle();

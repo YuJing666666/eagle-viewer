@@ -1,0 +1,166 @@
+// Query images live only in this view. The optional AI call is never repeated by polling.
+window.visualSearch=(()=>{
+  function camera(open) {
+    const button=document.createElement('button');
+    button.className='visual-camera';
+    button.type='button';
+    button.title='以图搜图';
+    button.setAttribute('aria-label',button.title);
+    button.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="12.5" r="4"/></svg>';
+    button.onclick=e=>{e.stopPropagation();open();};
+    document.querySelector('.search-box')?.append(button);
+  }
+
+  function mount({page,header,editor,report,renderRows,el,btn,send,reference,groupMode}) {
+    let source=reference?{id:reference}:null;
+    let mode=groupMode?'groups':'search';
+    let timer,revision=0,poll=0,readId=0,ready=0,tags=[],running=false,disposed=false;
+    const api=data=>send('visual',data);
+    const controls=el('div',null,'ds-row');
+    const progress=el('progress'), note=el('span');
+    const index=btn('更新索引',()=>sync(running?'cancel':'start'));
+    controls.append(progress,note,index);
+    const file=el('input');
+    file.type='file';
+    file.hidden=true;
+    file.accept='image/jpeg,image/png,image/gif,image/webp';
+    const drop=btn('',()=>file.click(),'visual-drop');
+    const thumb=el('img'),hint=el('span','选择、拖入或粘贴参考图 · 不加入素材库');
+    thumb.alt='参考图';
+    thumb.hidden=true;
+    drop.append(thumb,hint);
+    const panel=el('div',null,'ds-row');
+    const model=el('select'),ai=btn('读取 Magpie 模型',getModels);
+    model.hidden=true;
+    model.setAttribute('aria-label','Magpie 视觉模型');
+    const analyze=btn('分析参考图',assist);
+    analyze.hidden=true;
+    const words=el('div',null,'ds-row');
+    const info=el('small','默认在本地匹配。点击分析后，仅向所选模型发送去除元数据的参考图缩略图，结合素材名与标签重新排序。');
+    const smart=el('div');
+    smart.append(el('strong','AI 辅助'),ai,model,analyze,words,info);
+    panel.append(file,drop,smart);
+    const settings=el('div',null,'ds-row');
+    const threshold=el('select');
+    threshold.setAttribute('aria-label','相似度阈值');
+    for(const [title,value] of [['严格 · 96 分',96],['标准 · 90 分',90],['宽松 · 82 分',82]]) threshold.add(new Option(title,value));
+    threshold.value='90';
+    threshold.onchange=()=>search();
+    settings.append(threshold,el('small','按代表图分组，仅供人工对比。分数表示视觉接近程度，不是重复概率。'));
+    const find=btn('参考图检索',()=>switchMode('search'));
+    const group=btn('相似图检测',()=>switchMode('groups'));
+    header.append(find,group);
+    editor.append(controls,panel,settings);
+
+    function switchMode(next) {
+      mode=next;
+      find.classList.toggle('primary',mode==='search');
+      group.classList.toggle('primary',mode==='groups');
+      panel.hidden=mode!=='search';
+      settings.hidden=!panel.hidden;
+      search();
+    }
+    function changeSource(next,src) {
+      source=next;
+      tags=[];
+      words.replaceChildren();
+      thumb.hidden=false;
+      thumb.src=src;
+      hint.textContent='更换参考图';
+      switchMode('search');
+    }
+    function choose(blob) {
+      if (!blob) return;
+      if(!file.accept.split(',').includes(blob.type)||blob.size>16*1024**2) return report('请选择不超过 16 MiB 的 JPG、PNG、GIF 或 WebP 图片');
+      const reader=new FileReader(),ticket=++readId;
+      reader.onload=()=>{
+        if(!disposed && ticket===readId) changeSource({image:reader.result.split(',')[1]},reader.result);
+      };
+      reader.onerror=()=>report('参考图读取失败');
+      reader.readAsDataURL(blob);
+    }
+    file.onchange=()=>{choose(file.files[0]);file.value='';};
+    const paste=e=>{
+      if(e.target.closest('input,textarea,[contenteditable]')||!e.clipboardData?.files.length) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      choose(e.clipboardData.files[0]);
+    };
+    document.addEventListener('paste',paste,true);
+    page.ondragover=e=>{e.preventDefault();drop.classList.add('primary');};
+    page.ondragleave=()=>drop.classList.remove('primary');
+    page.ondrop=e=>{
+      e.preventDefault();
+      e.stopPropagation();
+      drop.classList.remove('primary');
+      choose(e.dataTransfer.files[0]);
+    };
+
+    async function getModels() {
+      ai.disabled=true;
+      try {
+        const result=await send('vision_models',{});
+        model.replaceChildren(new Option('选择支持图片输入的模型',''),...result.models.map(m=>new Option(m,m)));
+        model.hidden=analyze.hidden=false;
+        ai.hidden=true;
+      } catch(e) {report(e.message);}
+      finally {ai.disabled=false;}
+    }
+    async function assist() {
+      if(!source||!model.value) return report('请先选择参考图和视觉模型');
+      const ref=source;
+      const selected=model.value;
+      analyze.disabled=true;
+      analyze.textContent='分析中…';
+      try {
+        const result=await api({op:'assist',...ref,model:selected});
+        if(disposed||ref!==source||model.value!==selected) return;
+        tags=result.tags;
+        words.replaceChildren(...tags.map(t=>el('span',t)));
+        words.append(btn('恢复本地排序',()=>{tags=[];words.replaceChildren();search();}));
+        if(mode==='search') search();
+      } catch(e) {if(ref===source) report(e.message);}
+      finally {analyze.disabled=false;analyze.textContent='分析参考图';}
+    }
+
+    async function search(offset=0) {
+      const ticket=++revision;
+      if(!offset) renderRows({items:[],totalItems:0,offset},search);
+      if(mode==='search'&&!source) return report('也可以右键库内图片，选择「以图搜图」');
+      if(!ready) return report(running?'正在建立本地视觉索引…':'暂无可检索图片，请更新索引');
+      report(mode==='groups'?'正在比对相似图片…':'正在检索…');
+      try {
+        const data=await api(mode==='groups'?{op:mode,threshold:Number(threshold.value),offset}:{op:mode,...source,tags,offset});
+        if(disposed||ticket!==revision) return;
+        renderRows({...data,offset},search);
+        const prefix=mode==='groups'?data.groupCount+' 组 · ':tags.length?'AI 辅助 · ':'本地匹配 · ';
+        report(prefix+data.totalItems+' 张'+(data.totalItems===240&&mode==='search'?'（前 240 张）':'')+(running?' · 索引完成后自动刷新':''));
+      } catch(e) {if(ticket===revision) report(e.message);}
+    }
+    async function sync(op='status') {
+      clearTimeout(timer);
+      const ticket=++poll;
+      try {
+        const data=await api({op});
+        if(disposed||ticket!==poll) return;
+        const first=!ready,wasRunning=running;
+        running=data.status==='running';
+        ready=data.ready;
+        progress.max=data.total||1;
+        progress.value=data.done;
+        note.textContent=(running?'建立索引 ':data.status==='cancelled'?'已停止 · ':'本地索引 ')+ready+' / '+data.total+' · 跳过 '+data.skipped;
+        index.textContent=running?'停止':data.status==='cancelled'?'继续建立':'更新索引';
+        if(data.status==='failed') return report('索引失败，请检查图库及日志目录');
+        if(op==='status'&&!running&&data.status!=='cancelled'&&!wasRunning&&
+          (data.status==='idle'||ready+data.skipped<data.total)) return sync('start');
+        if((first&&ready)||(wasRunning&&!running)||(!ready&&!running)) search();
+        if(running) timer=setTimeout(()=>sync(),1600);
+      } catch(e) {if(ticket===poll) report(e.message);}
+    }
+    if(reference) changeSource(source,'/api/items/'+encodeURIComponent(reference)+'/thumbnail');
+    else switchMode(mode);
+    sync();
+    return ()=>{disposed=true;clearTimeout(timer);document.removeEventListener('paste',paste,true);};
+  }
+  return {camera,mount};
+})();

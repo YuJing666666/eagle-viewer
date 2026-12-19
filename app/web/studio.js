@@ -24,7 +24,7 @@ window.studioToolMenu = {
   dlg.className = 'ev-studio';
   dlg.innerHTML = `
     <form>
-      <header><div><small>EAGLE STUDIO 2.6 / 素材管理</small><h2>录入与整理</h2></div>
+      <header><div><small>EAGLE STUDIO 2.7 / 素材管理</small><h2>录入与整理</h2></div>
         <button type="button" aria-label="关闭" class="close">×</button></header>
       <section class="modes"><button type="button" data-mode="add">添加图片</button>
         <button type="button" data-mode="edit">编辑素材</button><button type="button" data-mode="folder">文件夹</button></section>

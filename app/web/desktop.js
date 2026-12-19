@@ -2,7 +2,7 @@
   'use strict';
   const card = '.card[data-item-id], tr.item-row[data-item-id]';
   const editable = 'input,textarea,select,[contenteditable=true]';
-  const blocked = () => document.querySelector('dialog[open],.compare-overlay,.preview-overlay,#prefsModal:not([hidden]),.mobile-more-overlay.open');
+  const blocked = () => document.querySelector('.ds-page[data-mode=visual],dialog[open],.compare-overlay,.preview-overlay,#prefsModal:not([hidden]),.mobile-more-overlay.open');
   const gallery = document.getElementById('contentBody');
   const folderAt = target => target.closest('.folder-card:not(.locked)')?.dataset.destination || target.closest('.folder-row:not(.locked)')?.parentElement.dataset.folderId;
   const currentFolder = () => state.currentView === 'folder' ? state.currentFolderId : null;
@@ -338,7 +338,7 @@
     line.append(search);
     menu.prepend(line);
     if (studio) {
-      window.galleryTools.menu(menu,()=>targets(item.id));
+      window.galleryTools.menu(menu,()=>targets(item.id),item.id);
       for (const [kind,name,key] of [['tag','快速打标','T'],['folder','添加至文件夹','F']]) {
         const b = button('',()=>{ closeDesktopContextMenu(); open(kind,targets(item.id)); });
         b.innerHTML = (kind==='tag'?iconTag():iconFolder())+'<span>'+name+'</span><kbd>'+key+'</kbd>';

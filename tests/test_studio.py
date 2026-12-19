@@ -462,3 +462,83 @@ def test_missing_palette_can_be_filled_without_writing(library):
     result = discovery.run(studio.ROOT, studio.BACKUP, dict(**payload, fill=True))
     assert result["total"] == 1 and result["pending"] == 0
     assert json.loads(path.read_text()) == record
+
+
+def test_visual_local_search_and_opt_in_ai(library, mock_vision, monkeypatch):
+    from app.api import visual
+    from app.api.visual_index import VisualIndex
+
+    first = studio.dispatch("add", library)["id"]
+    second = studio.dispatch("add", dict(name="Other", image=base64.b64encode(_visual_sample(160)).decode()))["id"]
+    items = {i.id: i for i in parser.get_all_items()}
+    index = VisualIndex()
+    monkeypatch.setattr(visual, "index", index)
+
+    def run(**params):
+        return visual.run(studio.ROOT, studio.BACKUP, params)
+
+    run(op="status")
+    index.build(studio.ROOT, studio.BACKUP, items)
+    assert run(op="status")["ready"] == 2
+    assert studio.dispatch("visual_status", {})["ready"] == 2
+    assert studio.dispatch("visual_search", {"id": first})["items"][0]["id"] == second
+    assert run(op="search", id=first)["items"][0]["id"] == second
+    assert run(op="search", image=library["image"])["items"][0]["id"] == first
+    with pytest.raises(ValueError):
+        run(op="search", id="hidden")
+    with pytest.raises(ValueError):
+        run(op="search", image="AAAA")
+    assert not mock_vision
+    assert run(op="assist", model="test-vision", image=library["image"])["tags"] == ["配色", "绿"]
+    assert len(mock_vision) == 1 and not parser.get_item(first).tags
+    monkeypatch.setattr(visual.parser, "get_all_items", lambda: [items[first]])
+    assert run(op="search", id=first)["items"] == []
+    with pytest.raises(ValueError):
+        run(op="assist", id=second, model="test-vision")
+    assert len(mock_vision) == 1
+
+
+def _visual_sample(width, reverse=False, quality=95):
+    from PIL import ImageDraw
+
+    image = Image.new("RGB", (400, 300), "#f7eacc")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 185, 400, 300), fill="#194959")
+    draw.ellipse((42, 24, 155, 137), fill="#dd592c")
+    draw.polygon([(120, 220), (260, 57), (380, 220)], fill="#3d6c61")
+    if reverse:
+        image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    buf = io.BytesIO()
+    image.resize((width, width * 3 // 4)).save(buf, format="JPEG", quality=quality)
+    return buf.getvalue()
+
+
+def test_visual_groups_resized_and_recompressed():
+    from app.api.visual_features import describe, groups, score
+
+    ref = describe(_visual_sample(400))
+    resized = describe(_visual_sample(128, quality=64))
+    flipped = describe(_visual_sample(400, True))
+    assert score(ref, resized) >= 90 > score(ref, flipped)
+    assert len(groups(dict(a=ref, b=resized, c=flipped), 90)[0]) == 2
+
+
+def test_visual_index_resume_and_stale_filter(library, monkeypatch):
+    from app.api import visual_index
+
+    key = studio.dispatch("add", library)["id"]
+    item = parser.get_item(key)
+    items = {key: item}
+
+    def build():
+        index = visual_index.VisualIndex()
+        index.snapshot(studio.ROOT, studio.BACKUP, items, "status")
+        index.build(studio.ROOT, studio.BACKUP, items)
+        return index
+
+    build()
+    monkeypatch.setattr(visual_index, "read_image", lambda *args: pytest.fail("cache miss"))
+    index = build()
+    assert key in index.features
+    item.mtime += 1
+    assert not index.snapshot(studio.ROOT, studio.BACKUP, items, "status")[1]

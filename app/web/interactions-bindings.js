@@ -718,7 +718,6 @@ syncCustomSelectLabels();
     updateBatchBar();
     updateCheckboxesInView();
   };
-  document.getElementById('batchCompareBtn').onclick = function() { openCompare(getSelectedItems()); };
   document.getElementById('batchCopyLinksBtn').onclick = function() {
     copySelectedLinks(this);
   };

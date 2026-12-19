@@ -162,8 +162,11 @@
       configure(op,rows.items,tree.folders);
     } catch(e) { if (token===generation) message.textContent=e.message; }
   }
-  const browse = op=>window.discovery.open(op,{mobile,el,btn,input,historyIds,historyKey,send});
-  function menu(menu, targets) {
+  const browse = (op,reference)=>window.discovery.open(op,{reference,mobile,el,btn,input,historyIds,historyKey,send});
+  function menu(menu, targets, itemId) {
+    const find=btn('',()=>{closeDesktopContextMenu();browse('visual',itemId);});
+    find.append(el('span','以图搜图'));
+    menu.querySelector('.item-context-separator').before(find);
     for (const [op,key] of [['tags',''],['rename','F2'],['trash','Delete']]) {
       const b=btn('',()=>{closeDesktopContextMenu();edit(op,targets());});
       b.append(el('span',names[op]),el('kbd',key));
@@ -206,13 +209,18 @@
         if (token===generation) properties(rows.items[0],body);
       } catch(e) {message.textContent=e.message;}
     });
-    bar.append(count,details,btn('跨库',()=>window.libraryTransfer.copy(ids())),btn('评分',()=>window.tagDesk.rate(ids())));
+    const similar=btn('相似',()=>{
+      const id=ids()[0];
+      done.click();
+      browse('visual',id);
+    });
+    bar.append(count,details,similar,btn('跨库',()=>window.libraryTransfer.copy(ids())),btn('评分',()=>window.tagDesk.rate(ids())));
     if(window.tagDesk.canUndo()) bar.append(btn('撤销',window.tagDesk.undo));
     for (const op of ['tags','folder','rename','trash']) bar.append(btn(({tags:'标签',trash:'回收站'})[op]||names[op],()=>edit(op)));
     bar.append(done);
     document.body.append(bar);
     function sync() {
-      details.hidden=picked.size!==1;
+      similar.hidden=details.hidden=picked.size!==1;
       count.textContent='已选 '+picked.size;
       bar.hidden=!selecting && !picked.size;
       bar.querySelectorAll('button:not(.org-done)').forEach(b=>b.disabled=!picked.size);
@@ -529,6 +537,7 @@
     window.tagDesk.init(ctx);
     window.libraryTransfer.init(ctx);
     if (!mobile) window.libraryWorkspace.quick(ctx);
+    shortcut('visual','以图搜图','▣');
     shortcut('duplicates','重复图片','▧');
     shortcut('smart','智能文件夹规则','⚙');
     shortcut('search','高级筛选','▽');
@@ -539,12 +548,14 @@
       touchSelection();
       return;
     }
+    window.visualSearch.camera(()=>browse('visual'));
     folderControls();
     if (state.inspectorItem) mountInspector(state.inspectorItem,document.getElementById('inspectorInner'));
     document.getElementById('eagleFilterBar').prepend(btn('◉ 颜色',()=>browse('color'),'ef-pill'));
     const actions=document.querySelector('.batch-actions');
     const more=btn('更多…',()=>{
       open('整理 '+ids().length+' 项');
+      if (ids().length>1) body.append(btn('对比图片',()=>{dialog.close();openCompare(getSelectedItems());}));
       body.append(btn('评分 0–5',()=>window.tagDesk.rate(ids())),btn('复制到其他资源库',()=>window.libraryTransfer.copy(ids())));
       if(window.tagDesk.canUndo()) body.append(btn('撤销上次评分或合并',window.tagDesk.undo));
       for (const op of ['tags','rename','trash']) body.append(btn(names[op],()=>edit(op)));
