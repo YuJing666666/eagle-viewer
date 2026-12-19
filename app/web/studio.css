@@ -1379,3 +1379,174 @@ html[data-theme="light"]:has(#app > #topbar) {
 #tabs .tb.active::before {
   display: none !important;
 }
+
+/* ==========================================================================
+   9. Single Pure-Neutral Gray Palette (R=G=B) Across Every Surface
+      Eliminates cool-slate (#18181a / #212124 / #27272a) vs neutral clashes.
+   ========================================================================== */
+:root,
+html[data-theme="dark"],
+html[data-theme="dark"] body,
+html[data-theme="dark"] body:has(#app > #topbar),
+html[data-theme="dark"]:has(#app > #topbar) {
+  --bg: #1c1c1c !important;
+  --bg2: #1c1c1c !important;
+  --bg3: #242424 !important;
+  --bg4: rgba(28, 28, 28, 0.96) !important;
+  --sidebar-bg: #1c1c1c !important;
+  --card-bg: #242424 !important;
+  --hover-card: #2a2a2a !important;
+  --fill: #282828 !important;
+  --fill-hover: #323232 !important;
+  --fill-strong: #3a3a3a !important;
+  --hover: #282828 !important;
+  --ev-pick: #343434 !important;
+  --ev-ring: #cfcfcf !important;
+  --rv-bg: #242424 !important;
+  --rv-ink: #ececec !important;
+  --rv-rule: rgba(255, 255, 255, 0.09) !important;
+  --border: rgba(255, 255, 255, 0.09) !important;
+  --border-light: rgba(255, 255, 255, 0.05) !important;
+  --separator: rgba(255, 255, 255, 0.09) !important;
+  --card-separator: rgba(255, 255, 255, 0.09) !important;
+  --text: #ececec !important;
+  --text-muted: #8f8f8f !important;
+  --text-tertiary: #666666 !important;
+  --accent: #555555 !important;
+  --accent-solid: #555555 !important;
+  --accent-solid-fg: #ffffff !important;
+  --accent-text: #ececec !important;
+}
+
+html[data-theme="light"],
+html[data-theme="light"] body,
+html[data-theme="light"] body:has(#app > #topbar),
+html[data-theme="light"]:has(#app > #topbar) {
+  --bg: #f5f5f5 !important;
+  --bg2: #f5f5f5 !important;
+  --bg3: #ffffff !important;
+  --bg4: rgba(245, 245, 245, 0.96) !important;
+  --sidebar-bg: #f5f5f5 !important;
+  --card-bg: #ffffff !important;
+  --hover-card: #ffffff !important;
+  --fill: #eaeaea !important;
+  --fill-hover: #e0e0e0 !important;
+  --fill-strong: #d6d6d6 !important;
+  --hover: #eaeaea !important;
+  --ev-pick: #dfdfdf !important;
+  --ev-ring: #666666 !important;
+  --rv-bg: #ffffff !important;
+  --rv-ink: #1c1c1c !important;
+  --rv-rule: rgba(0, 0, 0, 0.09) !important;
+  --border: rgba(0, 0, 0, 0.09) !important;
+  --border-light: rgba(0, 0, 0, 0.05) !important;
+  --separator: rgba(0, 0, 0, 0.09) !important;
+  --card-separator: rgba(0, 0, 0, 0.09) !important;
+  --text: #1c1c1c !important;
+  --text-muted: #6e6e6e !important;
+  --text-tertiary: #8f8f8f !important;
+  --accent: #555555 !important;
+  --accent-solid: #555555 !important;
+  --accent-solid-fg: #ffffff !important;
+  --accent-text: #1c1c1c !important;
+}
+
+/* Ensure every chrome, canvas, popover, menu, and modal uses the exact neutral palette */
+html,
+body,
+.toolbar,
+.sidebar,
+.sidebar-wrap,
+.sidebar-footer,
+.main,
+.content-toolbar,
+.eagle-filter-bar,
+.content-body,
+.inspector,
+.inspector-header,
+.inspector-actions,
+.inspector-preview,
+.remote-status-strip,
+.offline-snapshot-banner,
+#batchBar,
+.mobile-workbar,
+.mobile-tabbar,
+#app,
+#app > #topbar,
+#app > #view,
+#app > #tabs {
+  background: var(--bg) !important;
+}
+
+.card,
+.card-details,
+.eagle-main-menu,
+.appearance-popover,
+.eagle-filter-popover,
+.library-switcher-popover,
+.ct-select-popover,
+.item-context-menu,
+.search-suggest,
+.prefs-dialog,
+.mobile-more-sheet,
+.mobile-search-sheet,
+.list-wrap,
+.list-table th,
+.list-table th.col-check,
+.list-table th.col-name,
+#app .th,
+#app .fr {
+  background: var(--card-bg) !important;
+  border-color: var(--border) !important;
+}
+.prefs-sidebar,
+.prefs-header,
+.prefs-card {
+  background: var(--bg) !important;
+  border-color: var(--border) !important;
+}
+.search-box,
+.tag-search,
+.ct-select-btn,
+.view-segmented,
+.mobile-search-box,
+.mobile-search-sort,
+.mobile-search-view,
+.mobile-search-quick-group,
+.mobile-search-result-group,
+.mobile-remote-card,
+#app .srch {
+  background: var(--fill) !important;
+  border-color: var(--border) !important;
+}
+.search-box:focus-within,
+.tag-search:focus,
+.tag-search:focus-within,
+.ct-select-btn:hover,
+.ct-select-btn.is-open {
+  background: var(--fill-hover) !important;
+}
+.mobile-more-grid button,
+.mobile-search-result,
+.mobile-search-quick button {
+  background: var(--fill) !important;
+  border-color: var(--border) !important;
+}
+.mobile-more-grid button:hover,
+.mobile-search-result:hover,
+.mobile-search-quick button:hover {
+  background: var(--fill-hover) !important;
+}
+.mobile-more-grid button > span {
+  background: var(--card-bg) !important;
+  border: 1px solid var(--border) !important;
+}
+.list-table tbody td {
+  background: transparent !important;
+}
+.list-table th {
+  background: var(--bg) !important;
+}
+.view-segmented .tb-btn.active {
+  background: var(--ev-pick) !important;
+}
