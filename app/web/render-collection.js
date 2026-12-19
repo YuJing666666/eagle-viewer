@@ -22,14 +22,7 @@ function renderItemCard(item, container) {
   var clampedAspect = Math.max(0.42, Math.min(2.5, rawAspect || 1));
   card.dataset.aspectRatio = String(clampedAspect);
 
-  var cb = document.createElement('input');
-  cb.type = 'checkbox';
-  cb.className = 'card-checkbox item-cb';
-  cb.dataset.id = item.id;
-  cb.setAttribute('aria-label', '选择 ' + (item.name || '素材'));
-  cb.checked = state.selectedIds.has(item.id);
-  cb.onclick = function(e) { e.stopPropagation(); toggleSelect(item.id, { range: e.shiftKey }); };
-  card.appendChild(cb);
+  card.setAttribute('aria-selected', String(state.selectedIds.has(item.id)));
 
   var thumb = document.createElement('div');
   thumb.className = 'card-thumb';
@@ -100,7 +93,7 @@ function renderItemCard(item, container) {
   }
 
   card.onclick = function(e) {
-    if (e.target.closest('.card-checkbox, [data-item-folder], [data-item-ext], [data-item-tag], [data-source-domain], .card-quick-action')) return;
+    if (e.target.closest('[data-item-folder], [data-item-ext], [data-item-tag], [data-source-domain], .card-quick-action')) return;
     if (e.metaKey || e.ctrlKey) {
       toggleSelect(item.id);
       return;
@@ -125,7 +118,7 @@ function renderItemCard(item, container) {
     if (renderModule.openInspector && isInspectorPanelOpen()) renderModule.openInspector(item);
   };
   card.ondblclick = function(e) {
-    if (e.target.closest('.card-checkbox, [data-item-folder], [data-item-ext], [data-item-tag], [data-source-domain], .card-quick-action')) return;
+    if (e.target.closest('[data-item-folder], [data-item-ext], [data-item-tag], [data-source-domain], .card-quick-action')) return;
     if (isBatchSelectionMode()) return;
     if (isItemPreviewable(item)) renderModule.previewItem(item, fileUrl);
     else window.open(fileUrl, '_blank');

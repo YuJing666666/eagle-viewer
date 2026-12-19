@@ -41,16 +41,27 @@ html .mobile-tab.active,html .ef-filter-btn.active,html .ef-active-chip,html .tm
 }
 html .sidebar-item.active :is(.sidebar-item-name,.sidebar-item-count,.sidebar-item-icon,svg),
 html .tb-btn.active svg {color:var(--rv-ink)!important;filter:none!important}
-html .card:is(.selected,.keyboard-focus,.located-item,.context-active){
+html .card:is(.located-item,.context-active){
   outline:1px solid var(--ev-ring)!important;outline-offset:-1px!important;box-shadow:none!important;
   border-color:transparent!important
 }
-html .card:is(.selected,.keyboard-focus,.located-item,.context-active) .card-thumb,
-html .card:is(.selected,.keyboard-focus,.located-item,.context-active) .card-details,
-html .card:is(.selected,.keyboard-focus,.located-item,.context-active)::before {
+html .card:is(.located-item,.context-active) .card-thumb,
+html .card:is(.located-item,.context-active) .card-details,
+html .card:is(.located-item,.context-active)::before {
   box-shadow:none!important;border-color:transparent!important;animation:none!important;background:var(--ev-pick)!important
 }
-html .card.selected .card-thumb::after {background:none!important}
+html #contentBody .card:is(.selected,.keyboard-focus) {
+  outline:none!important;box-shadow:none!important;border-color:transparent!important
+}
+html #contentBody .card:is(.selected,.keyboard-focus) .card-thumb::after,
+html .th.org-picked::after {
+  content:""!important;display:block!important;position:absolute;inset:0;pointer-events:none;
+  z-index:6;opacity:1!important;background:none!important;border-radius:inherit;
+  box-shadow:inset 0 0 0 2px #0a84ff!important
+}
+html #contentBody .card:is(.selected,.keyboard-focus)::before {content:none!important}
+html #contentBody .card.selected .card-thumb {background-image:none!important}
+@media(min-width:769px){#batchBar .batch-actions {margin-left:auto;flex-shrink:1!important;overflow-x:auto}}
 html .list-table tr:is(.keyboard-focus,.selected,.located-item) td {background:var(--ev-pick)!important;color:var(--rv-ink)!important}
 html .list-table tr.located-item {box-shadow:inset 2px 0 var(--ev-ring)!important}
 html .search-box:focus-within,html .ev-studio :focus-visible,html .ev-table :focus-visible,html .rv-detail :focus-visible{
@@ -189,8 +200,7 @@ html .sidebar-footer-dot {background:var(--ev-ring)!important;box-shadow:none!im
 .org-grid button {overflow:hidden;text-align:left}
 .org-grid img {width:100%;height:94px;object-fit:contain}
 .org-grid span {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.org-grid .marked,.th.org-picked {outline:2px solid var(--ev-ring);outline-offset:-2px;background:var(--ev-pick)}
-.th.org-picked:after {content:'✓';position:absolute;top:6px;right:6px;padding:3px 7px;background:#eee;color:#222;border-radius:50%}
+.org-grid .marked {outline:2px solid var(--ev-ring);outline-offset:-2px;background:var(--ev-pick)}
 .th[data-asset],.th[data-asset] img {user-select:none;-webkit-touch-callout:none;-webkit-user-select:none}
 .org-bar {position:fixed;bottom:0;left:0;right:0;z-index:5000;background:var(--rv-bg);color:var(--rv-ink);font-size:12px;justify-content:space-evenly;padding:9px 4px calc(9px + env(safe-area-inset-bottom));gap:2px;box-shadow:0 -1px var(--rv-rule)}
 .org-bar[hidden] {display:none}

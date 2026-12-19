@@ -727,6 +727,7 @@ syncCustomSelectLabels();
   document.getElementById('invertSelectBtn').onclick = function() { invertSelection(); };
   document.getElementById('clearSelectBtn').onclick = function() {
     state.selectedIds.clear();
+    state.lastFocusedItemId = '';
     state.lastSelectedId = '';
     updateBatchBar();
     updateCheckboxesInView();
@@ -734,21 +735,6 @@ syncCustomSelectLabels();
   document.getElementById('batchCopyLinksBtn').onclick = function() {
     copySelectedLinks(this);
   };
-  var selectedPreviewRail = document.getElementById('selectedPreviewRail');
-  if (selectedPreviewRail) {
-    selectedPreviewRail.onclick = function(e) {
-      var btn = e.target.closest('[data-selected-preview-id]');
-      if (!btn) return;
-      var itemId = btn.dataset.selectedPreviewId;
-      var target = document.querySelector('.card[data-item-id="' + itemId + '"]') ||
-        document.querySelector('.item-row[data-item-id="' + itemId + '"]');
-      if (target) {
-        target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
-        target.classList.add('keyboard-focus');
-        setTimeout(function() { target.classList.remove('keyboard-focus'); }, 900);
-      }
-    };
-  }
 
   // Inspector close
   document.getElementById('inspectorPrev').onclick = function() { navigateInspector(-1); };

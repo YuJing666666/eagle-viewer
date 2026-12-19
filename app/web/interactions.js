@@ -134,10 +134,9 @@ function setupMarquee(wrap, getTargets) {
 
 function setupGridMarquee(wrap, grid) {
   setupMarquee(wrap, function() {
-    return Array.prototype.map.call(grid.querySelectorAll('.card .item-cb'), function(cb) {
-      var card = cb.closest('.card');
-      return card && cb.dataset.id ? { element: card, id: cb.dataset.id } : null;
-    }).filter(Boolean);
+    return Array.prototype.map.call(grid.querySelectorAll('.card[data-item-id]'), function(card) {
+      return { element: card, id: card.dataset.itemId };
+    });
   });
 }
 

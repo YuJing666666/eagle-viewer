@@ -9,7 +9,6 @@ function updateBatchBar() {
   var breakdownEl = document.getElementById('selectedBreakdown');
   var scopeEl = document.getElementById('selectedScope');
   var hintEl = document.getElementById('selectedHint');
-  var previewRail = document.getElementById('selectedPreviewRail');
   var compareBtn = document.getElementById('batchCompareBtn');
   var removeCollectionBtn = document.getElementById('batchRemoveCollectionBtn');
   var selectedItems = getSelectedItems();
@@ -35,17 +34,6 @@ function updateBatchBar() {
   }
   if (hintEl && !(bar && bar.dataset.batchFeedback === 'true')) {
     hintEl.textContent = window.innerWidth <= 768 ? '移动选择模式 · 点素材继续选择' : '⌘/Ctrl+A 全选 · Shift 范围 · Esc 取消';
-  }
-  if (previewRail) {
-    var visibleItems = selectedItems.slice(0, 12);
-    previewRail.innerHTML = visibleItems.map(function(item) {
-      var thumbUrl = API + '/api/items/' + item.id + '/thumbnail' + (item.hasThumbnail ? '' : '?v=2');
-      var label = (item.name || item.id || '素材') + (item.ext ? '.' + item.ext : '');
-      var inner = (item.hasThumbnail || isImageExt(item.ext)) ?
-        '<img src="' + escapeHtml(thumbUrl) + '" alt="" loading="lazy" decoding="async" />' :
-        '<span>' + escapeHtml((item.ext || '?').slice(0, 4).toUpperCase()) + '</span>';
-      return '<button type="button" class="batch-preview-thumb" data-selected-preview-id="' + escapeHtml(item.id) + '" title="' + escapeHtml(label) + '" aria-label="定位已选素材 ' + escapeHtml(label) + '">' + inner + '</button>';
-    }).join('') + (selectedItems.length > visibleItems.length ? '<span class="batch-preview-more">+' + (selectedItems.length - visibleItems.length) + '</span>' : '');
   }
   if (compareBtn) {
     var comparableCount = selectedItems.filter(function(item) { return isImageExt(item.ext); }).length;
@@ -109,14 +97,15 @@ function invertSelection() {
 }
 
 function updateCheckboxesInView() {
+  document.querySelectorAll('.card[data-item-id]').forEach(function(card) {
+    var selected = state.selectedIds.has(card.dataset.itemId);
+    card.classList.toggle('selected', selected);
+    card.setAttribute('aria-selected', String(selected));
+    card.classList.remove('keyboard-focus');
+  });
   document.querySelectorAll('.item-cb').forEach(function(cb) {
     var selected = state.selectedIds.has(cb.dataset.id);
     cb.checked = selected;
-    var card = cb.closest('.card');
-    if (card) {
-      card.classList.toggle('selected', selected);
-      card.setAttribute('aria-selected', selected ? 'true' : 'false');
-    }
     var row = cb.closest('.item-row');
     if (row) {
       row.classList.toggle('selected', selected);

@@ -187,7 +187,8 @@ function setupKeyboard() {
         e.preventDefault();
         return;
       }
-      if (state.selectedIds.size) {
+      if (state.selectedIds.size || document.querySelector('.card.keyboard-focus')) {
+        state.lastFocusedItemId = '';
         state.selectedIds.clear();
         state.lastSelectedId = '';
         updateBatchBar();
