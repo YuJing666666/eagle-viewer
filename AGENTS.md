@@ -59,6 +59,15 @@ There is no CI for deployment — images are built on a separately managed build
 - Use ASCII by default.
 - For searches, prefer `rg`; for file edits, use focused patches instead of broad rewrites.
 
+## CSS Hygiene Rules
+
+Enforced automatically by `make css-check` (part of `make check`):
+
+- **Edit in place, never append**: Before changing a component's style, `rg` for its existing rule and update it in place. Do not append an EOF override block for the same selector.
+- **No net new `!important`**: Respect the per-file `!important` ratchet ceilings in `scripts/check_css_hygiene.py`. Fix cascade order or specificity instead of adding `!important` (except for `[hidden]`, `display: none`, or overriding JS inline styles). Lower the ceiling when removing `!important`.
+- **Single `@media` block per breakpoint**: Add responsive tweaks inside the file's existing `@media (...)` block; never open a duplicate `@media` block with the same condition.
+- **Delete dead CSS with dead markup**: When removing or renaming an HTML/JS class, remove its unused CSS rules in the same change.
+
 ## Testing Guidelines
 
 - Run `make check` before finishing changes.

@@ -1,4 +1,4 @@
-.PHONY: setup dev check test lint version-check deploy-check deploy release
+.PHONY: setup dev check test lint version-check css-check deploy-check deploy release
 
 setup:
 	uv sync
@@ -9,7 +9,7 @@ dev:
 deploy-check:
 	uv run python scripts/verify_deploy.py
 
-check: version-check lint test deploy-check
+check: version-check lint css-check test deploy-check
 	uv run python -m compileall app
 	@for file in app/web/*.js; do node --check "$$file"; done
 	node --test "tests/js/*.test.js"
@@ -22,6 +22,9 @@ lint:
 
 version-check:
 	uv run python scripts/check_versions.py
+
+css-check:
+	uv run python scripts/check_css_hygiene.py
 
 deploy:
 	@echo "Run scripts/deploy.sh on your build host with REGISTRY_IMAGE set (no local artifact transfer):"
