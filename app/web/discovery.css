@@ -114,3 +114,6 @@ body:has(.ds-page) .sidebar-item.active:not(.ds-active) {background:transparent!
   .ds-page[data-mode=bin] header .bin-danger {grid-row:2;grid-column:4}
   .ds-page[data-mode=bin] header input {grid-column:1/4}
 }
+.ds-page[data-mode=bin] {user-select:none;outline:none}
+.ds-page[data-mode=bin] input {user-select:text}
+.ds-page[data-mode=bin] .bin-pick img {-webkit-user-drag:none}

@@ -80,7 +80,7 @@ function openDesktopContextMenu(item, x, y, sourceEl, options) {
       : '<button type="button" role="menuitem" data-context-action="preview">' + iconEye() + '<span>大图预览</span><kbd>Enter</kbd></button>') +
     '<button type="button" role="menuitem" data-context-action="inspect">' + iconInfo() + '<span>查看详情</span></button>' +
     '<div class="item-context-separator"></div>' +
-    (canCopyImage(item.ext) ? '<button type="button" role="menuitem" data-context-action="copy">' + iconCopy() + '<span>复制图片</span></button>' : '') +
+    (canCopyImage(item.ext) ? '<button type="button" role="menuitem" data-context-action="copy">' + iconCopy() + '<span>复制图片</span>' + (navigator.clipboard?.write && !inPreview ? '<kbd>Ctrl+C</kbd>' : '') + '</button>' : '') +
     '<button type="button" role="menuitem" data-context-action="copy-link">' + iconExternalLink() + '<span>复制链接</span></button>' +
     '<button type="button" role="menuitem" data-context-action="download">' + iconDownload() + '<span>下载文件</span></button>';
   const exportIds = !inPreview && state.selectedIds.has(item.id) ? [...state.selectedIds] : [item.id];

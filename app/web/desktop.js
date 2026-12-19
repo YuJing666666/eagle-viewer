@@ -337,7 +337,13 @@
     }
     if (e.isComposing || e.repeat || blocked() || e.altKey || e.target.closest(editable)) return;
     const key = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
-    if (!mod && !e.shiftKey && key === 'j') open('jump');
+    if (mod && !e.shiftKey && key==='c') {
+      if (document.querySelector('.ds-page') || window.getSelection()?.toString() || !navigator.clipboard?.write) return;
+      const chosen=targets();
+      const item=chosen.length===1 && state.currentItems.find(i=>i.id===chosen[0]);
+      if (!item || !canCopyImage(item.ext)) return;
+      copyItemImage(item.id);
+    } else if (!mod && !e.shiftKey && key === 'j') open('jump');
     else if (studio && !mod && !e.shiftKey && key === 't') open('tag');
     else if (studio && ((!mod && !e.shiftKey && key==='f') || (mod && e.shiftKey && key==='j'))) open('folder');
     else if (studio && !mod && e.shiftKey && key==='d' && lastFolder) edit(targets(),'folders',[lastFolder]);
@@ -502,6 +508,37 @@
     e.preventDefault();
     importImages(e.clipboardData.files,currentFolder());
   });
+  // dragstart is synchronous. Only prepare originals on an explicit mouse press.
+  let prepared;
+  function clearPrepared() {
+    if (!prepared) return;
+    prepared.controller.abort();
+    clearTimeout(prepared.timer);
+    prepared=null;
+  }
+  window.addEventListener('pagehide',clearPrepared);
+  gallery.addEventListener('pointerdown',e=>{
+    if (e.pointerType!=='mouse' || e.button!==0 || e.target.closest('button,input,a')) return;
+    const node=e.target.closest(card);
+    if (!node) return;
+    const ids=targets(node.dataset.itemId);
+    if (ids.length>8) return;
+    const items=ids.map(id=>state.currentItems.find(i=>i.id===id));
+    if (!items.length || items.some(i=>!i || !canCopyImage(i.ext) || !(i.size>0)) ||
+        items.reduce((sum,i)=>sum+Number(i.size),0)>32*1024*1024) return;
+    const key=JSON.stringify(items.map(i=>[i.id,i.mtime,i.size]));
+    if (prepared?.key===key && prepared.node===node) return;
+    clearPrepared();
+    const entry=prepared={node,key,ids,controller:new AbortController(),timer:setTimeout(clearPrepared,30000)};
+    Promise.all(items.map(async i=>{
+      const response=await fetch(API+'/api/items/'+encodeURIComponent(i.id)+'/file',{signal:entry.controller.signal});
+      if (!response.ok || response.redirected) throw Error();
+      const blob=await response.blob();
+      if (!blob.type.startsWith('image/') || blob.size!==Number(i.size)) throw Error();
+      const name=String(i.name||i.id).replace(/[\\/:*?"<>|]/g,'_');
+      return new File([blob],name+'.'+i.ext,{type:blob.type});
+    })).then(files=>{entry.files=files;}).catch(()=>{if (prepared===entry) clearPrepared();});
+  });
   gallery.addEventListener('dragstart', e => {
     const node = e.target.closest(card);
     if (!node) return;
@@ -512,7 +549,12 @@
       drag = {ids:targets(itemId),source:currentFolder()};
       e.dataTransfer.setData('application/x-eagle-selection',String(drag.ids.length));
     }
-    if (item && (!drag || drag.ids.length === 1)) {
+    const outgoing=targets(itemId);
+    if (prepared?.node===node && prepared.files && prepared.ids.length===outgoing.length &&
+        prepared.ids.every((id,index)=>id===outgoing[index])) {
+      try { for (const file of prepared.files) e.dataTransfer.items.add(file); } catch {}
+    }
+    if (item && outgoing.length===1) {
       const ext = String(item.ext || 'png').toLowerCase();
       const mimeMap = {
         jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',

@@ -19,6 +19,7 @@ window.discovery=(()=>{
   },true);
   document.addEventListener('keydown',e=>{
     if (!active || document.querySelector('.preview-overlay,.compare-overlay,dialog[open]')) return;
+    if (active.binKey?.(e)) {e.preventDefault();e.stopImmediatePropagation();return;}
     if (e.key==='Escape') {e.preventDefault();close();}
     if (!e.target.closest('.ds-page input,.ds-page select')) e.stopImmediatePropagation();
   },true);
@@ -87,6 +88,111 @@ window.discovery=(()=>{
       } catch(e) {report(e.message);}
       finally {restoring=false;query.disabled=false;footer.inert=false;syncBin();}
     },'bin-danger');
+    function bindBinSelection() {
+      let drag=null, frame=0, suppress=false;
+      page.tabIndex=-1;
+      function select(rows) {
+        marked.clear();
+        for (const {id,mtime} of rows) marked.set(id,{id,mtime});
+        syncBin();
+      }
+      function draw() {
+        frame=0;
+        if (!drag?.box) return;
+        const {x,y,box,base}=drag;
+        const bounds=page.getBoundingClientRect();
+        const top=header.getBoundingClientRect().bottom;
+        const bottom=bounds.bottom;
+        const dy=y<top+24 ? -14 : y>bottom-24 ? 14 : 0;
+        const before=page.scrollTop;
+        if (dy) page.scrollTop+=dy;
+        const start=drag.startY+drag.scroll-page.scrollTop;
+        const left=Math.min(drag.startX,x), right=Math.max(drag.startX,x);
+        const upper=Math.min(start,y), lower=Math.max(start,y);
+        Object.assign(box.style,{
+          left:Math.max(bounds.left,left)+'px',top:Math.max(top,upper)+'px',
+          width:Math.max(0,Math.min(bounds.right,right)-Math.max(bounds.left,left))+'px',
+          height:Math.max(0,Math.min(bottom,lower)-Math.max(top,upper))+'px'
+        });
+        const next=new Map(base);
+        for (const card of grid.querySelectorAll('.bin-pick')) {
+          const r=card.getBoundingClientRect();
+          if (r.left<right && r.right>left && r.top<lower && r.bottom>upper) {
+            const id=card.dataset.id;
+            next.set(id,drag.rows.get(id));
+          }
+        }
+        if (next.size!==marked.size || [...next.keys()].some(id=>!marked.has(id))) select(next.values());
+        if (page.scrollTop!==before) frame=requestAnimationFrame(draw);
+      }
+      function stop(cancel=false) {
+        if (!drag) return;
+        const old=drag;
+        drag=null;
+        cancelAnimationFrame(frame);
+        frame=0;
+        old.box?.remove();
+        if (page.hasPointerCapture(old.id)) page.releasePointerCapture(old.id);
+        if (cancel && old.box) select(old.original.values());
+        if (old.box) {
+          suppress=true;
+          setTimeout(()=>{suppress=false;},0);
+        }
+      }
+      page.addEventListener('pointerdown',e=>{
+        if (restoring || drag || e.button!==0 || e.pointerType!=='mouse' ||
+            e.target.closest('header,footer,.bin-one,input,select,a,output button') ||
+            e.clientX>=page.getBoundingClientRect().left+page.clientWidth) return;
+        if (!e.target.closest('.bin-pick')) page.focus({preventScroll:true});
+        const original=new Map(marked);
+        drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,scroll:page.scrollTop,
+          base:e.ctrlKey||e.metaKey||e.shiftKey?original:new Map(),original,
+          rows:new Map(page.items.map(({id,mtime})=>[id,{id,mtime}]))};
+      });
+      page.addEventListener('pointermove',e=>{
+        if (!drag || e.pointerId!==drag.id) return;
+        if (!(e.buttons&1)) return stop(true);
+        if (!drag.box) {
+          if (Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5) return;
+          page.focus({preventScroll:true});
+          page.setPointerCapture(e.pointerId);
+          drag.box=el('div',null,'ev-marquee');
+          document.body.append(drag.box);
+        }
+        drag.x=e.clientX;
+        drag.y=e.clientY;
+        if (!frame) frame=requestAnimationFrame(draw);
+      });
+      page.addEventListener('click',e=>{
+        if (suppress && e.detail>0) {e.preventDefault();e.stopPropagation();}
+      },true);
+      const controller=new AbortController();
+      const options={signal:controller.signal,capture:true};
+      window.addEventListener('pointerup',e=>{
+        if (!drag || e.pointerId!==drag.id) return;
+        if (drag.box) {
+          cancelAnimationFrame(frame);
+          draw();
+        } else if (page.contains(e.target) && !e.target.closest('button')) select(drag.base.values());
+        stop();
+      },options);
+      const cancel=()=>stop(true);
+      window.addEventListener('pointercancel',cancel,options);
+      window.addEventListener('blur',cancel,options);
+      page.cancelMarquee=cancel;
+      page.dispose=()=>{stop();controller.abort();};
+      page.binKey=e=>{
+        if (e.isComposing || e.target.closest('input,textarea,select,[contenteditable=true]')) return false;
+        if (e.key==='Escape' && (drag || marked.size)) {
+          if (drag) cancel(); else select([]);
+        } else if (e.key==='Delete') {
+          if (!drag && !restoring && !e.repeat && marked.size) destroy.click();
+        } else if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='a') {
+          if (!restoring && !drag) select(page.items);
+        } else return false;
+        return true;
+      };
+    }
     function syncBin() {
       destroy.textContent=marked.size?'彻底删除':'清空回收站';
       destroy.hidden=!marked.size && !!query.value;
@@ -142,6 +248,7 @@ window.discovery=(()=>{
       img.loading='lazy';
       img.alt='';
       img.onerror=()=>img.replaceWith(el('b',row.ext.toUpperCase() || '文件','bin-file'));
+      img.draggable=false;
       img.src='/api/bin/'+encodeURIComponent(id)+'/thumbnail?v='+mtime;
       const thumb=el('div',null,'card-thumb');
       thumb.append(img);
@@ -164,6 +271,7 @@ window.discovery=(()=>{
       grid.append(tile);
     }
     function renderRows(data, navigate) {
+      page.cancelMarquee?.();
       grid.replaceChildren();
       footer.replaceChildren();
       page.items=data.items;
@@ -280,7 +388,7 @@ window.discovery=(()=>{
     } else {
       header.append(query);
       query.oninput=()=>{
-        if (mode==='bin') {marked.clear();page.items=[];grid.replaceChildren();syncBin();}
+        if (mode==='bin') {page.cancelMarquee?.();marked.clear();page.items=[];grid.replaceChildren();syncBin();}
         serial++;clearTimeout(timer);timer=setTimeout(reset,180);
       };
       if (mode==='bin') {
@@ -288,6 +396,7 @@ window.discovery=(()=>{
         query.type='search';
         query.placeholder='搜索回收站';
         header.append(all,restore,destroy);
+        bindBinSelection();
         syncBin();
       }
       if (mode==='history') header.append(btn('清空本机记录',()=>{
