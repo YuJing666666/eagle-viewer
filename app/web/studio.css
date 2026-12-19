@@ -2157,3 +2157,32 @@ body.studio-enabled .mobile-search-modes {
 #pvConvert {float:right;background:var(--fill);color:var(--rv-ink);border:none;padding:6px 10px;border-radius:8px;font-size:12px}
 .ev-transfer :is(button,a):hover {background:var(--fill-hover)}
 .ev-transfer form button {background:var(--fill-strong)}
+
+.ev-folder-more {display:none}
+.ev-folder-enabled #folderTree .folder-node {position:relative}
+.ev-folder-enabled #folderTree .folder-row:not(.locked) {padding-right:30px}
+.ev-folder-enabled #folderTree .ev-folder-more {display:grid;place-items:center;position:absolute;top:1px;right:1px;background:transparent;border:0;color:inherit;opacity:.62;cursor:pointer;width:28px;height:26px;border-radius:6px}
+.ev-folder-enabled #folderTree .ev-folder-more:hover {opacity:1;background:var(--fill-hover)}
+.ev-folder-form {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px;padding:5px;align-items:center;background:var(--rv-bg);border-radius:8px}
+.ev-folder-form input {width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--rv-rule);border-radius:6px;background:var(--fill);color:inherit;padding:6px;font:inherit}
+.ev-folder-form input:focus {outline:1px solid var(--ev-ring)}
+.ev-folder-form :is(input:nth-of-type(2),output) {grid-column:1/-1}
+.ev-folder-form button,.ev-folder-add,.ev-folder-edit {border:0;background:var(--fill-strong);color:inherit;border-radius:7px;cursor:pointer;min-width:27px;min-height:29px}
+.ev-touch-folder {display:flex;align-items:center;gap:6px;padding-right:10px}
+.ev-touch-folder .fr {flex:1;min-width:0}
+.ev-folder-add,.ev-folder-edit {padding:6px 12px;min-height:38px}
+.ev-folder-add {margin-bottom:10px}
+#quickActionSheet .ev-quick {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 12px 12px}
+#quickActionSheet .ev-quick button {border:0;background:var(--fill);color:inherit;min-height:56px;border-radius:10px}
+#quickActionSheet .quick-action-sheet {background:var(--rv-bg);color:var(--rv-ink)}
+#quickActionSheet .quick-action-head :is(strong,span),#quickActionSheet .ev-quick :is(svg,span) {color:inherit}
+#quickActionSheet .quick-action-head span {opacity:.7}
+@media(max-width:768px) {
+  .ev-folder-form input {font-size:16px}
+  .ev-folder-form button {min-height:38px;min-width:32px}
+  #folderSection .ev-new-folder {min-width:34px;min-height:28px}
+}
+@media(max-width:768px) {
+  #tabletSelectToggle {display:none!important}
+  .card[data-item-id] .card-thumb img {-webkit-touch-callout:none;-webkit-user-drag:none}
+}

@@ -53,7 +53,44 @@ window.discovery=(()=>{
       syncBin();
     });
     const restore=btn('恢复',()=>recover([...marked.values()]),'bin-restore');
+    const destroy=btn('清空回收站',async()=>{
+      if (restoring || page!==active) return;
+      const chosen=[...marked.values()];
+      const request={op:chosen.length?'purge':'emptyBin',items:chosen};
+      const title=chosen.length?'彻底删除':'清空回收站';
+      restoring=true;
+      query.disabled=true;
+      footer.inert=true;
+      syncBin();
+      try {
+        clearTimeout(timer);
+        const plan=await send('organize',request);
+        if (page!==active) return;
+        const confirm=el('dialog',null,'bin-confirm');
+        const cancel=btn('取消',()=>confirm.close());
+        const proceed=btn(title,()=>confirm.close('delete'),'bin-danger');
+        const buttons=el('footer');
+        buttons.append(cancel,proceed);
+        confirm.append(el('strong',title+'？'),el('p',(chosen.length?'选中的 ':'回收站内所有可访问的 ')+plan.count+' 项将永久删除，无法恢复。'),buttons);
+        confirm.onkeydown=e=>e.stopPropagation();
+        document.body.append(confirm);
+        const decision=new Promise(resolve=>{confirm.onclose=()=>{confirm.remove();resolve(confirm.returnValue);};});
+        confirm.showModal();
+        cancel.focus();
+        if (await decision!=='delete' || page!==active) return;
+        report('正在删除…');
+        await send('organize',{...request,confirmation:plan.confirmation});
+        if (page!==active) return;
+        offset=0;
+        marked.clear();
+        await load();
+      } catch(e) {report(e.message);}
+      finally {restoring=false;query.disabled=false;footer.inert=false;syncBin();}
+    },'bin-danger');
     function syncBin() {
+      destroy.textContent=marked.size?'彻底删除':'清空回收站';
+      destroy.hidden=!marked.size && !!query.value;
+      destroy.disabled=restoring || !page.items.length;
       all.disabled=restoring || !page.items.length;
       all.textContent=marked.size && marked.size===page.items.length?'取消全选':'全选本页';
       restore.disabled=restoring || !marked.size;
@@ -233,11 +270,14 @@ window.discovery=(()=>{
       return;
     } else {
       header.append(query);
-      query.oninput=()=>{serial++;clearTimeout(timer);timer=setTimeout(reset,180);};
+      query.oninput=()=>{
+        if (mode==='bin') {marked.clear();page.items=[];grid.replaceChildren();syncBin();}
+        serial++;clearTimeout(timer);timer=setTimeout(reset,180);
+      };
       if (mode==='bin') {
         query.type='search';
         query.placeholder='搜索回收站';
-        header.append(all,restore);
+        header.append(all,restore,destroy);
         syncBin();
       }
       if (mode==='history') header.append(btn('清空本机记录',()=>{

@@ -599,6 +599,7 @@
       renderFolders(S.viewGeneration);
       scrollTop();
     });
+    window.galleryTools?.touchFolders(viewBody,S.folderStack.at(-1)?.id || '');
     S.currentGallery = S.folderItems;
     bindThumbs(viewBody);
     hydrateThumbs(viewBody);

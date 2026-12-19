@@ -92,7 +92,7 @@ def locked(root, backup):
             yield
 
 
-def commit(root, backup, changes, new=None, moves=()):
+def commit(root, backup, changes, new=None, moves=(), *, reload_all=False):
     job = backup / str(time.time_ns())
     job.mkdir()
     plan = {"moves": moves, "existing": [], "absent": [], "new": new[0] if new else None}
@@ -123,7 +123,10 @@ def commit(root, backup, changes, new=None, moves=()):
         changed_id = Path(new[0]).stem if new else [
             Path(rel).parent.stem for rel in changes if rel.startswith("images/")
         ]
-        parser.refresh_written_item(changed_id)
+        if reload_all:
+            parser.load_vault()
+        else:
+            parser.refresh_written_item(changed_id)
         if new:
             check(parser.get_item(Path(new[0]).stem) is not None, "写入后无法读取，已回滚")
         os.replace(job / "pending", job / "committed")

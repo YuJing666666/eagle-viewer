@@ -135,7 +135,6 @@ function openDesktopContextMenu(item, x, y, sourceEl, options) {
 function openQuickActionSheet(item) {
   if (!item) return;
   closeQuickActionSheet(true);
-  var primaryFolder = getPrimaryItemFolder(item);
   var meta = [];
   if (item.ext) meta.push(String(item.ext).toUpperCase());
   if (item.width && item.height) meta.push(item.width + ' × ' + item.height);
@@ -152,34 +151,13 @@ function openQuickActionSheet(item) {
         '<strong>' + escapeHtml(item.name || '未命名素材') + '</strong>' +
         '<span>' + escapeHtml(meta.join(' · ') || '素材') + '</span>' +
       '</div>' +
-      '<div class="quick-action-sections">' +
-        '<section class="quick-action-section primary">' +
-          '<div class="quick-action-section-title"><span>打开</span><em>预览或查看素材信息</em></div>' +
-          '<div class="quick-action-grid quick-action-grid-primary">' +
-            '<button type="button" class="primary-action" data-quick-action="preview">' + iconEye() + '<span>预览</span></button>' +
-            '<button type="button" data-quick-action="inspect">' + iconInfo() + '<span>详情</span></button>' +
-            (primaryFolder ? '<button type="button" data-quick-action="folder">' + iconFolder() + '<span>文件夹</span></button>' : '') +
-          '</div>' +
-        '</section>' +
-        '<section class="quick-action-section organize">' +
-          '<div class="quick-action-section-title"><span>操作</span><em>选择当前素材</em></div>' +
-          '<div class="quick-action-grid">' +
-            '<button type="button" data-quick-action="select">' + iconCollection() + '<span>选择</span></button>' +
-          '</div>' +
-        '</section>' +
-        '<section class="quick-action-section output">' +
-          '<div class="quick-action-section-title"><span>输出</span><em>复制链接或下载原文件</em></div>' +
-          '<div class="quick-action-grid">' +
-            '<button type="button" data-quick-action="share">' + iconExternalLink() + '<span>链接</span></button>' +
-            '<button type="button" data-quick-action="download">' + iconDownload() + '<span>下载</span></button>' +
-          '</div>' +
-        '</section>' +
+      '<div class="quick-action-grid ev-quick">' +
+        '<button type="button" data-quick-action="preview">'+iconEye()+'<span>大图</span></button>' +
+        '<button type="button" data-quick-action="inspect">'+iconInfo()+'<span>详情</span></button>' +
+        '<button type="button" data-quick-action="share">'+iconExternalLink()+'<span>链接</span></button>' +
+        '<button type="button" data-quick-action="download">'+iconDownload()+'<span>下载</span></button>' +
       '</div>' +
     '</div>';
-  if (window.exportSelection && /^(jpe?g|png|webp|gif)$/i.test(item.ext)) {
-    sheet.querySelector('[data-quick-action="download"]').insertAdjacentHTML('afterend',
-      '<button type="button" data-quick-action="convert">'+iconSliders()+'<span>尺寸与格式</span></button>');
-  }
   document.body.appendChild(sheet);
   document.body.classList.add('quick-actions-open');
   updateQuickActionSheetState(sheet, item);
@@ -294,6 +272,8 @@ function setupMobileQuickActions() {
 
   function beginPress(target, x, y) {
     if (window.innerWidth > 768) return;
+    suppressClick=false;
+    resetPress();
     if (target.closest('button, a, input, textarea, select, summary, .inspector, .utility-panel, .preview-overlay, .quick-action-overlay')) return;
     var card = target.closest('.card[data-item-id]');
     if (!card) return;
@@ -305,6 +285,7 @@ function setupMobileQuickActions() {
     startY = y;
     pressTimer = setTimeout(function() {
       suppressClick = true;
+      setTimeout(function(){suppressClick=false;},650);
       card.classList.add('long-press-active');
       setTimeout(function() { card.classList.remove('long-press-active'); }, 360);
       openQuickActionSheet(item);
@@ -356,6 +337,7 @@ function setupMobileQuickActions() {
     if (!item) return;
     e.preventDefault();
     e.stopPropagation();
+    resetPress();
     suppressClick = true;
     setTimeout(function() { suppressClick = false; }, 650);
     if (window.innerWidth <= 768) openQuickActionSheet(item);
@@ -364,8 +346,18 @@ function setupMobileQuickActions() {
 
   document.body.addEventListener('click', function(e) {
     if (!e.target.closest('.item-context-menu')) closeDesktopContextMenu();
-    if (!suppressClick) return;
     var card = e.target.closest('.card[data-item-id], tr.item-row[data-item-id]');
+    if (!suppressClick) {
+      if (card && innerWidth<=768 && !e.target.closest('button,a,input,select,[data-item-folder],[data-item-ext],[data-item-tag],[data-source-domain]')) {
+        const item=findCurrentItem(card.dataset.itemId);
+        if (item) {
+          e.preventDefault();
+          e.stopPropagation();
+          runItemAction(item,'preview',card);
+        }
+      }
+      return;
+    }
     if (!card) return;
     suppressClick = false;
     e.preventDefault();

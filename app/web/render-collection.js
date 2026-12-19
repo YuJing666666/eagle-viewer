@@ -405,6 +405,7 @@ function renderListRow(item, tbody) {
 
 function renderFolderListRow(sub, tbody) {
   var tr = document.createElement('tr');
+  tr.dataset.destination = sub.id;
   tr.className = 'folder-row' + (sub.locked ? ' locked' : '');
   tr.style.cursor = 'pointer';
 

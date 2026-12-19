@@ -1,10 +1,15 @@
 """Session-only, journaled gallery operations."""
 
+import hashlib
 import re
+import secrets
+import shutil
+import tempfile
 import time
 from pathlib import Path
 from typing import Literal
 
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.vault import parser, writer
@@ -21,6 +26,8 @@ class Request(BaseModel):
     model_config = ConfigDict(extra="forbid")
     op: Literal[
         "trash",
+        "purge",
+        "emptyBin",
         "restore",
         "bin",
         "rename",
@@ -38,11 +45,13 @@ class Request(BaseModel):
     remove: list[str] = Field(default_factory=list, max_length=100)
     folder: str = ""
     target: str = ""
+    description: str | None = Field(None, max_length=1000)
     title: str = Field("", max_length=100)
     position: Literal["inside", "before", "after"] = "inside"
     star: int | None = Field(None, ge=0, le=5)
     annotation: str | None = Field(None, max_length=12000)
     color: str = Field("#000000", pattern="^#[0-9a-fA-F]{6}$")
+    confirmation: str = Field("", max_length=512)
     offset: int = Field(0, ge=0)
     query: str = Field("", max_length=200)
 
@@ -111,6 +120,8 @@ def change_tree(root, backup, meta, p):
         name = p.title.strip()
         check(name and len(name) <= 100 and "/" not in name, "请输入有效文件夹名称")
         node["name"] = name
+        if p.description is not None:
+            node["description"] = p.description
     if p.op == "move":
         check(p.target != p.folder and (not p.target or p.folder not in entries[p.target][2]), "不能移入自身或子目录")
         siblings.remove(node)
@@ -133,6 +144,8 @@ def run(root, backup, data):
     check = writer.check
     with writer.locked(root, backup), parser._load_lock:
         check(root == parser._get_active_vault_root().resolve(), "资源库已切换")
+        if p.op in ("purge", "emptyBin"):
+            return purge(root, backup, p)
         if p.op in ("bin", "color"):
             return browse(p)
         if p.op in ("move", "create", "renameFolder"):
@@ -225,3 +238,50 @@ def bin_preview(root, key):
         except (OSError, Image.DecompressionBombError):
             continue
     raise ValueError("无预览")
+
+# Confirm the exact snapshot, including items beyond the visible page.
+_confirm = URLSafeTimedSerializer(secrets.token_bytes(32), salt="bin-confirm")
+
+
+def purge(root, backup, p):
+    deleted = parser.get_deleted_items()
+    check = writer.check
+    check(not parser.get_library_status()["changed"], "图库已变化，请刷新")
+    if p.op == "emptyBin":
+        check(not p.items, "清空操作不能指定单项")
+        targets = {key: row["mtime"] for key, row in deleted.items()}
+    else:
+        targets = {item.id: item.mtime for item in p.items}
+        check(len(targets) == len(p.items), "请勿重复选择")
+    check(targets, "没有可删除的素材")
+    for key, stamp in targets.items():
+        check(re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", key) and key in deleted
+              and deleted[key]["mtime"] == stamp, "回收站已变化，请刷新")
+    snapshot = hashlib.sha256(writer.encoded([str(root), p.op, sorted(targets.items())])).hexdigest()
+    if not p.confirmation:
+        return dict(count=len(targets), confirmation=_confirm.dumps(snapshot))
+    try:
+        check(_confirm.loads(p.confirmation, max_age=120) == snapshot, "回收站已变化，请重新确认")
+    except BadSignature as exc:
+        raise ValueError("确认已失效，请重新操作") from exc
+    meta = writer.load(writer.verify_path(root, "metadata.json"))
+    check(str(meta.get("applicationVersion", "")).startswith("4."), "仅支持 Eagle 4")
+    folders = {f["id"] for f in writer.folders(meta["folders"])}
+    times = writer.load(writer.verify_path(root, "mtime.json"), {})
+    for key, stamp in targets.items():
+        folder = writer.verify_path(root, f"images/{key}.info")
+        record = writer.load(writer.verify_path(folder, "metadata.json"))
+        check(record.get("id") == key and record.get("isDeleted") is True
+              and record.get("modificationTime", record.get("mtime", 0)) == stamp
+              and set(record.get("folders") or []) <= folders, "素材已变化或受保护")
+        check(all(not f.is_symlink() and f.is_file() for f in folder.iterdir()), "素材目录含异常文件")
+        times.pop(key, None)
+    stage = Path(tempfile.mkdtemp(prefix=".purge-", dir=root))
+    moves = [(f"images/{key}.info", f"{stage.name}/{key}.info") for key in targets]
+    # Rollback restores the directories until the new library index is committed.
+    writer.commit(root, backup, {"mtime.json": times}, moves=moves, reload_all=True)
+    try:
+        shutil.rmtree(stage)
+    except OSError as exc:
+        raise ValueError("已移出图库，磁盘清理未完成，请检查 NAS") from exc
+    return dict(count=len(targets))

@@ -450,12 +450,85 @@
       if (['标签','Eagle 备注'].includes(field.querySelector('.inspector-field-label')?.textContent)) field.remove();
     }
   }
+  function inlineFolder(host, parent, current, submit) {
+    document.querySelector('.ev-folder-form')?.remove();
+    const form=el('form',null,'ev-folder-form');
+    const field=input('文件夹名称',current?.name || '未命名文件夹');
+    field.maxLength=100;
+    const ok=btn('✓',()=>form.requestSubmit());
+    ok.setAttribute('aria-label','保存文件夹');
+    const cancel=btn('×',()=>form.remove());
+    cancel.setAttribute('aria-label','取消');
+    form.append(field,ok,cancel);
+    if (current) {
+      const note=input('描述（可选）',current.description || '');
+      note.maxLength=1000;
+      form.append(note);
+    }
+    form.onkeydown=e=>{
+      e.stopPropagation();
+      if (e.isComposing) return;
+      if (e.key==='Escape') form.remove();
+      if (e.key==='Enter') {e.preventDefault();form.requestSubmit();}
+    };
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if (ok.disabled) return;
+      const title=field.value.trim();
+      if (!title || title.includes('/')) {field.focus();return;}
+      ok.disabled=cancel.disabled=true;
+      try {
+        await submit(current ? {op:'renameFolder',folder:current.id,title,description:form.querySelectorAll('input')[1].value}
+          : {op:'create',target:parent,title});
+        form.remove();
+      } catch(err) {
+        ok.disabled=cancel.disabled=false;
+        const status=form.querySelector('output') || el('output');
+        status.textContent=err.message;
+        form.append(status);
+      }
+    };
+    if (host.id==='folderTree' || host.id==='viewBody') host.prepend(form);
+    else host.after(form);
+    form.scrollIntoView({block:'nearest'});
+    field.focus();
+    field.select();
+  }
+  function touchFolders(root,parent) {
+    if (!send || !mobile) return;
+    async function submit(data) {
+      await api(data);
+      await window.refreshTouchGallery();
+    }
+    const create=btn('＋ 新建文件夹',()=>inlineFolder(root,parent,null,submit),'ev-folder-add');
+    root.prepend(create);
+    root.querySelectorAll('.fr:not(.locked)').forEach(row=>{
+      const edit=btn('编辑',async()=>{
+        try {
+          const tree=await fetch('/api/tree').then(r=>r.json());
+          function find(nodes) {
+            for (const n of nodes) {
+              if (n.id===row.dataset.fid) return n;
+              const child=find(n.children||[]);
+              if (child) return child;
+            }
+          }
+          const current=find(tree.folders);
+          if (current && row.isConnected) inlineFolder(wrap,parent,current,submit);
+        } catch {edit.textContent='重试';}
+      },'ev-folder-edit');
+      const wrap=el('div',null,'ev-touch-folder');
+      row.replaceWith(wrap);
+      wrap.append(row,edit);
+    });
+  }
   function folderControls() {
     const section=document.getElementById('folderSection');
     const tree=document.getElementById('folderTree');
     const title=section.querySelector('.sidebar-section-title');
     title.title='拖到这里移至顶层，拖到文件夹上、下边缘排序，中间归入子层级';
     const plus=btn('＋',()=>editFolder('create','',''),'ev-new-folder');
+    plus.setAttribute('aria-label','新建顶层文件夹');
     plus.title='新建顶层文件夹';
     title.after(plus);
     const menu=el('div',null,'item-context-menu ev-folder-menu');
@@ -468,7 +541,7 @@
     },true);
     let writing=false;
     async function commit(data) {
-      if (writing) return;
+      if (writing) throw new Error('请等待保存完成');
       writing=true;
       try {
         const result=await api(data);
@@ -477,16 +550,28 @@
         expandFolderPathTo(result.id,state.treeData);
         render.renderSidebar();
         await refreshCurrentView();
-        showToast(data.op==='move'?'已移动文件夹':data.op==='create'?'已创建文件夹':'已重命名');
+        tree.querySelector('[data-folder-id="'+CSS.escape(result.id)+'"]')?.scrollIntoView({block:'nearest'});
       } catch(e) {
+        if (data.op!=='move') throw e;
         if (dialog.open) message.textContent=e.message;
         else showToast(e.message);
       } finally {writing=false;}
     }
     function editFolder(op,folder,title) {
       hide();
-      open(op==='move'?'移动至…':op==='create'?'新建文件夹':'文件夹重命名');
-      const name=input('文件夹名称',title);
+      if (op!=='move') {
+        const node=folder ? tree.querySelector('[data-folder-id="'+CSS.escape(folder)+'"]') : null;
+        const current=op==='renameFolder' ? findFolderNodeById(folder,state.treeData) : null;
+        if (folder && !node) return;
+        if (node) {
+          expandFolderPathTo(folder,state.treeData);
+          for (let el=node.parentElement;el && el!==tree;el=el.parentElement) el.classList.remove('collapsed');
+        }
+        if (innerWidth<=1024) document.getElementById('sidebar').classList.add('mobile-open');
+        inlineFolder(node?.querySelector('.folder-row') || tree,folder,current,commit);
+        return;
+      }
+      open('移动至…');
       const dest=el('select');
       dest.add(new Option('顶层目录',''));
       function walk(nodes,path='') {
@@ -497,34 +582,45 @@
         }
       }
       walk(state.treeData);
-      if (op==='create') dest.value=folder;
-      if (op!=='move') body.append(name);
-      if (op!=='renameFolder') body.append(el('small','上级文件夹'),dest);
-      function confirm() {
-        if (op!=='move' && !name.value.trim()) {message.textContent='请输入文件夹名称';return;}
-        commit({op,folder:op==='create'?'':folder,target:dest.value,title:name.value.trim()});
-      }
-      name.onkeydown=e=>{if (!e.isComposing && e.key==='Enter') confirm();};
-      foot.append(btn('取消',()=>dialog.close()),btn(op==='move'?'移动':'确定',confirm,'org-primary'));
-      if (op!=='move') {name.focus();name.select();}
-      else dest.focus();
+      body.append(el('small','上级文件夹'),dest);
+      foot.append(btn('取消',()=>dialog.close()),btn('移动',()=>commit({op,folder,target:dest.value}),'org-primary'));
+      dest.focus();
     }
     const rowOf=e=>e.target.closest('.folder-row:not(.locked)');
     const idOf=row=>row.parentElement.dataset.folderId;
-    tree.addEventListener('contextmenu',e=>{
-      const row=rowOf(e);
-      if (!row) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const id=idOf(row);
-      const name=row.querySelector('.sidebar-item-name').textContent;
-      menu.replaceChildren(btn('新建子文件夹',()=>editFolder('create',id,'')),
-        btn('重命名',()=>editFolder('renameFolder',id,name)),btn('移动至…',()=>editFolder('move',id,'')));
+    function folderMenu(id,x,y) {
+      const node=findFolderNodeById(id,state.treeData);
+      if (!node || node.locked) return;
+      menu.replaceChildren(btn('编辑文件夹',()=>editFolder('renameFolder',id,node.name)),
+        btn('新建子文件夹',()=>editFolder('create',id,'')),btn('移动至…',()=>editFolder('move',id,'')));
       menu.hidden=false;
       menu.classList.add('open');
-      menu.style.left=Math.min(e.clientX,innerWidth-menu.offsetWidth-8)+'px';
-      menu.style.top=Math.min(e.clientY,innerHeight-menu.offsetHeight-8)+'px';
-    });
+      menu.style.left=Math.max(8,Math.min(x,innerWidth-menu.offsetWidth-8))+'px';
+      menu.style.top=Math.max(8,Math.min(y,innerHeight-menu.offsetHeight-8))+'px';
+    }
+    document.addEventListener('contextmenu',e=>{
+      const row=e.target.closest('#folderTree .folder-row:not(.locked)');
+      const card=e.target.closest('[data-destination]:not(.locked)');
+      if (!row && !card) return;
+      e.preventDefault();
+      e.stopPropagation();
+      folderMenu(row?idOf(row):card.dataset.destination,e.clientX,e.clientY);
+    },true);
+    tree.addEventListener('keydown',e=>{
+      const row=rowOf(e);
+      if (row && e.key==='F2') {
+        e.preventDefault();e.stopPropagation();
+        editFolder('renameFolder',idOf(row),'');
+      }
+    },true);
+    tree.addEventListener('click',e=>{
+      const more=e.target.closest('.ev-folder-more');
+      if (!more) return;
+      e.preventDefault();e.stopPropagation();
+      const r=more.getBoundingClientRect();
+      folderMenu(more.parentElement.dataset.folderId,r.left,r.bottom);
+    },true);
+    document.body.classList.add('ev-folder-enabled');
     tree.addEventListener('pointerdown',e=>{
       const row=rowOf(e);
       if (row && e.pointerType==='mouse') row.draggable=true;
@@ -657,6 +753,7 @@
     if (clearBtn) clearBtn.before(more);
     else actions.append(more);
     window.addEventListener('keydown',e=>{
+      if (e.target.closest('#folderTree')) return;
       if (!['F2','Delete'].includes(e.key) || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
           e.target.closest('input,textarea,select,[contenteditable=true]') ||
           document.querySelector('.ds-page,dialog[open],.compare-overlay,.preview-overlay,#prefsModal:not([hidden]),.quick-action-overlay,.item-context-menu:not([hidden])') ||
@@ -674,7 +771,7 @@
       grid.prepend(sw);
     }
   }
-  window.galleryTools = {enable,menu,remember,browse,mountInspector,openSearchTool};
+  window.galleryTools = {enable,touchFolders,menu,remember,browse,mountInspector,openSearchTool};
   shortcut('history','最近使用','◷');
   if (mobile) document.querySelector('.ev-settings').append(btn('桌面版',()=>location.assign('/?desktop=1'),'org-shortcut'));
 })();

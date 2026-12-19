@@ -145,11 +145,11 @@ function setupMobilePullRefresh() {
     pullDistance = 0;
     pulling = true;
     armed = false;
-    try { body.setPointerCapture(e.pointerId); } catch (err) {}
   });
 
   body.addEventListener('pointermove', function(e) {
     if (!pulling || e.pointerType === 'touch') return;
+    if (!(e.buttons & 1)) return resetIndicator();
     var dy = e.clientY - startY;
     if (dy <= 0) {
       resetIndicator();
@@ -158,7 +158,10 @@ function setupMobilePullRefresh() {
     pullDistance = Math.min(128, dy);
     armed = pullDistance >= threshold;
     setIndicator(pullDistance, armed, false);
-    if (pullDistance > 12) e.preventDefault();
+    if (pullDistance > 12) {
+      try { body.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    }
   });
 
   body.addEventListener('pointerup', async function(e) {

@@ -638,3 +638,63 @@ def test_inbox_stability_and_restart(library, monkeypatch):
     assert restarted.status == dict(processed=1, pending=0, failed=0)
     restarted.control({"enabled": False})
     assert not restarted.control({})["enabled"]
+
+
+def test_purge_requires_current_confirmation(library):
+    from app.api.organize import run
+
+    def act(op, **kw):
+        return run(studio.ROOT, studio.BACKUP, dict(op=op, **kw))
+
+    key = studio.dispatch("add", library)["id"]
+    path = studio.ROOT / "images" / (key + ".info")
+    visible = dict(id=key, mtime=parser.get_item(key).mtime)
+    with pytest.raises(ValueError):
+        act("purge", items=[visible])
+    act("trash", items=[visible])
+    selection = [dict(id=key, mtime=parser.get_deleted_items()[key]["mtime"])]
+    plan = act("purge", items=selection)
+    assert plan["count"] == 1 and path.exists()
+    with pytest.raises(ValueError):
+        act("emptyBin", confirmation=plan["confirmation"])
+    old = act("emptyBin")
+    act("restore", items=selection)
+    act("trash", items=[dict(id=key, mtime=parser.get_item(key).mtime)])
+    with pytest.raises(ValueError):
+        act("emptyBin", confirmation=old["confirmation"])
+    assert path.exists()
+    act("emptyBin", confirmation=act("emptyBin")["confirmation"])
+    assert not path.exists() and not parser.get_deleted_items()
+    assert key not in json.loads((studio.ROOT / "mtime.json").read_text())
+    assert not parser.get_library_status(deep=True)["changed"]
+
+
+def test_folder_description_edit(library):
+    from app.api.organize import run
+
+    key = run(studio.ROOT, studio.BACKUP, dict(op="create", title="初稿"))["id"]
+    run(studio.ROOT, studio.BACKUP, dict(op="renameFolder", folder=key, title="终稿", description="已确认"))
+    folder = json.loads((studio.ROOT / "metadata.json").read_text())["folders"][0]
+    assert folder["name"] == "终稿" and folder["description"] == "已确认"
+
+
+def test_purge_rolls_back_on_write_failure(library, monkeypatch):
+    from app.api.organize import run
+
+    key = studio.dispatch("add", library)["id"]
+    root, backup = studio.ROOT, studio.BACKUP
+    run(root, backup, dict(op="trash", items=[dict(id=key, mtime=parser.get_item(key).mtime)]))
+    plan = run(root, backup, dict(op="emptyBin"))
+    original = writer.atomic
+
+    def fail_once(path, content):
+        if path == root / "mtime.json":
+            monkeypatch.setattr(writer, "atomic", original)
+            raise OSError("interrupted")
+        original(path, content)
+
+    monkeypatch.setattr(writer, "atomic", fail_once)
+    with pytest.raises(OSError):
+        run(root, backup, dict(op="emptyBin", confirmation=plan["confirmation"]))
+    assert key in parser.get_deleted_items()
+    assert (root / "images" / (key + ".info") / "Test.png").read_bytes() == base64.b64decode(library["image"])

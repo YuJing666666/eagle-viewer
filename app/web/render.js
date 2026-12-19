@@ -81,6 +81,14 @@ function renderFolder(f, depth) {
   }
 
   div.appendChild(row);
+  if (!f.locked) {
+    const more=document.createElement('button');
+    more.type='button';
+    more.className='ev-folder-more';
+    more.textContent='⋯';
+    more.setAttribute('aria-label','编辑文件夹 '+f.name);
+    div.appendChild(more);
+  }
 
   var childrenEl;
   if (hasChildren) {
