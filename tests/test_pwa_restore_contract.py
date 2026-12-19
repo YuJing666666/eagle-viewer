@@ -222,13 +222,13 @@ def test_navigation_exposes_only_basic_product_surfaces():
         "sidebarDuplicates",
         "sidebarColors",
         "sidebarRandom",
-        "batchCompareBtn",
         "batchCopyInfoBtn",
         "batchCopyRefsBtn",
         "exportSelectedBtn",
         "mobileContinueRail",
     ):
         assert f'id="{element_id}"' not in index
+    assert 'id="batchCompareBtn"' in index
     # Basic product surfaces must remain.
     for element_id in (
         "viewGrid",
@@ -275,9 +275,13 @@ def test_preview_surface_is_limited_to_browser_native_formats():
     assert "addPreviewFilmstrip(overlay, item" not in render
 
 
-def test_image_preview_toolbar_is_basic():
+def test_image_preview_toolbar_includes_zoom_pan_and_actual_size():
     render = read_web_assets(RENDER_ASSETS)
-    simplified = render.split("// Keep the remote preview deliberately small", 1)[1]
+    assert render.count("function addImagePreviewTools(") == 1
+    simplified = render.split("function addImagePreviewTools(", 1)[1]
+    assert 'data-preview-tool="actual"' in simplified
+    assert "stage.onwheel" in simplified
+    assert "img.setPointerCapture" in simplified
     simplified = simplified.split("async function previewItem", 1)[0]
     assert 'data-preview-tool="zoom-out"' in simplified
     assert 'data-preview-tool="fit"' in simplified

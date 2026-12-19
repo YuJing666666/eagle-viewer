@@ -1,4 +1,4 @@
-# Eagle Studio 2.3 功能对照与迭代计划
+# Eagle Studio 2.4 功能对照与迭代计划
 
 以 [Eagle 桌面端帮助中心](https://cn.eagle.cool/support/desktop) 为参照，逐项核对本分支代码和浏览器能力。以下“可做”是开发判断，不代表已经上线。目标是保留 Eagle 4 原生素材，界面保留已有网页交互。
 
@@ -6,6 +6,8 @@
 
 | 方向 | 已覆盖 | 边界 |
 | --- | --- | --- |
+| [图片缩放](https://cn.eagle.cool/support/article/why-cant-i-zoom-images-using-the-mouse-wheel) | 指针位置缩放、拖动、1:1、适应、2–4 图同步和独立对比 | 对比为桌面画廊功能，未实现像素差异分析 |
+| [文件夹管理](https://cn.eagle.cool/support/article/how-to-create-folders-and-import-content-in-eagle-by-drag-and-drop) | 桌面新建、改名、层级移动、同级排序，属性栏编辑名称、评分、标签、备注 | 仅嵌套树，未实现直接拖入系统文件夹创建目录或删除文件夹 |
 | [批量重命名](https://cn.eagle.cool/support/article/batch-rename) | 多选、模板、起始序号、变更预览、原件与缩略图同步改名 | 不覆盖文件，不支持正则或文件夹批量改名 |
 | [标签管理](https://cn.eagle.cool/support/article/organizing-tags) | 批量增删、置顶、搜索 | 置顶仅在本机保存 |
 | 回收站、最近使用及颜色 | 可恢复删除、本机预览历史、色板近似检索 | 不清空回收站，不后台补算历史色板 |

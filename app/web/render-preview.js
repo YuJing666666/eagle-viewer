@@ -93,7 +93,7 @@ function openCompare(items) {
   overlay.setAttribute('aria-label', '图片对比台');
   overlay._cleanup = [];
   overlay.innerHTML = '<header class="compare-head">' +
-    '<div class="compare-title"><span>' + iconCompare() + '</span><div><small>VISUAL COMPARE</small><strong>图片对比台</strong></div><b>' + eligible.length + ' UP</b></div>' +
+    '<div class="compare-title"><span>' + iconCompare() + '</span><div><strong>图片对比</strong></div><b>' + eligible.length + ' 张</b></div>' +
     '<div class="compare-tools" role="toolbar" aria-label="对比工具">' +
       '<button type="button" data-compare-action="sync" class="active" aria-pressed="true">同步</button>' +
       '<button type="button" data-compare-action="zoom-out" aria-label="缩小">−</button>' +
@@ -122,27 +122,43 @@ function openCompare(items) {
   var sync = true;
   var activeIndex = 0;
 
+  function fitRatio(index) {
+    var canvas = overlay.querySelector('[data-compare-index="' + index + '"] .compare-canvas');
+    var image = canvas.querySelector('img');
+    if (!image.naturalWidth || !canvas.clientWidth) return 1;
+    return Math.min(canvas.clientWidth / image.naturalWidth, canvas.clientHeight / image.naturalHeight);
+  }
+
   function updatePane(index) {
     var pane = overlay.querySelector('[data-compare-index="' + index + '"]');
     if (!pane) return;
     var image = pane.querySelector('img');
     var paneZoom = pane.querySelector('[data-compare-pane-zoom]');
     var value = states[index];
+    var canvas = image.parentElement;
+    var ratio = fitRatio(index) * value.zoom;
+    var mx = Math.max(0, (image.naturalWidth * ratio - canvas.clientWidth) / 2);
+    var my = Math.max(0, (image.naturalHeight * ratio - canvas.clientHeight) / 2);
+    value.x = Math.max(-mx, Math.min(mx, value.x));
+    value.y = Math.max(-my, Math.min(my, value.y));
     image.style.transform = 'translate3d(' + value.x + 'px,' + value.y + 'px,0) scale(' + value.zoom + ')';
-    if (paneZoom) paneZoom.textContent = Math.round(value.zoom * 100) + '%';
+    if (paneZoom) paneZoom.textContent = Math.round(ratio * 100) + '%';
   }
 
   function updateAll() {
     states.forEach(function(_state, index) { updatePane(index); });
     var output = overlay.querySelector('[data-compare-zoom]');
-    if (output) output.textContent = Math.round(states[activeIndex].zoom * 100) + '%';
+    if (output) output.textContent = Math.round(fitRatio(activeIndex) * states[activeIndex].zoom * 100) + '%';
   }
 
   function setZoom(nextZoom) {
-    nextZoom = Math.max(1, Math.min(8, nextZoom));
+    nextZoom = Math.max(0.01, Math.min(64, nextZoom));
+    var factor = nextZoom / states[activeIndex].zoom;
     var targets = sync ? states : [states[activeIndex]];
     targets.forEach(function(value) {
-      value.zoom = nextZoom;
+      value.zoom = nextZoom === 1 ? 1 : Math.max(0.01, Math.min(64, value.zoom * factor));
+      value.x *= factor;
+      value.y *= factor;
       if (nextZoom === 1) { value.x = 0; value.y = 0; }
     });
     updateAll();
@@ -152,6 +168,7 @@ function openCompare(items) {
     var index = Number(pane.dataset.compareIndex);
     var canvas = pane.querySelector('.compare-canvas');
     var image = pane.querySelector('img');
+    image.addEventListener('load', updateAll);
     setImageFallback(image, image.dataset.fallback, function() { pane.classList.add('load-failed'); });
     pane.onpointerenter = function() { activeIndex = index; updateAll(); };
     pane.onclick = function() { activeIndex = index; updateAll(); };
@@ -205,11 +222,12 @@ function openCompare(items) {
     else if (action === 'zoom-out') setZoom(states[activeIndex].zoom / 1.25);
     else if (action === 'fit') setZoom(1);
     else if (action === 'actual') {
-      var pane = overlay.querySelector('[data-compare-index="' + activeIndex + '"] .compare-canvas');
-      var image = overlay.querySelector('[data-compare-index="' + activeIndex + '"] img');
-      var fitWidth = pane && image && image.naturalWidth ? pane.clientWidth / image.naturalWidth : 1;
-      var fitHeight = pane && image && image.naturalHeight ? pane.clientHeight / image.naturalHeight : 1;
-      setZoom(Math.max(1, 1 / Math.min(fitWidth || 1, fitHeight || 1)));
+      states.forEach(function(value, index) {
+        if (!sync && index !== activeIndex) return;
+        value.zoom = 1 / fitRatio(index);
+        value.x = value.y = 0;
+      });
+      updateAll();
     }
   };
 
@@ -220,12 +238,16 @@ function openCompare(items) {
     else if (event.key === '-') setZoom(states[activeIndex].zoom / 1.25);
     else if (event.key === '0') setZoom(1);
     else handled = false;
+    if (!handled) event.stopPropagation();
     if (handled) {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
     }
   }
+  var resize = new ResizeObserver(updateAll);
+  resize.observe(overlay.querySelector('.compare-grid'));
+  overlay._cleanup.push(function() { resize.disconnect(); });
   document.addEventListener('keydown', onKeydown, true);
   overlay._cleanup.push(function() { document.removeEventListener('keydown', onKeydown, true); });
   updateAll();

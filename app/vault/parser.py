@@ -1276,6 +1276,7 @@ def item_to_dict(item: ItemInfo, include_folder_paths: bool = False) -> dict:
         "duration": item.duration or 0,
         "bpm": item.bpm or 0,
         "btime": item.btime,
+        "star": item.star,
         "mtime": item.mtime,
         "hasThumbnail": bool(item.thumbnail_path),
     }
@@ -1300,6 +1301,7 @@ def item_to_list_dict(item: ItemInfo, include_folder_paths: bool = False) -> dic
         "duration": item.duration or 0,
         "bpm": item.bpm or 0,
         "btime": item.btime,
+        "star": item.star,
         "mtime": item.mtime,
         "hasThumbnail": bool(item.thumbnail_path),
     }

@@ -275,11 +275,19 @@
     window.mountTouchSearch();
     const count = el('strong');
     bar.hidden = true;
-    bar.append(count);
+    const details=btn('属性',async()=>{
+      const token=open('素材属性');
+      try {
+        const rows=await api({op:'details',items:ids().map(id=>({id,mtime:0}))});
+        if (token===generation) properties(rows.items[0],body);
+      } catch(e) {message.textContent=e.message;}
+    });
+    bar.append(count,details);
     for (const op of ['tags','folder','rename','trash']) bar.append(btn(({tags:'标签',trash:'回收站'})[op]||names[op],()=>edit(op)));
     bar.append(done);
     document.body.append(bar);
     function sync() {
+      details.hidden=picked.size!==1;
       count.textContent='已选 '+picked.size;
       bar.hidden=!selecting && !picked.size;
       bar.querySelectorAll('button:not(.org-done)').forEach(b=>b.disabled=!picked.size);
@@ -325,6 +333,271 @@
     const hint=el('small','长按缩略图多选，可批量打标、分类、改名或移至回收站。');
     document.querySelector('.ev-settings').append(hint);
   }
+  // Keep unsaved edits in this tab when moving between gallery items.
+  const drafts=new Map();
+  function properties(item, host) {
+    const form=el('form',null,'ev-props');
+    const name=input('素材名称',item.name);
+    name.required=true;
+    name.maxLength=120;
+    const note=el('textarea');
+    note.placeholder='添加备注…';
+    note.value=item.annotation || '';
+    note.maxLength=12000;
+    note.rows=3;
+    const rating=el('div',null,'ev-rating');
+    const chips=el('div',null,'ev-tags');
+    const tag=input('输入标签，回车添加');
+    const status=el('output');
+    const saveButton=el('button','保存','ev-save');
+    const actions=el('div',null,'ev-actions');
+    const tags=new Set(item.tags||[]);
+    let star=item.star || 0;
+    function drawStars() {
+      rating.replaceChildren();
+      for (let i=1;i<=5;i++) {
+        const b=btn(i<=star?'★':'☆',()=>{star=star===i?0:i;drawStars();dirty();});
+        b.setAttribute('aria-label',i+' 星');
+        b.setAttribute('aria-pressed',String(i<=star));
+        rating.append(b);
+      }
+      rating.append(btn('清除',()=>{star=0;drawStars();dirty();}));
+    }
+    function drawTags() {
+      chips.replaceChildren();
+      for (const value of tags) {
+        const b=btn(value+' ×',()=>{tags.delete(value);drawTags();dirty();});
+        b.title='移除 '+value;
+        chips.append(b);
+      }
+    }
+    function addTags() {
+      parts(tag.value).forEach(t=>tags.add(t));
+      tag.value='';
+      drawTags();
+    }
+    function dirty() {
+      drafts.set(item.id,{mtime:item.mtime,name:name.value,annotation:note.value,star,tags:[...tags],input:tag.value});
+      saveButton.disabled=false;
+      status.textContent='未保存';
+    }
+    tag.onkeydown=e=>{
+      if (!e.isComposing && e.key==='Enter') {e.preventDefault();addTags();dirty();}
+    };
+    form.onkeydown=e=>{
+      e.stopPropagation();
+      if (e.isComposing) return;
+      if ((e.ctrlKey||e.metaKey) && e.key==='Enter') {
+        e.preventDefault();
+        if (!saveButton.disabled) form.requestSubmit();
+      }
+      if (e.key==='Escape') {e.preventDefault();e.target.blur();}
+    };
+    function reset() {
+      drafts.delete(item.id);
+      name.value=item.name;
+      note.value=item.annotation || '';
+      star=item.star || 0;
+      tags.clear();
+      for (const t of item.tags||[]) tags.add(t);
+      tag.value='';
+      drawTags();
+      drawStars();
+      status.textContent='';
+      saveButton.disabled=true;
+    }
+    form.oninput=dirty;
+    actions.append(status,btn('重置',reset),saveButton);
+    form.append(el('label','名称'),name,rating,el('label','标签'),chips,tag,el('label','备注'),note,actions);
+    const draft=drafts.get(item.id);
+    reset();
+    if (draft && draft.mtime===item.mtime) {
+      name.value=draft.name;
+      note.value=draft.annotation;
+      star=draft.star;
+      tags.clear();
+      draft.tags.forEach(t=>tags.add(t));
+      tag.value=draft.input;
+      drawStars();
+      drawTags();
+      dirty();
+    }
+    host.append(form);
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if (saveButton.disabled || !name.value.trim()) return;
+      addTags();
+      const request={op:'properties',items:[{id:item.id,mtime:item.mtime,name:name.value.trim()}],
+        star,annotation:note.value,add:[...tags].filter(t=>!(item.tags||[]).includes(t)),
+        remove:(item.tags||[]).filter(t=>!tags.has(t))};
+      if (star===(item.star||0)) delete request.star;
+      if (note.value===(item.annotation||'')) delete request.annotation;
+      if (request.items[0].name===item.name) delete request.items[0].name;
+      form.inert=true;
+      status.textContent='保存中…';
+      try {
+        await api(request);
+        drafts.delete(item.id);
+        if (mobile) {
+          dialog.close();
+          document.querySelector('.org-done')?.click();
+          await window.refreshTouchGallery();
+          return;
+        }
+        const detail=await fetchItemDetail(item.id);
+        if (detail) {
+          Object.assign(item,detail);
+          const current=state.currentItems.find(v=>v.id===item.id);
+          if (current) Object.assign(current,detail);
+        }
+        await fetchTags();
+        render.renderTagList();
+        if (state.inspectorItem?.id===item.id) {
+          render.renderContent();
+          openInspector(item);
+        }
+        showToast('属性已保存');
+      } catch(error) {
+        status.textContent=error.message;
+        form.inert=false;
+      }
+    };
+  }
+  function mountInspector(item,inner) {
+    if (!send || !Object.hasOwn(item,'annotation') || inner.querySelector('.ev-props')) return;
+    const identity=inner.querySelector('.inspector-identity');
+    if (!identity) return;
+    identity.replaceChildren();
+    properties(item,identity);
+    for (const field of inner.querySelectorAll('.inspector-field')) {
+      if (['标签','Eagle 备注'].includes(field.querySelector('.inspector-field-label')?.textContent)) field.remove();
+    }
+  }
+  function folderControls() {
+    const section=document.getElementById('folderSection');
+    const tree=document.getElementById('folderTree');
+    const title=section.querySelector('.sidebar-section-title');
+    title.title='拖到这里移至顶层，拖到文件夹上、下边缘排序，中间归入子层级';
+    const plus=btn('＋',()=>editFolder('create','',''),'ev-new-folder');
+    plus.title='新建顶层文件夹';
+    title.after(plus);
+    const menu=el('div',null,'item-context-menu ev-folder-menu');
+    menu.hidden=true;
+    document.body.append(menu);
+    function hide() {menu.hidden=true;menu.classList.remove('open');}
+    document.addEventListener('pointerdown',e=>{if (!menu.contains(e.target)) hide();},true);
+    document.addEventListener('keydown',e=>{
+      if (e.key==='Escape' && !menu.hidden) {hide();e.preventDefault();e.stopPropagation();}
+    },true);
+    let writing=false;
+    async function commit(data) {
+      if (writing) return;
+      writing=true;
+      try {
+        const result=await api(data);
+        if (dialog.open) dialog.close();
+        await fetchTree();
+        expandFolderPathTo(result.id,state.treeData);
+        render.renderSidebar();
+        await refreshCurrentView();
+        showToast(data.op==='move'?'已移动文件夹':data.op==='create'?'已创建文件夹':'已重命名');
+      } catch(e) {
+        if (dialog.open) message.textContent=e.message;
+        else showToast(e.message);
+      } finally {writing=false;}
+    }
+    function editFolder(op,folder,title) {
+      hide();
+      open(op==='move'?'移动至…':op==='create'?'新建文件夹':'文件夹重命名');
+      const name=input('文件夹名称',title);
+      const dest=el('select');
+      dest.add(new Option('顶层目录',''));
+      function walk(nodes,path='') {
+        for (const n of nodes) {
+          if (n.locked || (op==='move' && n.id===folder)) continue;
+          dest.add(new Option(path+n.name,n.id));
+          walk(n.children||[],path+n.name+' / ');
+        }
+      }
+      walk(state.treeData);
+      if (op==='create') dest.value=folder;
+      if (op!=='move') body.append(name);
+      if (op!=='renameFolder') body.append(el('small','上级文件夹'),dest);
+      function confirm() {
+        if (op!=='move' && !name.value.trim()) {message.textContent='请输入文件夹名称';return;}
+        commit({op,folder:op==='create'?'':folder,target:dest.value,title:name.value.trim()});
+      }
+      name.onkeydown=e=>{if (!e.isComposing && e.key==='Enter') confirm();};
+      foot.append(btn('取消',()=>dialog.close()),btn(op==='move'?'移动':'确定',confirm,'org-primary'));
+      if (op!=='move') {name.focus();name.select();}
+      else dest.focus();
+    }
+    const rowOf=e=>e.target.closest('.folder-row:not(.locked)');
+    const idOf=row=>row.parentElement.dataset.folderId;
+    tree.addEventListener('contextmenu',e=>{
+      const row=rowOf(e);
+      if (!row) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const id=idOf(row);
+      const name=row.querySelector('.sidebar-item-name').textContent;
+      menu.replaceChildren(btn('新建子文件夹',()=>editFolder('create',id,'')),
+        btn('重命名',()=>editFolder('renameFolder',id,name)),btn('移动至…',()=>editFolder('move',id,'')));
+      menu.hidden=false;
+      menu.classList.add('open');
+      menu.style.left=Math.min(e.clientX,innerWidth-menu.offsetWidth-8)+'px';
+      menu.style.top=Math.min(e.clientY,innerHeight-menu.offsetHeight-8)+'px';
+    });
+    tree.addEventListener('pointerdown',e=>{
+      const row=rowOf(e);
+      if (row && e.pointerType==='mouse') row.draggable=true;
+    });
+    let dragged,hover,expand;
+    function clear() {
+      clearTimeout(expand);
+      if (hover) delete hover.dataset.place;
+      hover=null;
+    }
+    tree.addEventListener('dragstart',e=>{
+      const row=rowOf(e);
+      if (!row) return;
+      dragged=idOf(row);
+      e.dataTransfer.setData('application/x-eagle-folder',dragged);
+      e.dataTransfer.effectAllowed='move';
+    });
+    section.addEventListener('dragover',e=>{
+      if (!dragged) return;
+      e.preventDefault();
+      const row=rowOf(e) || (e.target===title?title:null);
+      if (!row || row.closest('[data-folder-id="'+CSS.escape(dragged)+'"]')) {
+        clear();
+        e.dataTransfer.dropEffect='none';
+        return;
+      }
+      const r=row.getBoundingClientRect();
+      const y=(e.clientY-r.top)/r.height;
+      const place=row===title?'inside':y<.26?'before':y>.74?'after':'inside';
+      if (hover!==row || row.dataset.place!==place) {
+        clear();
+        hover=row;
+        row.dataset.place=place;
+        if (place==='inside' && row!==title && !state.folderExpanded[idOf(row)]) {
+          expand=setTimeout(()=>row.querySelector('.folder-chevron:not(.is-leaf)')?.click(),650);
+        }
+      }
+      e.dataTransfer.dropEffect='move';
+    });
+    section.addEventListener('dragleave',e=>{if (!section.contains(e.relatedTarget)) clear();});
+    section.addEventListener('drop',e=>{
+      if (!dragged) return;
+      e.preventDefault();
+      if (hover && hover.contains(e.target)) commit({op:'move',folder:dragged,
+        target:hover===title?'':idOf(hover),position:hover.dataset.place});
+      clear();
+      dragged=null;
+    });
+    document.addEventListener('dragend',()=>{clear();dragged=null;});
+  }
   function enable(sender) {
     send=sender;
     shortcut('bin','回收站','♲');
@@ -333,6 +606,8 @@
       touchSelection();
       return;
     }
+    folderControls();
+    if (state.inspectorItem) mountInspector(state.inspectorItem,document.getElementById('inspectorInner'));
     document.getElementById('eagleFilterBar').prepend(btn('◉ 颜色',()=>browse('color'),'ef-pill'));
     const actions=document.querySelector('.batch-actions');
     const more=btn('更多…',()=>{
@@ -343,7 +618,7 @@
     window.addEventListener('keydown',e=>{
       if (!['F2','Delete'].includes(e.key) || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
           e.target.closest('input,textarea,select,[contenteditable=true]') ||
-          document.querySelector('dialog[open],.preview-overlay,#prefsModal:not([hidden]),.quick-action-overlay,.item-context-menu') ||
+          document.querySelector('dialog[open],.compare-overlay,.preview-overlay,#prefsModal:not([hidden]),.quick-action-overlay,.item-context-menu') ||
           !ids().length) return;
       e.preventDefault();
       e.stopPropagation();
@@ -353,7 +628,7 @@
   if (!mobile && /Android.*Mobile|iPhone|iPod|Mobile/i.test(navigator.userAgent)) {
     document.querySelector('.mobile-more-grid')?.prepend(btn('切换到手机版',()=>location.assign('/mobile.html')));
   }
-  window.galleryTools = {enable,menu,remember,browse};
+  window.galleryTools = {enable,menu,remember,browse,mountInspector};
   shortcut('history','最近使用','◷');
   if (mobile) document.querySelector('.ev-settings').append(btn('桌面版',()=>location.assign('/?desktop=1'),'org-shortcut'));
 })();

@@ -297,3 +297,50 @@ html .sidebar-footer-dot {background:var(--ev-ring)!important;box-shadow:none!im
   .ev-picker section button,.ev-picker[data-mode=tag] section button {height:38px}
   .ev-picker footer {font-size:10px;padding:0 6px;gap:2px}
 }
+
+/* Studio 2.4 */
+.ev-props {display:grid;gap:8px;min-width:0;font:13px/1.5 system-ui;text-align:left}
+.ev-props input,.ev-props textarea,.org .ev-props input {
+  box-sizing:border-box;min-width:0;width:100%;padding:7px 9px;resize:vertical;background:var(--fill,#8881);
+  border:1px solid var(--rv-rule);border-radius:6px;color:inherit;font:inherit;cursor:text;user-select:text;
+}
+.ev-props :is(input,textarea):focus {outline:1px solid var(--ev-ring)}
+.ev-props label,.ev-props output {font-size:12px;opacity:.75}
+.ev-props :is(.ev-actions,.ev-tags,.ev-rating) {display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.ev-props button,.ev-new-folder {font:inherit;color:inherit;border:0;background:var(--ev-pick);border-radius:5px;padding:4px 8px;cursor:pointer;overflow-wrap:anywhere}
+.ev-props .ev-rating button {background:none;padding:0 2px;font-size:19px}
+.ev-props .ev-rating button:last-child {font-size:12px;opacity:.65;margin-left:auto}
+.ev-props .ev-tags button {font-size:12px}
+.ev-props .ev-tags:empty {display:none}
+.ev-actions {justify-content:flex-end}
+.ev-actions output {flex:1;overflow-wrap:anywhere}
+.ev-props button:disabled {opacity:.4}
+.ev-props button:enabled:hover,.ev-new-folder:hover {background:var(--ev-pick);outline:1px solid var(--ev-ring)}
+#folderSection {position:relative}
+#folderSection .ev-new-folder {position:absolute;top:0;right:8px;padding:1px 6px;font-size:16px;background:none}
+.ev-folder-menu[hidden] {display:none!important}
+.ev-folder-menu.open {min-width:152px;position:fixed;z-index:5000}
+.ev-folder-menu.open button {display:block;width:100%;text-align:left;padding:8px 12px}
+#folderSection [data-place=inside] {background:var(--ev-pick)!important;outline:1px solid var(--ev-ring);outline-offset:-1px}
+#folderSection [data-place=before] {box-shadow:inset 0 2px var(--ev-ring)!important}
+#folderSection [data-place=after] {box-shadow:inset 0 -2px var(--ev-ring)!important}
+#folderTree .folder-row {user-select:none}
+.preview-overlay .preview-image-scroll {overflow:hidden;width:100%;height:100%;min-height:0}
+.preview-overlay .preview-image-scroll img {
+  max-width:none!important;max-height:none!important;flex:none;user-select:none;
+  transition:none!important;touch-action:none;cursor:zoom-in;
+}
+.preview-overlay .preview-image-scroll img.is-zoomed {cursor:grab}
+.preview-overlay .preview-image-scroll img.is-panning {cursor:grabbing}
+.preview-image-tools [aria-pressed=true],.compare-tools button.active {background:var(--ev-pick)!important;color:inherit!important}
+#batchBar #batchCompareBtn:disabled {display:none!important}
+.compare-canvas {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.compare-canvas img {min-height:0;min-width:0}
+@media(max-width:768px){
+  .ev-props input,.ev-props textarea {font-size:16px}
+  .ev-props button {min-height:40px}
+  .ev-props .ev-rating button {min-width:32px}
+}
+@media(min-width:1000px){
+  .compare-grid.compare-count-3 {grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+}

@@ -65,6 +65,7 @@ function openInspector(item) {
 
   html += '</div>';
   inner.innerHTML = html;
+  window.galleryTools?.mountInspector(item,inner);
   renderInspectorMobileSummary(item);
   renderInspectorPreview(document.getElementById('inspectorPreview'), item, thumbUrl, fileUrl);
   bindInspectorPreviewAction(item, fileUrl);
@@ -140,7 +141,7 @@ function openInspectorEmpty() {
       '<div class="inspector-shortcut-list">' +
         '<div><kbd>↑↓←→</kbd><span>移动选择</span></div>' +
         '<div><kbd>Space</kbd><span>快速预览</span></div>' +
-        '<div><kbd>T</kbd><span>纯图模式</span></div>' +
+        '<div><kbd>Shift + T</kbd><span>纯图模式</span></div>' +
         '<div><kbd>I</kbd><span>收起属性栏</span></div>' +
       '</div>' +
     '</div>';

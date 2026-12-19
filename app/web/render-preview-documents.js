@@ -117,72 +117,97 @@ function getDocumentPreviewSummary(preview) {
   return '只读结构预览';
 }
 
-// Keep the remote preview deliberately small: fit, zoom out, and zoom in.
-function addImagePreviewTools(overlay, img) {
-  var scale = 1;
-  var toolbar = document.createElement('div');
+// Fit is relative to the viewport. 1:1 maps each source pixel to one CSS pixel.
+function addImagePreviewTools(overlay, img, stage) {
+  const toolbar = document.createElement('div');
   toolbar.className = 'preview-tools preview-image-tools';
-  toolbar.setAttribute('aria-label', '图片预览工具');
-  toolbar.innerHTML =
-    '<button type="button" data-preview-tool="zoom-out" aria-label="缩小">−</button>' +
-    '<button type="button" data-preview-tool="fit">适应</button>' +
-    '<button type="button" data-preview-tool="zoom-in" aria-label="放大">＋</button>';
-
-  var sequence = overlay.querySelector('.preview-sequence-bar');
-  if (sequence && window.innerWidth > 768) toolbar.prepend(sequence);
-  function applyScale() {
-    if (scale === 1) {
-      img.style.maxWidth = '100%';
-      img.style.maxHeight = '100%';
-      img.style.width = '';
-      img.style.height = '';
-      img.classList.remove('is-zoomed');
-      return;
-    }
-    img.style.maxWidth = 'none';
-    img.style.maxHeight = 'none';
-    img.style.width = Math.max(1, img.naturalWidth * scale) + 'px';
-    img.style.height = Math.max(1, img.naturalHeight * scale) + 'px';
-    img.classList.add('is-zoomed');
+  toolbar.setAttribute('aria-label','图片预览工具');
+  toolbar.innerHTML = '<button data-preview-tool="zoom-out" title="缩小（−）">−</button>' +
+    '<button data-preview-tool="fit" title="适应窗口（0）">适应</button>' +
+    '<button data-preview-tool="actual" title="原始尺寸（1）">1:1</button>' +
+    '<button data-preview-tool="zoom-in" title="放大（+）">＋</button>';
+  const sequence = overlay.querySelector('.preview-sequence-bar');
+  if (sequence && innerWidth>768) toolbar.prepend(sequence);
+  overlay.append(toolbar);
+  const fitButton=toolbar.querySelector('[data-preview-tool="fit"]');
+  let fit = EagleViewer.prefs?.get()?.previewInitialZoom !== 'actual';
+  let scale=1, x=0, y=0, drag=null;
+  const clamp = (n,max)=>Math.min(max,Math.max(-max,n));
+  function draw() {
+    if (!img.naturalWidth || !stage.clientWidth) return;
+    const w=img.naturalWidth, h=img.naturalHeight;
+    if (fit) scale=Math.min(1,stage.clientWidth/w,stage.clientHeight/h);
+    const limitX=Math.max(0,(w*scale-stage.clientWidth)/2);
+    const limitY=Math.max(0,(h*scale-stage.clientHeight)/2);
+    x=clamp(x,limitX);
+    y=clamp(y,limitY);
+    img.style.width=w*scale+'px';
+    img.style.height=h*scale+'px';
+    img.style.transform='translate3d('+x+'px,'+y+'px,0)';
+    img.classList.toggle('is-zoomed',!!(limitX||limitY));
+    fitButton.textContent=fit?'适应':Math.round(scale*100)+'%';
+    toolbar.querySelector('[data-preview-tool="actual"]').setAttribute('aria-pressed',String(scale===1));
   }
-  function loadOriginalPreviewImage(after) {
-    var originalSrc = img.dataset && img.dataset.previewOriginalSrc;
-    if (!originalSrc || img.dataset.previewOriginalLoaded === '1') {
-      if (after) after();
-      return;
-    }
-    if (img.dataset.previewOriginalLoading === '1') return;
-    img.dataset.previewOriginalLoading = '1';
-    var original = new Image();
-    original.onload = function() {
-      img.dataset.previewOriginalLoading = '0';
-      img.dataset.previewOriginalLoaded = '1';
-      img.src = originalSrc;
-      if (after) after();
-    };
-    original.onerror = function() {
-      img.dataset.previewOriginalLoading = '0';
-      if (after) after();
-    };
-    original.src = originalSrc;
+  function zoom(value,event) {
+    const rect=stage.getBoundingClientRect();
+    const next=Math.max(Math.min(.05,rect.width/img.naturalWidth,rect.height/img.naturalHeight),Math.min(value,16));
+    const dx=event?event.clientX-rect.left-rect.width/2:0;
+    const dy=event?event.clientY-rect.top-rect.height/2:0;
+    x=dx-(dx-x)*next/scale;
+    y=dy-(dy-y)*next/scale;
+    scale=next;
+    fit=false;
+    draw();
   }
-
-  toolbar.querySelector('[data-preview-tool="zoom-out"]').onclick = function(event) {
-    event.stopPropagation();
-    scale = Math.max(0.25, scale - 0.25);
-    applyScale();
+  function action(key) {
+    if (key==='zoom-in') zoom(scale*1.25);
+    if (key==='zoom-out') zoom(scale/1.25);
+    if (key==='actual' || key==='fit') {
+      fit=key==='fit';
+      scale=1;
+      x=y=0;
+      draw();
+    }
+  }
+  toolbar.onclick=e=>action(e.target.dataset.previewTool);
+  stage.onwheel=e=>{
+    e.preventDefault();
+    if (img.naturalWidth) zoom(scale*Math.exp(-clamp(e.deltaY*(e.deltaMode?16:1),200)*.002),e);
   };
-  toolbar.querySelector('[data-preview-tool="fit"]').onclick = function(event) {
-    event.stopPropagation();
-    scale = 1;
-    applyScale();
+  img.draggable=false;
+  img.ondblclick=e=>{
+    if (fit && scale!==1) zoom(1,e);
+    else if (fit) zoom(2,e);
+    else action('fit');
   };
-  toolbar.querySelector('[data-preview-tool="zoom-in"]').onclick = function(event) {
-    event.stopPropagation();
-    scale = Math.min(4, scale + 0.25);
-    applyScale();
+  img.onpointerdown=e=>{
+    if (e.button || !img.classList.contains('is-zoomed')) return;
+    img.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX-x,y:e.clientY-y};
+    img.classList.add('is-panning');
   };
-  overlay.appendChild(toolbar);
+  img.onpointermove=e=>{
+    if (drag?.id!==e.pointerId) return;
+    x=e.clientX-drag.x;
+    y=e.clientY-drag.y;
+    draw();
+  };
+  img.onlostpointercapture=()=>{drag=null;img.classList.remove('is-panning');};
+  const keys={'+':'zoom-in','=':'zoom-in','-':'zoom-out','0':'fit','1':'actual'};
+  function keydown(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || !keys[e.key]) return;
+    e.preventDefault();
+    e.stopPropagation();
+    action(keys[e.key]);
+  }
+  img.addEventListener('load',draw);
+  const observer=new ResizeObserver(draw);
+  observer.observe(stage);
+  document.addEventListener('keydown',keydown,true);
+  overlay._cleanup.push(()=>{
+    observer.disconnect();
+    document.removeEventListener('keydown',keydown,true);
+  });
 }
 
 async function previewItem(item, fileUrl) {
@@ -237,14 +262,6 @@ async function previewItem(item, fileUrl) {
     el.src = fileUrl;
     el.onload = function() {
       clearPreviewStatus(overlay);
-      var prefs = EagleViewer.prefs && EagleViewer.prefs.get ? EagleViewer.prefs.get() : {};
-      if (prefs.previewInitialZoom === 'actual' && el.naturalWidth) {
-        el.style.maxWidth = 'none';
-        el.style.maxHeight = 'none';
-        el.style.width = el.naturalWidth + 'px';
-        el.style.height = el.naturalHeight + 'px';
-        el.classList.add('is-zoomed');
-      }
     };
     el.onerror = function() {
       if (!usingThumbnailFallback && item.id) {
@@ -256,7 +273,7 @@ async function previewItem(item, fileUrl) {
       }
       setPreviewStatus(overlay, '图片预览不可用；请重连远程 Vault 后重试');
     };
-    addImagePreviewTools(overlay, el);
+    addImagePreviewTools(overlay, el, imageScroll);
   } else if (isPdf) {
     overlay = createPreviewOverlay();
     overlay.dataset.previewItemId = item.id || '';

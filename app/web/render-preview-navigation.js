@@ -66,7 +66,7 @@ function addPreviewNavigation(overlay, item) {
   var gestureMode = '';
   var canVerticalDismiss = ['pdf', 'txt'].indexOf(String(item.ext || '').toLowerCase()) < 0;
   function shouldIgnore(target) {
-    return !!(target && target.closest('button, input, [contenteditable], .preview-tools, .preview-font-studio, .ooxml-preview-stage, video, iframe, pre, audio'));
+    return !!(target && target.closest('img.is-zoomed, button, input, [contenteditable], .preview-tools, .preview-font-studio, .ooxml-preview-stage, video, iframe, pre, audio'));
   }
   overlay.addEventListener('touchstart', function(e) {
     if (window.innerWidth > 768 || e.touches.length !== 1 || shouldIgnore(e.target)) return;

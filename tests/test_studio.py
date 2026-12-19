@@ -291,3 +291,60 @@ def test_gallery_rename_rollback(library, monkeypatch):
         run(studio.ROOT, studio.BACKUP, dict(op="rename", items=[dict(id=key, mtime=item.mtime, name="New")]))
     assert parser.get_item(key).name == "Test"
     assert parser.get_item(key).main_file_path == item.main_file_path
+
+
+def test_properties_and_folder_moves(library):
+    from app.api.organize import run
+
+    def change(op, **values):
+        return run(studio.ROOT, studio.BACKUP, dict(op=op, **values))
+
+    a = change("create", title="A")["id"]
+    b = change("create", title="B")["id"]
+    c = change("create", title="C", target=a)["id"]
+    key = studio.dispatch("add", dict(**library, folders=[c], tags=["old"]))["id"]
+    row = dict(id=key, mtime=parser.get_item(key).mtime, name="new")
+    change("properties", items=[row], add=["tag"], remove=["old"], star=5, annotation="notes")
+    with pytest.raises(ValueError):
+        change("properties", items=[row], star=0)
+    with pytest.raises(ValueError):
+        change("move", folder=a, target=c)
+    change("move", folder=b, target=a, position="before")
+    change("move", folder=c, target=b)
+    change("renameFolder", folder=b, title="Updated")
+    parser.load_vault()
+    roots = parser.get_folder_tree()
+    assert [v.id for v in roots] == [b, a]
+    assert roots[0].name == "Updated" and roots[0].children[0].id == c
+    item = parser.get_item(key)
+    assert (item.name, item.tags, item.star, item.annotation, item.folders) == ("new", ["tag"], 5, "notes", [c])
+    assert parser.item_to_dict(item)["star"] == 5
+    assert not parser.get_library_status(deep=True)["changed"]
+
+
+def test_folder_changes_reject_protected_or_stale_tree(library):
+    from app.api.organize import run
+
+    root, backup = studio.ROOT, studio.BACKUP
+    path = root / "metadata.json"
+    nodes = [
+        dict(id="locked", name="Locked", password="protected", children=[dict(id="child", name="Hidden")]),
+        dict(id="other", name="Other"),
+    ]
+    path.write_text(json.dumps(dict(applicationVersion="4.0", folders=nodes)))
+    parser.load_vault()
+    before = path.read_bytes()
+    for payload in [
+        dict(op="move", folder="other", target="locked"),
+        dict(op="move", folder="child", target="other"),
+        dict(op="renameFolder", folder="child", title="Changed"),
+        dict(op="create", target="child", title="New"),
+        dict(op="move", folder="other", target="missing"),
+    ]:
+        with pytest.raises(ValueError):
+            run(root, backup, payload)
+        assert path.read_bytes() == before
+    path.write_bytes(before + b" ")
+    with pytest.raises(ValueError):
+        run(root, backup, dict(op="move", folder="other"))
+    assert path.read_bytes() == before + b" "

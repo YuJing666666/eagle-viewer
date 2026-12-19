@@ -2,7 +2,7 @@
   'use strict';
   const card = '.card[data-item-id], tr.item-row[data-item-id]';
   const editable = 'input,textarea,select,[contenteditable=true]';
-  const blocked = () => document.querySelector('dialog[open],.preview-overlay,#prefsModal:not([hidden]),.mobile-more-overlay.open');
+  const blocked = () => document.querySelector('dialog[open],.compare-overlay,.preview-overlay,#prefsModal:not([hidden]),.mobile-more-overlay.open');
   const gallery = document.getElementById('contentBody');
   const folderAt = target => target.closest('.folder-card:not(.locked)')?.dataset.destination || target.closest('.folder-row:not(.locked)')?.parentElement.dataset.folderId;
   const currentFolder = () => state.currentView === 'folder' ? state.currentFolderId : null;

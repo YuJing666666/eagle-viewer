@@ -19,11 +19,29 @@ class Selection(BaseModel):
 
 class Request(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    op: Literal["trash", "restore", "bin", "rename", "tags", "folder", "color", "details"]
+    op: Literal[
+        "trash",
+        "restore",
+        "bin",
+        "rename",
+        "tags",
+        "folder",
+        "color",
+        "details",
+        "properties",
+        "move",
+        "create",
+        "renameFolder",
+    ]
     items: list[Selection] = Field(default_factory=list, max_length=100)
     add: list[str] = Field(default_factory=list, max_length=100)
     remove: list[str] = Field(default_factory=list, max_length=100)
     folder: str = ""
+    target: str = ""
+    title: str = Field("", max_length=100)
+    position: Literal["inside", "before", "after"] = "inside"
+    star: int | None = Field(None, ge=0, le=5)
+    annotation: str | None = Field(None, max_length=12000)
     color: str = Field("#000000", pattern="^#[0-9a-fA-F]{6}$")
     offset: int = Field(0, ge=0)
     query: str = Field("", max_length=200)
@@ -65,6 +83,51 @@ def browse(p):
     return dict(total=len(matches), items=[parser.item_to_dict(v) for _, v in matches[p.offset : p.offset + 60]])
 
 
+def change_tree(root, backup, meta, p):
+    roots = meta["folders"]
+    check = writer.check
+    check(isinstance(roots, list) and not any("parent" in node for node in roots), "仅支持嵌套文件夹树")
+    entries = {}
+
+    def visit(nodes, parents):
+        for node in nodes:
+            key = node["id"]
+            check(key not in entries, "文件夹编号冲突")
+            entries[key] = (node, nodes, parents)
+            visit(node.get("children", []), parents + [key])
+
+    visit(roots, [])
+    locked = parser._collect_locked_folder_ids(roots)
+    check(p.folder not in locked and p.target not in locked, "受保护的文件夹")
+    check(not p.target or p.target in entries, "目标文件夹已变化")
+    now = int(time.time() * 1000)
+    if p.op == "create":
+        node = dict(id=writer.uid(), children=[], tags=[], description="", password="", passwordTips="")
+    else:
+        check(p.folder in entries, "文件夹已变化")
+        node, siblings, parents = entries[p.folder]
+        check(not any(p.folder in entries[k][2] for k in locked), "包含受保护的子文件夹")
+    if p.op in ("create", "renameFolder"):
+        name = p.title.strip()
+        check(name and len(name) <= 100 and "/" not in name, "请输入有效文件夹名称")
+        node["name"] = name
+    if p.op == "move":
+        check(p.target != p.folder and (not p.target or p.folder not in entries[p.target][2]), "不能移入自身或子目录")
+        siblings.remove(node)
+    if p.op in ("create", "move"):
+        if p.position == "inside":
+            dest = entries[p.target][0].setdefault("children", []) if p.target else roots
+            dest.append(node)
+        else:
+            check(bool(p.target), "请选择相邻文件夹")
+            adjacent, dest, _ = entries[p.target]
+            dest.insert(dest.index(adjacent) + int(p.position == "after"), node)
+    node["modificationTime"] = now
+    meta["modificationTime"] = now
+    writer.commit(root, backup, {"metadata.json": meta})
+    return dict(id=node["id"], name=node["name"])
+
+
 def run(root, backup, data):
     p = Request.model_validate(data)
     check = writer.check
@@ -72,6 +135,11 @@ def run(root, backup, data):
         check(root == parser._get_active_vault_root().resolve(), "资源库已切换")
         if p.op in ("bin", "color"):
             return browse(p)
+        if p.op in ("move", "create", "renameFolder"):
+            check(not parser.get_library_status()["changed"], "外部图库已变化，请重新加载")
+            meta = writer.load(writer.verify_path(root, "metadata.json"))
+            check(str(meta.get("applicationVersion", "")).startswith("4."), "仅支持 Eagle 4")
+            return change_tree(root, backup, meta, p)
         check(p.items and len({i.id for i in p.items}) == len(p.items), "请重新选择素材")
         if p.op == "details":
             visible = [parser.get_item(i.id) for i in p.items]
@@ -98,10 +166,19 @@ def run(root, backup, data):
                 "素材已变化，请刷新",
             )
             check(set(record.get("folders") or []) <= folders, "未知或受保护的文件夹")
+            if p.op == "properties":
+                check(len(p.items) == 1, "请单独编辑素材")
+                if i.name and i.name != item.name:
+                    rename_files(root, item, i.name, moves)
+                    record["name"] = i.name
+                if p.star is not None:
+                    record["star"] = p.star
+                if p.annotation is not None:
+                    record["annotation"] = p.annotation
             if p.op == "rename":
                 rename_files(root, item, i.name, moves)
                 record["name"] = i.name
-            elif p.op == "tags":
+            elif p.op in ("tags", "properties") and (p.add or p.remove):
                 check(all(t.strip() and len(t) <= 100 for t in p.add), "标签无效")
                 tags = [t for t in record.get("tags") or [] if t not in p.remove]
                 record["tags"] = list(dict.fromkeys(tags + p.add))
@@ -109,13 +186,13 @@ def run(root, backup, data):
             elif p.op == "folder":
                 check(p.folder in folders, "目标文件夹不可用")
                 record["folders"] = list(dict.fromkeys((record.get("folders") or []) + [p.folder]))
-            else:
+            elif p.op in ("trash", "restore"):
                 record["isDeleted"] = not restoring
             times[i.id] = max(now, i.mtime + 1)
             record.update(modificationTime=times[i.id], lastModified=times[i.id])
             changes[rel] = record
         changes["mtime.json"] = times
-        if p.op == "tags" and p.add:
+        if p.op in ("tags", "properties") and p.add:
             tags = writer.load(writer.verify_path(root, "tags.json"), {})
             tags["historyTags"] = list(dict.fromkeys((tags.get("historyTags") or []) + p.add))
             changes["tags.json"] = tags
