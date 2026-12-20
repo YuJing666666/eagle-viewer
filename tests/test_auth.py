@@ -66,6 +66,11 @@ def test_security_headers_are_applied_to_health_and_static_pages():
         assert response.headers["referrer-policy"] == "no-referrer"
         assert response.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
         assert response.headers["cross-origin-resource-policy"] == "same-origin"
+        csp = response.headers["content-security-policy"]
+        assert "default-src 'self'" in csp
+        assert "object-src 'none'" in csp
+        assert "frame-ancestors 'none'" in csp
+        assert "unsafe-eval" not in csp
 
 
 def test_login_brand_assets_are_public_when_password_enabled(monkeypatch):
@@ -244,3 +249,95 @@ def test_signed_drag_token_allows_unauthenticated_single_item_fetch(monkeypatch,
 
         # Locked items cannot get a drag token
         assert authed.post("/api/items/item-locked/drag-token").status_code == 404
+
+
+def test_login_rate_limiting_blocks_brute_force_per_ip(monkeypatch):
+    from starlette.middleware.sessions import SessionMiddleware
+
+    monkeypatch.setattr(main, "STUDIO_ENABLED", True)
+    monkeypatch.setattr(main, "VIEWER_PASSWORD", "main-pass")
+    monkeypatch.setattr(main, "VIEWER_READ_PASSWORD", "view-pass")
+    monkeypatch.setattr(main, "VIEWER_API_TOKEN", "studio-key")
+    monkeypatch.setattr(main, "VIEWER_WRITE_KEY", "")
+    monkeypatch.setattr(main, "LOGIN_MAX_FAILURES", 3)
+    main._login_failures.clear()
+    main._login_blocked_until.clear()
+
+    wrapped = SessionMiddleware(AuthMiddleware(main.app), secret_key="test-rate-secret")
+    client = TestClient(wrapped, follow_redirects=False)
+
+    # First 2 wrong attempts redirect with error=1; 3rd locks out with 429
+    for _ in range(2):
+        r = client.post(
+            "/login",
+            data={"mode": "studio", "password": "wrong"},
+            headers={"X-Forwarded-For": "203.0.113.10"},
+        )
+        assert r.status_code == 302
+    r3 = client.post(
+        "/login",
+        data={"mode": "studio", "password": "wrong"},
+        headers={"X-Forwarded-For": "203.0.113.10"},
+    )
+    assert r3.status_code == 429
+    assert int(r3.headers["retry-after"]) > 0
+
+    # Even the correct key is rejected from the locked IP during lockout
+    blocked = client.post(
+        "/login",
+        data={"mode": "studio", "password": "studio-key"},
+        headers={"X-Forwarded-For": "203.0.113.10"},
+    )
+    assert blocked.status_code == 429
+
+    # Another IP can still log in cleanly
+    ok = client.post(
+        "/login",
+        data={"mode": "studio", "password": "studio-key"},
+        headers={"X-Forwarded-For": "203.0.113.20"},
+    )
+    assert ok.status_code == 302 and ok.headers["location"] == "/"
+    main._login_failures.clear()
+    main._login_blocked_until.clear()
+
+
+def test_readonly_viewer_cannot_reload_or_switch_library(monkeypatch, sample_library):
+    from starlette.middleware.sessions import SessionMiddleware
+
+    monkeypatch.setattr(main, "STUDIO_ENABLED", True)
+    monkeypatch.setattr(main, "VIEWER_PASSWORD", "main-pass")
+    monkeypatch.setattr(main, "VIEWER_READ_PASSWORD", "view-pass")
+    monkeypatch.setattr(main, "VIEWER_API_TOKEN", "studio-key")
+    monkeypatch.setattr(main, "VIEWER_WRITE_KEY", "")
+    main._login_failures.clear()
+    main._login_blocked_until.clear()
+
+    wrapped = SessionMiddleware(AuthMiddleware(main.app), secret_key="test-role-secret")
+    client = TestClient(wrapped, follow_redirects=False)
+
+    # Read-only viewer is blocked from reload and library switch
+    assert client.post("/login", data={"mode": "viewer", "password": "view-pass"}).status_code == 302
+    assert client.post("/api/library/reload").status_code == 403
+    assert client.post("/api/libraries/switch", json={"id": "any"}).status_code == 403
+
+    # Full studio session is allowed on same-origin, blocked on cross-origin
+    client.get("/logout")
+    assert client.post("/login", data={"mode": "studio", "password": "studio-key"}).status_code == 302
+    assert client.post("/api/library/reload").status_code == 200
+    assert (
+        client.post(
+            "/api/library/reload",
+            headers={"Origin": "https://evil.example", "Host": "z-eagle.ashink.top"},
+        ).status_code
+        == 403
+    )
+
+
+def test_inline_svg_gets_sandboxed_csp(sample_library):
+    client = TestClient(main.app)
+    res = client.get("/api/items/item-svg/file")
+    assert res.status_code == 200
+    assert "image/svg+xml" in res.headers["content-type"]
+    csp = res.headers["content-security-policy"]
+    assert "default-src 'none'" in csp and "sandbox" in csp
+

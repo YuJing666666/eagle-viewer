@@ -228,6 +228,11 @@ def api_item_file(
         # global DENY default for every other response.
         headers["X-Frame-Options"] = "SAMEORIGIN"
         headers["Content-Security-Policy"] = "frame-ancestors 'self'"
+    elif media_type == "image/svg+xml" and not download:
+        # Sandbox inline SVGs so embedded scripts cannot execute if opened directly in a tab.
+        headers["Content-Security-Policy"] = (
+            "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox"
+        )
     if byte_range is None:
         return FileResponse(path, media_type=media_type, headers=headers)
     start, end = byte_range

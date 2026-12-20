@@ -1,12 +1,14 @@
 import logging
 import re
 import threading
+import time
 import os
 import json
 import hmac
+from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Form
 from pydantic import BaseModel
@@ -91,6 +93,79 @@ def verify_login_credential(mode: str, credential: str) -> str | None:
     if any(hmac.compare_digest(credential, secret) for secret in accepted_viewer):
         return "viewer"
     return None
+
+
+LOGIN_WINDOW_SECONDS = 60.0
+LOGIN_MAX_FAILURES = 10
+LOGIN_LOCKOUT_SECONDS = 120.0
+_LOGIN_MAX_TRACKED_IPS = 4096
+_login_lock = threading.Lock()
+_login_failures: dict[str, deque[float]] = {}
+_login_blocked_until: dict[str, float] = {}
+
+
+def _client_ip(request: Request) -> str:
+    for header in ("cf-connecting-ip", "x-forwarded-for", "x-real-ip"):
+        raw = (request.headers.get(header) or "").strip()
+        if raw:
+            return raw.split(",", 1)[0].strip()[:64]
+    return (request.client.host if request.client else "unknown")[:64]
+
+
+def _login_retry_after(ip: str, now: float | None = None) -> int:
+    t = time.monotonic() if now is None else now
+    with _login_lock:
+        until = _login_blocked_until.get(ip, 0.0)
+        if until > t:
+            return max(1, int(until - t + 0.999))
+        if until:
+            _login_blocked_until.pop(ip, None)
+        return 0
+
+
+def _record_login_failure(ip: str, now: float | None = None) -> int:
+    t = time.monotonic() if now is None else now
+    cutoff = t - LOGIN_WINDOW_SECONDS
+    with _login_lock:
+        if len(_login_failures) >= _LOGIN_MAX_TRACKED_IPS and ip not in _login_failures:
+            stale = [k for k, q in _login_failures.items() if not q or q[-1] < cutoff]
+            for k in stale[:512]:
+                _login_failures.pop(k, None)
+            if len(_login_failures) >= _LOGIN_MAX_TRACKED_IPS:
+                _login_failures.pop(next(iter(_login_failures)), None)
+        bucket = _login_failures.setdefault(ip, deque())
+        while bucket and bucket[0] < cutoff:
+            bucket.popleft()
+        bucket.append(t)
+        if len(bucket) >= LOGIN_MAX_FAILURES:
+            _login_blocked_until[ip] = t + LOGIN_LOCKOUT_SECONDS
+            bucket.clear()
+            return int(LOGIN_LOCKOUT_SECONDS)
+        return 0
+
+
+def _clear_login_failures(ip: str) -> None:
+    with _login_lock:
+        _login_failures.pop(ip, None)
+        _login_blocked_until.pop(ip, None)
+
+
+def _is_same_origin_request(request: Request) -> bool:
+    origin = request.headers.get("origin")
+    if not origin:
+        return True
+    parsed = urlsplit(origin)
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",", 1)[0].strip()
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",", 1)[0].strip()
+    return parsed.scheme == proto and parsed.netloc == host and parsed.path in ("", "/")
+
+
+def _require_privileged_admin_action(request: Request) -> None:
+    """Protect expensive/stateful library actions against cross-origin and read-only abuse."""
+    if not _is_same_origin_request(request):
+        raise HTTPException(status_code=403, detail="禁止跨站请求")
+    if STUDIO_ENABLED and VIEWER_PASSWORD and not has_studio_session(request):
+        raise HTTPException(status_code=403, detail="只读权限不可执行此操作")
 
 
 PUBLIC_LOGIN_ASSETS = frozenset({
@@ -183,6 +258,13 @@ class SecurityHeadersMiddleware:
         (b"referrer-policy", b"no-referrer"),
         (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
         (b"cross-origin-resource-policy", b"same-origin"),
+        (
+            b"content-security-policy",
+            b"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+            b"img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; "
+            b"connect-src 'self'; frame-src 'self' blob:; object-src 'none'; "
+            b"base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        ),
     )
 
     def __init__(self, app: ASGIApp) -> None:
@@ -239,6 +321,8 @@ if VIEWER_PASSWORD:
         SessionMiddleware,
         session_cookie="eagle_studio" if STUDIO_ENABLED else "session",
         secret_key=VIEWER_SECRET_KEY or "eagle-viewer-session",
+        same_site="lax",
+        max_age=14 * 24 * 3600,
     )
 app.add_middleware(SecurityHeadersMiddleware)
 
@@ -284,7 +368,8 @@ def api_libraries():
 
 
 @app.post("/api/libraries/switch")
-def api_switch_library(payload: LibrarySwitchRequest):
+def api_switch_library(request: Request, payload: LibrarySwitchRequest):
+    _require_privileged_admin_action(request)
     try:
         return switch_library(payload.id)
     except ValueError as exc:
@@ -292,7 +377,8 @@ def api_switch_library(payload: LibrarySwitchRequest):
 
 
 @app.post("/api/library/reload")
-def reload_library():
+def reload_library(request: Request):
+    _require_privileged_admin_action(request)
     load_vault()
     return {"ok": True, "stats": get_cache_stats(), "status": get_library_status(deep=False)}
 
@@ -312,6 +398,15 @@ _mobile_path = web_dir / "mobile.html"
 app.mount("/static", StaticFiles(directory=web_dir, html=False), name="static")
 
 
+def _render_login_html(active_mode: str, error_text: str = "") -> str:
+    html = _login_path.read_text(encoding="utf-8")
+    error_html = f'<p class="error">{error_text}</p>' if error_text else ""
+    html = html.replace("__ERROR_HTML__", error_html)
+    html = html.replace("__ACTIVE_MODE__", active_mode)
+    html = html.replace("__STUDIO_ENABLED__", "1" if STUDIO_ENABLED else "0")
+    return html
+
+
 @app.get("/login", response_class=HTMLResponse)
 def login_page(request: Request, error: str = "", mode: str = "studio"):
     """登录页（双入口：密钥登录全部权限 / 只读查看入口）。"""
@@ -322,13 +417,13 @@ def login_page(request: Request, error: str = "", mode: str = "studio"):
     if not _login_path.exists():
         return HTMLResponse("<h1>Login</h1><p>login.html not found</p>", status_code=500)
     active_mode = "viewer" if (mode == "viewer" or not STUDIO_ENABLED) else "studio"
-    html = _login_path.read_text(encoding="utf-8")
-    error_text = "密钥错误，请重试" if active_mode == "studio" else "查看密码错误，请重试"
-    error_html = f'<p class="error">{error_text}</p>' if error else ""
-    html = html.replace("__ERROR_HTML__", error_html)
-    html = html.replace("__ACTIVE_MODE__", active_mode)
-    html = html.replace("__STUDIO_ENABLED__", "1" if STUDIO_ENABLED else "0")
-    return HTMLResponse(html)
+    if error == "rate":
+        error_text = "尝试次数过多，请稍后再试"
+    elif error:
+        error_text = "密钥错误，请重试" if active_mode == "studio" else "查看密码错误，请重试"
+    else:
+        error_text = ""
+    return HTMLResponse(_render_login_html(active_mode, error_text))
 
 
 @app.post("/login")
@@ -337,11 +432,29 @@ def login_submit(request: Request, password: str = Form(default=""), mode: str =
     if not VIEWER_PASSWORD:
         return RedirectResponse(url="/", status_code=302)
     normalized_mode = "viewer" if (mode == "viewer" or not STUDIO_ENABLED) else "studio"
+    ip = _client_ip(request)
+    retry_after = _login_retry_after(ip)
+    if retry_after > 0:
+        if _login_path.exists():
+            return HTMLResponse(
+                _render_login_html(normalized_mode, f"尝试次数过多，请 {retry_after} 秒后再试"),
+                status_code=429,
+                headers={"Retry-After": str(retry_after)},
+            )
+        raise HTTPException(status_code=429, detail="尝试次数过多，请稍后再试")
     role = verify_login_credential(normalized_mode, password)
     if role:
+        _clear_login_failures(ip)
         request.session["logged_in"] = True
         request.session["role"] = role
         return RedirectResponse(url="/", status_code=302)
+    lock_seconds = _record_login_failure(ip)
+    if lock_seconds > 0 and _login_path.exists():
+        return HTMLResponse(
+            _render_login_html(normalized_mode, f"尝试次数过多，请 {lock_seconds} 秒后再试"),
+            status_code=429,
+            headers={"Retry-After": str(lock_seconds)},
+        )
     return RedirectResponse(url=f"/login?error=1&mode={normalized_mode}", status_code=302)
 
 
