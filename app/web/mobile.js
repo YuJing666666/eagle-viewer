@@ -897,6 +897,17 @@
       }).catch(() => {
         if (S.preview.open && token === S.preview.token) pvImg.src = thumbUrl;
       });
+      if (ext !== 'svg' && ext !== 'gif') {
+        const fastPreview = new Image();
+        fastPreview.decoding = 'async';
+        fastPreview.onload = () => {
+          if (S.preview.open && token === S.preview.token && S.preview.list[S.preview.index] === it && !pvOriginal.disabled) {
+            pvImg.src = fastPreview.src;
+            previewStatus();
+          }
+        };
+        fastPreview.src = '/api/items/' + it.id + '/preview?w=1200';
+      }
     } else if (video) {
       const player = document.createElement('video');
       player.className = 'pv-media pv-video';

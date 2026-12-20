@@ -184,7 +184,7 @@ html #contentBody .card:is(.selected, .keyboard-focus) .card-thumb::after, html 
   opacity: 1 !important;
   background: none !important;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 2px #0a84ff !important;
+  box-shadow: inset 0 0 0 2px var(--ev-ring) !important;
 }
 html #contentBody .card:is(.selected, .keyboard-focus)::before { content: none; }
 html #contentBody .card.selected .card-thumb { background-image: none !important; }

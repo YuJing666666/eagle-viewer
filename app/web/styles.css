@@ -946,21 +946,21 @@ to {opacity:1;transform:scale(1)}
 .active-filter-chip, .active-filter-clear {
       height:26px;
       min-width:0;
-      padding:0 7px;
+      padding:0 8px;
       display:inline-flex;
       align-items:center;
       gap:5px;
-      border:1px solid color-mix(in srgb,var(--accent-text) 24%,transparent);
-      border-radius:999px;
-      background:color-mix(in srgb,var(--accent-text) 10%,transparent);
-      color:var(--accent-text);
+      border:1px solid var(--border);
+      border-radius:6px;
+      background:var(--fill);
+      color:var(--text);
       font:inherit;
       font-size:11px;
       cursor:pointer;
     }
 .active-filter-chip:hover, .active-filter-clear:hover {
-      border-color:color-mix(in srgb,var(--accent-text) 38%,transparent);
-      background:color-mix(in srgb,var(--accent-text) 16%,transparent);
+      border-color:var(--border);
+      background:var(--fill-hover);
       color:var(--text);
     }
 .active-filter-chip span {

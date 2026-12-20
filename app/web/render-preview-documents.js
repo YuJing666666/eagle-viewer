@@ -156,6 +156,7 @@ function addImagePreviewTools(overlay, img, stage) {
     scale=next;
     fit=false;
     draw();
+    if (scale > 1.25 && typeof img._upgradeToOriginal === 'function') img._upgradeToOriginal();
   }
   function action(key) {
     if (key==='zoom-in') zoom(scale*1.25);
@@ -165,6 +166,7 @@ function addImagePreviewTools(overlay, img, stage) {
       scale=1;
       x=y=0;
       draw();
+      if (key==='actual' && typeof img._upgradeToOriginal === 'function') img._upgradeToOriginal();
     }
   }
   toolbar.onclick=e=>action(e.target.dataset.previewTool);
@@ -230,6 +232,31 @@ function addImagePreviewTools(overlay, img, stage) {
   });
 }
 
+var _previewPrefetched = new Set();
+function getFastPreviewUrl(item) {
+  if (!item || !item.id) return '';
+  var ext = String(item.ext || '').toLowerCase();
+  if (ext === 'svg' || ext === 'gif') return API + '/api/items/' + encodeURIComponent(item.id) + '/file';
+  var w = window.innerWidth <= 768 ? 1200 : ((window.devicePixelRatio || 1) > 1.5 ? 2400 : 1600);
+  return API + '/api/items/' + encodeURIComponent(item.id) + '/preview?w=' + w;
+}
+function prefetchAdjacentPreviews(item) {
+  if (typeof getPreviewableItems !== 'function' || typeof getPreviewIndex !== 'function') return;
+  var items = getPreviewableItems();
+  var idx = getPreviewIndex(item, items);
+  if (idx < 0) return;
+  [items[idx + 1], items[idx - 1]].forEach(function(sibling) {
+    if (!sibling || !isImageExt(sibling.ext)) return;
+    var url = getFastPreviewUrl(sibling);
+    if (!url || _previewPrefetched.has(url)) return;
+    if (_previewPrefetched.size > 80) _previewPrefetched.clear();
+    _previewPrefetched.add(url);
+    var warm = new Image();
+    warm.decoding = 'async';
+    warm.src = url;
+  });
+}
+
 async function previewItem(item, fileUrl) {
   window.galleryTools?.remember(item.id);
   rememberFocusedItem(item);
@@ -272,27 +299,72 @@ async function previewItem(item, fileUrl) {
     addPreviewInfoHud(overlay, item);
     addPreviewNavigation(overlay, item);
     addPreviewMobileActions(overlay, item);
-    setPreviewStatus(overlay, '图片加载中…');
     el = document.createElement('img');
     var thumbnailUrl = API + '/api/items/' + encodeURIComponent(item.id || '') + '/thumbnail';
+    var fastPreviewUrl = getFastPreviewUrl(item) || fileUrl;
     var usingThumbnailFallback = false;
+    var originalRequested = false;
     var imageScroll = document.createElement('div');
     imageScroll.className = 'preview-image-scroll';
-    el.dataset.previewSource = 'original';
-    el.src = fileUrl;
-    el.onload = function() {
-      clearPreviewStatus(overlay);
+    var isDirectOriginal = fastPreviewUrl === fileUrl;
+
+    el._upgradeToOriginal = function() {
+      if (originalRequested || el.dataset.previewSource === 'original') return;
+      originalRequested = true;
+      var fullImg = new Image();
+      fullImg.onload = function() {
+        if (!document.body.contains(overlay) || overlay.dataset.previewItemId !== (item.id || '')) return;
+        el.dataset.previewSource = 'original';
+        el.src = fileUrl;
+      };
+      fullImg.src = fileUrl;
     };
-    el.onerror = function() {
-      if (!usingThumbnailFallback && item.id) {
-        usingThumbnailFallback = true;
-        el.dataset.previewSource = 'thumbnail';
-        setPreviewStatus(overlay, '原图不可用，正在打开缩略图…');
-        el.src = thumbnailUrl;
-        return;
-      }
-      setPreviewStatus(overlay, '图片预览不可用；请重连远程 Vault 后重试');
-    };
+
+    if (isDirectOriginal) {
+      setPreviewStatus(overlay, '图片加载中…');
+      el.dataset.previewSource = 'original';
+      el.src = fileUrl;
+      el.onload = function() {
+        clearPreviewStatus(overlay);
+        prefetchAdjacentPreviews(item);
+      };
+      el.onerror = function() {
+        if (!usingThumbnailFallback && item.id) {
+          usingThumbnailFallback = true;
+          el.dataset.previewSource = 'thumbnail';
+          setPreviewStatus(overlay, '原图不可用，正在打开缩略图…');
+          el.src = thumbnailUrl;
+          return;
+        }
+        setPreviewStatus(overlay, '图片预览不可用；请重连远程 Vault 后重试');
+      };
+    } else {
+      // Show already-cached thumbnail immediately (0ms first frame), then upgrade seamlessly to screen-sized WebP.
+      el.dataset.previewSource = 'thumbnail';
+      el.src = thumbnailUrl;
+      el.onerror = function() {
+        if (el.dataset.previewSource === 'thumbnail' && !usingThumbnailFallback) {
+          usingThumbnailFallback = true;
+          setPreviewStatus(overlay, '图片加载中…');
+        }
+      };
+      var hdImg = new Image();
+      hdImg.decoding = 'async';
+      hdImg.onload = function() {
+        if (!document.body.contains(overlay) || overlay.dataset.previewItemId !== (item.id || '')) return;
+        if (el.dataset.previewSource !== 'original') {
+          el.dataset.previewSource = 'preview';
+          el.src = fastPreviewUrl;
+        }
+        clearPreviewStatus(overlay);
+        prefetchAdjacentPreviews(item);
+      };
+      hdImg.onerror = function() {
+        if (!document.body.contains(overlay) || overlay.dataset.previewItemId !== (item.id || '')) return;
+        el._upgradeToOriginal();
+      };
+      hdImg.src = fastPreviewUrl;
+    }
     addImagePreviewTools(overlay, el, imageScroll);
   } else if (isPdf) {
     overlay = createPreviewOverlay();

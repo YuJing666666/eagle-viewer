@@ -136,3 +136,58 @@ def test_named_item_file_route_serves_original_image(sample_library):
     res_other = client.get("/api/items/item-one/file/anything.png")
     assert res_other.status_code == 200
     assert res_other.content == base.content
+
+
+def test_fast_webp_preview_compresses_large_png_and_protects_svg_and_locked(tmp_path, monkeypatch, sample_library):
+    from fastapi.testclient import TestClient
+    from PIL import Image
+    from app.main import app
+
+    client = TestClient(app)
+
+    # SVG passes through with sandbox CSP; locked item returns 404
+    svg_res = client.get("/api/items/item-svg/preview?w=1200")
+    assert svg_res.status_code == 200
+    assert svg_res.headers["x-preview-mode"] == "original"
+    assert "sandbox" in svg_res.headers["content-security-policy"]
+    assert client.get("/api/items/item-locked/preview").status_code == 404
+
+    # Large noisy PNG (>280KB, 2400x1600) is transcoded to smaller WebP at bucket 1200 and cached
+    big_png = tmp_path / "big.png"
+    import os
+    raw_img = Image.frombytes("RGB", (2400, 1600), os.urandom(2400 * 1600 * 3))
+    raw_img.save(big_png, format="PNG")
+    orig_size = big_png.stat().st_size
+    assert orig_size > 300_000
+
+    stub = type(
+        "BigStub",
+        (),
+        {
+            "id": "stub-big-png",
+            "name": "big",
+            "ext": "png",
+            "width": 2400,
+            "height": 1600,
+            "main_file_path": str(big_png),
+            "thumbnail_path": "",
+        },
+    )()
+    monkeypatch.setattr(items_api, "_PREVIEW_CACHE_DIR", tmp_path / "pvcache")
+    monkeypatch.setattr(items_api, "get_item", lambda item_id: stub if item_id == "stub-big-png" else None)
+
+    res1 = client.get("/api/items/stub-big-png/preview?w=1200")
+    assert res1.status_code == 200
+    assert res1.headers["content-type"] == "image/webp"
+    assert res1.headers["x-preview-mode"] == "webp"
+    assert len(res1.content) < orig_size * 0.5
+    # Verify decoded dimensions fit within 1200x1200
+    import io
+    with Image.open(io.BytesIO(res1.content)) as out_img:
+        assert max(out_img.size) == 1200
+
+    # Second hit serves from disk cache identically
+    res2 = client.get("/api/items/stub-big-png/preview?w=1200")
+    assert res2.status_code == 200
+    assert res2.content == res1.content
+

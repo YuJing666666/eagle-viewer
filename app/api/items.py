@@ -2,13 +2,17 @@ import base64
 import hashlib
 import hmac
 import mimetypes
+import os
 import re
+import tempfile
+import threading
 import time
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
+from PIL import Image, ImageOps
 
 from app.config import VIEWER_PASSWORD, VIEWER_SECRET_KEY
 from app.vault import get_item, item_to_dict
@@ -172,6 +176,117 @@ def api_item_thumbnail(item_id: str):
         content=_PLACEHOLDER_PNG,
         media_type="image/png",
         headers=_THUMBNAIL_CACHE_HEADERS,
+    )
+
+
+_PREVIEW_TRANSCODE_EXTS = {"png", "jpg", "jpeg", "jfif", "webp", "bmp", "tif", "tiff"}
+_PREVIEW_PASSTHROUGH_BYTES = 280 * 1024
+_PREVIEW_MAX_PIXELS = 64_000_000
+_PREVIEW_CACHE_DIR = Path(tempfile.gettempdir()) / "eagle-preview-cache"
+_PREVIEW_CACHE_MAX_FILES = 600
+_PREVIEW_CACHE_LOCK = threading.Lock()
+
+
+def _preview_bucket(w: int) -> int:
+    if w <= 1200:
+        return 1200
+    if w <= 1600:
+        return 1600
+    return 2400
+
+
+def _prune_preview_cache() -> None:
+    try:
+        entries = [p for p in _PREVIEW_CACHE_DIR.iterdir() if p.is_file() and p.suffix == ".webp"]
+    except OSError:
+        return
+    if len(entries) <= _PREVIEW_CACHE_MAX_FILES:
+        return
+    entries.sort(key=lambda p: p.stat().st_mtime)
+    for stale in entries[: len(entries) - (_PREVIEW_CACHE_MAX_FILES - 150)]:
+        try:
+            stale.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def _build_webp_preview(src: Path, dest: Path, max_side: int) -> bool:
+    """Transcode a raster image to a screen-sized WebP preview; returns False to fall back to original."""
+    try:
+        with Image.open(src) as img:
+            if getattr(img, "is_animated", False) and getattr(img, "n_frames", 1) > 1:
+                return False
+            if img.width * img.height > _PREVIEW_MAX_PIXELS:
+                return False
+            img = ImageOps.exif_transpose(img)
+            img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+            has_alpha = "A" in img.getbands() or (img.mode == "P" and "transparency" in img.info)
+            out_img = img.convert("RGBA" if has_alpha else "RGB")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp_name = tempfile.mkstemp(prefix=".pv-", suffix=".webp", dir=dest.parent)
+            os.close(fd)
+            tmp_path = Path(tmp_name)
+            try:
+                out_img.save(tmp_path, format="WEBP", quality=86, method=4)
+                os.replace(tmp_path, dest)
+            except Exception:
+                tmp_path.unlink(missing_ok=True)
+                raise
+            return True
+    except (OSError, Image.DecompressionBombError, ValueError):
+        return False
+
+
+@router.get("/items/{item_id}/preview")
+def api_item_preview(item_id: str, w: int = 1600):
+    """Serve a fast, cached screen-sized WebP preview for large raster images (read-only)."""
+    item = get_item(item_id)
+    if not item or not _is_image_item(item):
+        raise HTTPException(status_code=404, detail="Item not found")
+    path = Path(item.main_file_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="File not found")
+
+    bucket = _preview_bucket(w)
+    ext = (item.ext or path.suffix.lstrip(".")).lower()
+    stat = path.stat()
+    media_type = _guess_media_type(path)
+    base_headers = {"Cache-Control": "private, max-age=86400"}
+
+    # Pass through non-transcodable formats (SVG/GIF/AVIF/HEIC) or already-compact images directly.
+    if ext not in _PREVIEW_TRANSCODE_EXTS or (
+        stat.st_size <= _PREVIEW_PASSTHROUGH_BYTES
+        and (item.width or 0) <= bucket
+        and (item.height or 0) <= bucket
+    ):
+        headers = {**base_headers, "X-Preview-Mode": "original"}
+        if media_type == "image/svg+xml":
+            headers["Content-Security-Policy"] = (
+                "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox"
+            )
+        return FileResponse(path, media_type=media_type, headers=headers)
+
+    safe_id = re.sub(r"[^a-zA-Z0-9_-]", "_", item.id)
+    cache_path = _PREVIEW_CACHE_DIR / f"{safe_id}_{stat.st_mtime_ns}_{stat.st_size}_{bucket}.webp"
+    if not cache_path.exists():
+        with _PREVIEW_CACHE_LOCK:
+            if not cache_path.exists():
+                ok = _build_webp_preview(path, cache_path, bucket)
+                if not ok:
+                    return FileResponse(path, media_type=media_type, headers={**base_headers, "X-Preview-Mode": "original"})
+                _prune_preview_cache()
+
+    # If the transcoded WebP somehow ended up larger than the original, serve original.
+    try:
+        if cache_path.stat().st_size >= stat.st_size:
+            return FileResponse(path, media_type=media_type, headers={**base_headers, "X-Preview-Mode": "original"})
+    except OSError:
+        return FileResponse(path, media_type=media_type, headers={**base_headers, "X-Preview-Mode": "original"})
+
+    return FileResponse(
+        cache_path,
+        media_type="image/webp",
+        headers={**base_headers, "X-Preview-Mode": "webp"},
     )
 
 
