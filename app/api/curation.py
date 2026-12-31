@@ -22,12 +22,15 @@ def digest(rows):
     return hashlib.sha256(writer.encoded(rows)).hexdigest()
 
 
-def run(root, backup, data):
+def run(root, backup, data, ctx=None):
     p = Edit.model_validate(data)
     check = writer.check
-    with writer.locked(root, backup), parser._load_lock:
-        check(root == parser._get_active_vault_root().resolve(), "图库已切换")
-        check(not parser.get_library_status()["changed"], "图库已变化，请重新加载")
+    _ll = ctx.load_lock if ctx is not None else parser._load_lock
+    with writer.locked(root, backup, ctx=ctx), _ll:
+        if ctx is None:
+            check(root == parser._get_active_vault_root().resolve(), "图库已切换")
+        _status = ctx.library_status() if ctx is not None else parser.get_library_status()
+        check(not _status["changed"], "图库已变化，请重新加载")
         meta = writer.load(writer.verify_path(root, "metadata.json"))
         check(str(meta.get("applicationVersion", "")).startswith("4."), "仅支持 Eagle 4")
         available = {f["id"] for f in writer.folders(meta["folders"])}
@@ -44,7 +47,7 @@ def run(root, backup, data):
                 p.source.strip() and p.target.strip() == p.target and p.target and p.source != p.target,
                 "请选择不同标签",
             )
-            ids = [v.id for v in parser.get_all_items() if p.source in (v.tags or [])]
+            ids = [v.id for v in (ctx.all_items() if ctx is not None else parser.get_all_items()) if p.source in (v.tags or [])]
             field = "tags"
         else:
             ids = list(dict.fromkeys(p.ids))
@@ -54,7 +57,7 @@ def run(root, backup, data):
         now = int(time.time() * 1000)
         times = writer.load(writer.verify_path(root, "mtime.json"), {})
         for key in ids:
-            item = parser.get_item(key)
+            item = parser.get_item(key) if ctx is None else ctx.get_item(key)
             check(item is not None, "素材不可用")
             rel = f"images/{key}.info/metadata.json"
             record = writer.load(writer.verify_path(root, rel))
@@ -89,7 +92,7 @@ def run(root, backup, data):
                 return dict(rows=rows, revision=revision)
             check(revision == p.revision, "预览已过期，请重新确认")
         changes["mtime.json"] = times
-        writer.commit(root, backup, changes)
+        writer.commit(root, backup, changes, ctx=ctx)
         token = writer.uid() if p.op != "undo" else ""
         writer.atomic(undo, writer.encoded(dict(token=token, rows=reverse, field=field)))
         return dict(count=len(rows), token=token)

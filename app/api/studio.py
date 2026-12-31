@@ -6,7 +6,7 @@ import os
 import re
 import socket
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import httpx
@@ -21,12 +21,27 @@ from app.api.items import create_drag_token, DRAG_TOKEN_TTL
 router = APIRouter()
 ROOT = Path(VAULT_ROOT).resolve()
 BACKUP = Path(os.environ.get("EAGLE_JOURNAL", "/journal"))
+# VAULT_ROOTS / VAULTS_DIR allow multi-vault browsing; write is separately gated
+# by EAGLE_WRITE so we no longer exclude multi-vault configs from write support.
 ENABLED = (
-    os.getenv("EAGLE_WRITE") == "1" and bool(VIEWER_PASSWORD and VIEWER_SECRET_KEY) and not (VAULT_ROOTS or VAULTS_DIR)
+    os.getenv("EAGLE_WRITE") == "1" and bool(VIEWER_PASSWORD and VIEWER_SECRET_KEY)
 )
 
-
+# Primary inbox — always bound to the primary vault root/backup.
 inbox = transfer.Inbox(ROOT, BACKUP)
+
+# Extra-library inboxes created on demand, keyed by library id.
+_extra_inboxes: dict[str, transfer.Inbox] = {}
+
+
+def _get_inbox(vctx: "dict[str, Any] | None") -> transfer.Inbox:
+    """Return the Inbox for the active library (primary or extra)."""
+    if vctx is None:
+        return inbox
+    lib_id = vctx["lib_id"]
+    if lib_id not in _extra_inboxes:
+        _extra_inboxes[lib_id] = transfer.Inbox(vctx["root"], vctx["backup"], ctx=vctx["ctx"])
+    return _extra_inboxes[lib_id]
 
 
 class Input(BaseModel):
@@ -76,6 +91,11 @@ TOOLS = {
     ),
 }
 
+# Actions that must stay pinned to the primary vault (never routed through extra-lib ctx).
+_PRIMARY_ONLY_ACTIONS = frozenset({
+    "semantic_search", "semantic_status", "visual_status", "visual_search", "autotag",
+})
+
 
 def fetch_image(url):
     u = urlsplit(url)
@@ -101,13 +121,16 @@ def fetch_image(url):
             return bytes(buf)
 
 
-def image_content(item_id, mode):
+def image_content(item_id, mode, ctx=None):
     writer.check(re.fullmatch(r"[a-zA-Z0-9_-]+", item_id), "无效素材编号")
-    with writer.LOCK, parser._load_lock:
-        item = parser.get_item(item_id)
+    _lock = ctx.lock if ctx is not None else writer.LOCK
+    _load_lock = ctx.load_lock if ctx is not None else parser._load_lock
+    _root = ctx.root if ctx is not None else ROOT
+    with _lock, _load_lock:
+        item = ctx.get_item(item_id) if ctx is not None else parser.get_item(item_id)
         writer.check(item and item.ext.lower() in ("jpg", "jpeg", "png", "gif", "webp"), "找不到可见的图片素材")
         path = Path(item.main_file_path).resolve(strict=True)
-        writer.check(path.is_relative_to(ROOT) and path.is_file(), "无法读取图片")
+        writer.check(path.is_relative_to(_root) and path.is_file(), "无法读取图片")
         size = path.stat().st_size
         if mode == "url" or (mode == "original" and size > 4 * 1024**2):
             token = create_drag_token(item_id)
@@ -117,7 +140,7 @@ def image_content(item_id, mode):
             return [{"type": "text", "text": json.dumps(info)}]
         if mode == "thumbnail" and item.thumbnail_path:
             thumb = Path(item.thumbnail_path).resolve()
-            if thumb.is_relative_to(ROOT) and thumb.is_file():
+            if thumb.is_relative_to(_root) and thumb.is_file():
                 path = thumb
         limit = writer.MAX_BYTES if mode == "thumbnail" else 4 * 1024**2
         with path.open("rb") as src:
@@ -134,7 +157,13 @@ def image_content(item_id, mode):
     return [{"type": "image", "mimeType": mime, "data": encoded}]
 
 
-def dispatch(action, params):
+def dispatch(action, params, ctx=None):
+    """Execute a Studio action.
+
+    ``ctx`` is a registry._ExtraCtx when called from the web endpoint while an
+    extra library is active.  MCP always calls dispatch with ctx=None so that
+    all MCP writes stay pinned to the primary vault.
+    """
     writer.check(action in TOOLS and isinstance(params, dict), "无效操作")
     _, allowed, required = TOOLS[action]
     writer.check(set(params) <= set(allowed) and set(required) <= set(params), "请检查输入字段")
@@ -143,8 +172,15 @@ def dispatch(action, params):
     if action == "vision_models":
         return {"models": vision.models()}
     if action == "image":
-        return image_content(data["id"], data.get("mode", "thumbnail"))
-    writer.check(ROOT == parser._get_active_vault_root().resolve(), "图库已切换")
+        return image_content(data["id"], data.get("mode", "thumbnail"), ctx=ctx)
+    # Primary-only actions: semantic/visual search and autotag require the
+    # primary vault index and must never run against extra libraries.
+    if action in _PRIMARY_ONLY_ACTIONS:
+        writer.check(ctx is None, "语义/视觉功能仅限主图库")
+    # For MCP and primary-vault web: check library identity hasn't changed.
+    # For extra-library web sessions: skip the primary-vault identity check.
+    if ctx is None:
+        writer.check(ROOT == parser._get_active_vault_root().resolve(), "图库已切换")
     if action == "semantic_status":
         return semantic.run(ROOT, BACKUP, {"op": "status"})
     if action == "semantic_search":
@@ -160,6 +196,8 @@ def dispatch(action, params):
         return result
     if action == "autotag":
         return vision.autotag(ROOT, BACKUP, data)
+    _root = ctx.root if ctx is not None else ROOT
+    _backup = ctx.backup if ctx is not None else BACKUP
     raw = None
     if action == "add":
         image = data.pop("image", "")
@@ -168,7 +206,7 @@ def dispatch(action, params):
             tags = vision.suggest(raw, data.pop("model"))
             data["tags"] = list(dict.fromkeys(data.get("tags", []) + tags))
             writer.check(len(data["tags"]) <= 100, "标签总数超过 100")
-    return writer.execute(ROOT, BACKUP, action, data, raw)
+    return writer.execute(_root, _backup, action, data, raw, ctx=ctx)
 
 
 async def body(req):
@@ -210,31 +248,44 @@ async def studio(action: str, req: Request):
         raise HTTPException(403)
     if not _valid_origin(req):
         raise HTTPException(403)
-    # A session that switched to a read-only extra library must not run any
-    # studio action against the primary vault from that view; users switch back
-    # to the primary library to use write tools.
-    from app.vault import registry
-    _active_session_lib = req.session.get("active_lib_id", "")
-    if _active_session_lib and registry.is_extra_library(_active_session_lib):
-        raise HTTPException(403, "当前为只读图库，请切换回主图库后再操作")
+
+    # Resolve the active library context for this session.
+    from app.api.context import vault_ctx as _vault_ctx_fn
+    _vctx = _vault_ctx_fn(req)
+    _ctx = _vctx["ctx"] if _vctx is not None else None
+
+    # Reject attempts to mutate a read-only extra library.
+    if _vctx is not None and _vctx["readonly"]:
+        raise HTTPException(403, "当前图库为只读，请切换回可写图库后再操作")
+
+    # These actions only operate on the primary vault and must not run while
+    # an extra library is active in the session.
+    _primary_web_only = {"semantic", "visual", "discover", "review"}
+    if action in _primary_web_only and _vctx is not None:
+        raise HTTPException(403, "该功能仅限主图库")
+
+    _vroot = _vctx["root"] if _vctx is not None else ROOT
+    _vbackup = _vctx["backup"] if _vctx is not None else BACKUP
+
     try:
         if action == "inbox":
-            return await run_in_threadpool(inbox.control, await body(req))
+            _inbox = _get_inbox(_vctx)
+            return await run_in_threadpool(_inbox.control, await body(req))
         if action == "export":
-            return await run_in_threadpool(transfer.export, ROOT, await body(req))
+            return await run_in_threadpool(transfer.export, _vroot, await body(req), _ctx)
         if action == "semantic":
             return await run_in_threadpool(semantic.run, ROOT, BACKUP, await body(req))
         if action == "visual":
             return await run_in_threadpool(visual.run, ROOT, BACKUP, await body(req))
         if action == "curate":
-            return await run_in_threadpool(curation.run, ROOT, BACKUP, await body(req))
+            return await run_in_threadpool(curation.run, _vroot, _vbackup, await body(req), _ctx)
         if action == "discover":
             return await run_in_threadpool(discovery.run, ROOT, BACKUP, await body(req))
         if action == "organize":
-            return await run_in_threadpool(organize.run, ROOT, BACKUP, await body(req))
+            return await run_in_threadpool(organize.run, _vroot, _vbackup, await body(req), _ctx)
         if action == "review":
             return await run_in_threadpool(review.batch, ROOT, BACKUP, await body(req))
-        return await run_in_threadpool(dispatch, action, await body(req))
+        return await run_in_threadpool(dispatch, action, await body(req), _ctx)
     except (ValueError, OSError, httpx.HTTPError) as e:
         raise HTTPException(400, str(e) if type(e) is ValueError else "输入或写入失败，请检查图片和图库") from e
 
@@ -296,8 +347,9 @@ async def mcp(req: Request):
         }
     elif method == "tools/call":
         try:
+            # MCP always uses ctx=None: writes are strictly pinned to primary vault.
             output = await run_in_threadpool(
-                dispatch, params.get("name", "").removeprefix("eagle_"), params.get("arguments", {})
+                dispatch, params.get("name", "").removeprefix("eagle_"), params.get("arguments", {}), None
             )
             result = {"content": [{"type": "text", "text": json.dumps(output, ensure_ascii=False)}]}
         except (ValueError, OSError, httpx.HTTPError) as e:
@@ -330,7 +382,12 @@ def collector(req: Request):
 def bin_thumbnail(key: str, req: Request):
     if not ENABLED or not req.session.get("logged_in") or req.session.get("role") != "studio":
         raise HTTPException(403)
+    from app.api.context import vault_ctx as _vault_ctx_fn
+    _vctx = _vault_ctx_fn(req)
+    _ctx = _vctx["ctx"] if _vctx is not None else None
+    _vroot = _vctx["root"] if _vctx is not None else ROOT
     try:
-        return Response(organize.bin_preview(ROOT, key), media_type="image/png", headers={"Cache-Control": "no-store"})
+        return Response(organize.bin_preview(_vroot, key, ctx=_ctx), media_type="image/png",
+                        headers={"Cache-Control": "no-store"})
     except (OSError, ValueError) as exc:
         raise HTTPException(404) from exc

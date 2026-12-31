@@ -7,10 +7,12 @@ VAULTS_DIR = os.environ.get("EAGLE_VAULTS_DIR", "").strip()
 VAULT_ROOTS = os.environ.get("EAGLE_VAULT_ROOTS", "").strip()
 # Optional display name override for the default VAULT_ROOT (useful when mounted as /vault)
 LIBRARY_NAME = os.environ.get("EAGLE_LIBRARY_NAME", "").strip()
-# Optional semicolon-separated list of read-only extra Eagle library paths.
-# Each entry is  <absolute-path>  or  <absolute-path>:<DisplayName>.
-# These libraries appear in the UI switcher but can NEVER be written to and do
-# NOT affect the global _active_vault_root used by Studio / MCP.
+# Optional semicolon-separated list of extra Eagle library paths.
+# Each entry:  <absolute-path>  or  <absolute-path>:<DisplayName>
+#              optionally followed by :rw to allow Studio writes (default: read-only).
+# Example:  /ref-vault:参考库:rw
+# Extra libraries appear in the UI switcher.  Without :rw they are read-only.
+# MCP is always pinned to the primary library regardless of this setting.
 EAGLE_EXTRA_LIBRARIES = os.environ.get("EAGLE_EXTRA_LIBRARIES", "").strip()
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8000"))

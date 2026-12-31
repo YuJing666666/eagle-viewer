@@ -76,14 +76,34 @@ def rename_files(root, item, name, moves):
             moves.append([str(src.relative_to(root)), str(dest.relative_to(root))])
 
 
-def browse(p):
+def _get_item(ctx, item_id):
+    return ctx.get_item(item_id) if ctx is not None else parser.get_item(item_id)
+
+
+def _all_items(ctx):
+    return ctx.all_items() if ctx is not None else parser.get_all_items()
+
+
+def _deleted_items(ctx):
+    return ctx.get_deleted() if ctx is not None else parser.get_deleted_items()
+
+
+def _lib_status(ctx):
+    return ctx.library_status() if ctx is not None else parser.get_library_status()
+
+
+def _load_lock(ctx):
+    return ctx.load_lock if ctx is not None else parser._load_lock
+
+
+def browse(p, ctx=None):
     if p.op == "bin":
-        rows = [v for v in parser.get_deleted_items().values() if p.query.casefold() in v["name"].casefold()]
+        rows = [v for v in _deleted_items(ctx).values() if p.query.casefold() in v["name"].casefold()]
         rows.sort(key=lambda v: v["mtime"] or 0, reverse=True)
         return dict(total=len(rows), items=rows[p.offset : p.offset + 60])
     target = bytes.fromhex(p.color[1:])
     matches = []
-    for v in parser.get_all_items():
+    for v in _all_items(ctx):
         if not v.colors or p.query.casefold() not in v.name.casefold():
             continue
         distance = min(sum((a - b) ** 2 for a, b in zip(rgb, target)) for rgb in v.colors)
@@ -93,7 +113,7 @@ def browse(p):
     return dict(total=len(matches), items=[parser.item_to_dict(v) for _, v in matches[p.offset : p.offset + 60]])
 
 
-def change_tree(root, backup, meta, p):
+def change_tree(root, backup, meta, p, ctx=None):
     roots = meta["folders"]
     check = writer.check
     check(isinstance(roots, list) and not any("parent" in node for node in roots), "仅支持嵌套文件夹树")
@@ -132,10 +152,10 @@ def change_tree(root, backup, meta, p):
         times = writer.load(writer.verify_path(root, "mtime.json"), {})
         updated_items = 0
         candidate_ids: list[tuple[str, int]] = []
-        for item in parser.get_all_items():
+        for item in _all_items(ctx):
             if removed_ids.intersection(item.folders or ()):
                 candidate_ids.append((item.id, item.mtime))
-        for key, row in parser.get_deleted_items().items():
+        for key, row in _deleted_items(ctx).items():
             candidate_ids.append((key, int(row.get("mtime") or 0)))
         for item_id, item_mtime in candidate_ids:
             rel = f"images/{item_id}.info/metadata.json"
@@ -155,7 +175,7 @@ def change_tree(root, backup, meta, p):
             updated_items += 1
         if updated_items:
             changes["mtime.json"] = times
-        writer.commit(root, backup, changes)
+        writer.commit(root, backup, changes, ctx=ctx)
         return dict(
             id=parents[-1] if parents else "",
             deleted=p.folder,
@@ -182,40 +202,41 @@ def change_tree(root, backup, meta, p):
             dest.insert(dest.index(adjacent) + int(p.position == "after"), node)
     node["modificationTime"] = now
     meta["modificationTime"] = now
-    writer.commit(root, backup, {"metadata.json": meta})
+    writer.commit(root, backup, {"metadata.json": meta}, ctx=ctx)
     return dict(id=node["id"], name=node["name"])
 
 
-def run(root, backup, data):
+def run(root, backup, data, ctx=None):
     p = Request.model_validate(data)
     check = writer.check
-    with writer.locked(root, backup), parser._load_lock:
-        check(root == parser._get_active_vault_root().resolve(), "资源库已切换")
+    with writer.locked(root, backup, ctx=ctx), _load_lock(ctx):
+        if ctx is None:
+            check(root == parser._get_active_vault_root().resolve(), "资源库已切换")
         if p.op in ("purge", "emptyBin"):
-            return purge(root, backup, p)
+            return purge(root, backup, p, ctx=ctx)
         if p.op in ("bin", "color"):
-            return browse(p)
+            return browse(p, ctx=ctx)
         if p.op in ("move", "create", "renameFolder", "deleteFolder"):
-            check(not parser.get_library_status()["changed"], "外部图库已变化，请重新加载")
+            check(not _lib_status(ctx)["changed"], "外部图库已变化，请重新加载")
             meta = writer.load(writer.verify_path(root, "metadata.json"))
             check(str(meta.get("applicationVersion", "")).startswith("4."), "仅支持 Eagle 4")
-            return change_tree(root, backup, meta, p)
+            return change_tree(root, backup, meta, p, ctx=ctx)
         check(p.items and len({i.id for i in p.items}) == len(p.items), "请重新选择素材")
         if p.op == "details":
-            visible = [parser.get_item(i.id) for i in p.items]
+            visible = [_get_item(ctx, i.id) for i in p.items]
             check(all(visible), "素材已变化")
             return dict(items=[dict(**writer.summary(v), mtime=v.mtime) for v in visible])
-        check(not parser.get_library_status()["changed"], "外部图库已变化，请重新加载")
+        check(not _lib_status(ctx)["changed"], "外部图库已变化，请重新加载")
         meta = writer.load(writer.verify_path(root, "metadata.json"))
         check(str(meta.get("applicationVersion", "")).startswith("4."), "仅支持 Eagle 4")
         folders = {f["id"] for f in writer.folders(meta["folders"])}
-        deleted = parser.get_deleted_items()
+        deleted = _deleted_items(ctx)
         now = int(time.time() * 1000)
         changes, moves = {}, []
         updated = 0
         times = writer.load(writer.verify_path(root, "mtime.json"), {})
         for i in p.items:
-            item = parser.get_item(i.id)
+            item = _get_item(ctx, i.id)
             restoring = p.op == "restore"
             check(i.id in deleted if restoring else item is not None, "素材不可访问或已变化")
             rel = f"images/{i.id}.info/metadata.json"
@@ -265,16 +286,16 @@ def run(root, backup, data):
             tags = writer.load(writer.verify_path(root, "tags.json"), {})
             tags["historyTags"] = list(dict.fromkeys((tags.get("historyTags") or []) + p.add))
             changes["tags.json"] = tags
-        writer.commit(root, backup, changes, moves=moves)
+        writer.commit(root, backup, changes, moves=moves, ctx=ctx)
         return dict(count=updated)
 
 
-def bin_preview(root, key):
+def bin_preview(root, key, ctx=None):
     """Only render a small raster for an accessible, deleted item."""
     import io
     from PIL import Image, ImageOps
 
-    writer.check(re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", key) and key in parser.get_deleted_items(), "不可访问")
+    writer.check(re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", key) and key in _deleted_items(ctx), "不可访问")
     directory = writer.verify_path(root, f"images/{key}.info")
     record = writer.load(writer.verify_path(directory, "metadata.json"))
     writer.check(record.get("id") == key and record.get("isDeleted"), "素材状态已变化")
@@ -299,10 +320,10 @@ def bin_preview(root, key):
 _confirm = URLSafeTimedSerializer(secrets.token_bytes(32), salt="bin-confirm")
 
 
-def purge(root, backup, p):
-    deleted = parser.get_deleted_items()
+def purge(root, backup, p, ctx=None):
+    deleted = _deleted_items(ctx)
     check = writer.check
-    check(not parser.get_library_status()["changed"], "图库已变化，请刷新")
+    check(not _lib_status(ctx)["changed"], "图库已变化，请刷新")
     if p.op == "emptyBin":
         check(not p.items, "清空操作不能指定单项")
         targets = {key: row["mtime"] for key, row in deleted.items()}
@@ -335,7 +356,7 @@ def purge(root, backup, p):
     stage = Path(tempfile.mkdtemp(prefix=".purge-", dir=root))
     moves = [(f"images/{key}.info", f"{stage.name}/{key}.info") for key in targets]
     # Rollback restores the directories until the new library index is committed.
-    writer.commit(root, backup, {"mtime.json": times}, moves=moves, reload_all=True)
+    writer.commit(root, backup, {"mtime.json": times}, moves=moves, reload_all=True, ctx=ctx)
     try:
         shutil.rmtree(stage)
     except OSError as exc:

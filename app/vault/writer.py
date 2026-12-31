@@ -81,18 +81,31 @@ def restore(root, job):
 
 
 @contextmanager
-def locked(root, backup):
-    with LOCK:
+def locked(root, backup, ctx=None):
+    """Acquire the writer lock and replay any pending journal jobs.
+
+    Pass ``ctx`` (a registry._ExtraCtx) when writing to an extra library.
+    ``ctx=None`` defaults to the primary vault lock and index.
+    """
+    _lock = ctx.lock if ctx is not None else LOCK
+    with _lock:
         backup.mkdir(exist_ok=True, parents=True)
         with (backup / "writer.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             for marker in backup.glob("*/pending"):
                 restore(root, marker.parent)
-                parser.load_vault()
+                if ctx is not None:
+                    ctx.refresh(None)
+                else:
+                    parser.load_vault()
             yield
 
 
-def commit(root, backup, changes, new=None, moves=(), *, reload_all=False):
+def commit(root, backup, changes, new=None, moves=(), *, reload_all=False, ctx=None):
+    """Write changes atomically, update the in-memory index, and mark the job committed.
+
+    Pass ``ctx`` when committing to an extra library; omit for the primary vault.
+    """
     job = backup / str(time.time_ns())
     job.mkdir()
     plan = {"moves": moves, "existing": [], "absent": [], "new": new[0] if new else None}
@@ -124,15 +137,30 @@ def commit(root, backup, changes, new=None, moves=(), *, reload_all=False):
             Path(rel).parent.stem for rel in changes if rel.startswith("images/")
         ]
         if reload_all:
-            parser.load_vault()
+            if ctx is not None:
+                ctx.refresh(None)
+            else:
+                parser.load_vault()
         else:
-            parser.refresh_written_item(changed_id)
+            if ctx is not None:
+                # Pass a single id for incremental refresh; list falls back to full reload.
+                single = changed_id if isinstance(changed_id, str) else (
+                    changed_id[0] if len(changed_id) == 1 else None
+                )
+                ctx.refresh(single)
+            else:
+                parser.refresh_written_item(changed_id)
         if new:
-            check(parser.get_item(Path(new[0]).stem) is not None, "写入后无法读取，已回滚")
+            new_item_id = Path(new[0]).stem
+            readback = ctx.get_item(new_item_id) if ctx is not None else parser.get_item(new_item_id)
+            check(readback is not None, "写入后无法读取，已回滚")
         os.replace(job / "pending", job / "committed")
     except Exception:
         restore(root, job)
-        parser.load_vault()
+        if ctx is not None:
+            ctx.refresh(None)
+        else:
+            parser.load_vault()
         raise
 
 
@@ -170,10 +198,18 @@ def image_parts(raw):
         raise ValueError("无法解码图片") from e
 
 
-def execute(root, backup, action, data, raw=None):
-    with locked(root, backup), parser._load_lock:
-        if action not in ("get", "search") and parser.get_library_status()["changed"]:
-            raise ValueError("外部图库发生变化，请先重新加载")
+def execute(root, backup, action, data, raw=None, ctx=None):
+    """Execute a single Studio action against root/backup.
+
+    Pass ``ctx`` (a registry._ExtraCtx) when acting on an extra library.
+    ``ctx=None`` defaults to the primary vault.
+    """
+    _load_lock = ctx.load_lock if ctx is not None else parser._load_lock
+    with locked(root, backup, ctx=ctx), _load_lock:
+        if action not in ("get", "search"):
+            status = ctx.library_status() if ctx is not None else parser.get_library_status()
+            if status["changed"]:
+                raise ValueError("外部图库发生变化，请先重新加载")
         meta = load(verify_path(root, "metadata.json"))
         check(str(meta.get("applicationVersion", "")).startswith("4."), "仅支持 Eagle 4 测试库")
         tree = {f["id"]: f for f in folders(meta["folders"])}
@@ -182,7 +218,8 @@ def execute(root, backup, action, data, raw=None):
             q = data.get("query", "").casefold()
             result = []
             total = 0
-            for v in parser.get_all_items():
+            all_items = ctx.all_items() if ctx is not None else parser.get_all_items()
+            for v in all_items:
                 if q and q not in " ".join([v.name, v.annotation, *v.tags]).casefold():
                     continue
                 total += 1
@@ -205,14 +242,15 @@ def execute(root, backup, action, data, raw=None):
                 (tree[parent].setdefault("children", []) if parent else meta["folders"]).append(node)
             node.update(name=name, modificationTime=now)
             meta["modificationTime"] = now
-            commit(root, backup, {"metadata.json": meta})
+            commit(root, backup, {"metadata.json": meta}, ctx=ctx)
             return dict(id=node["id"], name=name)
         new = None
         changes = {}
         if action == "add":
             ext, (w, h), thumb, colors = image_parts(raw)
             digest = hashlib.sha256(raw).hexdigest()
-            for v in parser.get_all_items():
+            all_items = ctx.all_items() if ctx is not None else parser.get_all_items()
+            for v in all_items:
                 if not v.main_file_path or (v.size and v.size != len(raw)):
                     continue
                 path = Path(v.main_file_path)
@@ -244,7 +282,7 @@ def execute(root, backup, action, data, raw=None):
             )
         else:
             check(action in ("get", "edit") and re.fullmatch(r"[a-zA-Z0-9_-]+", item_id), "无效操作或编号")
-            v = parser.get_item(item_id)
+            v = ctx.get_item(item_id) if ctx is not None else parser.get_item(item_id)
             check(v is not None, "找不到可访问的素材")
             if action == "get":
                 return summary(v)
@@ -273,5 +311,6 @@ def execute(root, backup, action, data, raw=None):
         tags = load(verify_path(root, "tags.json"), {"starredTags": []})
         tags["historyTags"] = list(dict.fromkeys(tags.get("historyTags", []) + record["tags"]))
         changes.update({"mtime.json": times, "tags.json": tags})
-        commit(root, backup, changes, new)
-        return dict(duplicate=False, **summary(parser.get_item(item_id)))
+        commit(root, backup, changes, new, ctx=ctx)
+        result_item = ctx.get_item(item_id) if ctx is not None else parser.get_item(item_id)
+        return dict(duplicate=False, **summary(result_item))

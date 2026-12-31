@@ -18,7 +18,7 @@ from app.vault import parser, writer
 gate = threading.BoundedSemaphore(1)
 
 
-def export(root, data):
+def export(root, data, ctx=None):
     ids, fmt, edge = data.get("ids"), data.get("format"), data.get("edge", 0)
     writer.check(
         isinstance(ids, list) and 1 <= len(ids) <= 50 and all(isinstance(i, str) for i in ids), "请选择 1–50 项"
@@ -31,7 +31,7 @@ def export(root, data):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as archive:
             for n, key in enumerate(ids, 1):
-                item = parser.get_item(key)
+                item = ctx.get_item(key) if ctx is not None else parser.get_item(key)
                 writer.check(item is not None, "素材不可用")
                 path = Path(item.main_file_path).resolve()
                 writer.check(path.is_relative_to(root / "images") and path.is_file(), "文件不可用")
@@ -72,8 +72,8 @@ def export(root, data):
 
 
 class Inbox:
-    def __init__(self, root, journal):
-        self.root, self.journal = root, journal
+    def __init__(self, root, journal, ctx=None):
+        self.root, self.journal, self.ctx = root, journal, ctx
         self.folder = Path(os.environ.get("EAGLE_INBOX") or journal / "auto-import" / "Eagle-Inbox")
         self.flag = journal / "inbox.enabled"
         self.history = journal / "inbox-history.json"
@@ -130,7 +130,7 @@ class Inbox:
                     continue
                 if not self.flag.exists():
                     return
-                writer.execute(self.root, self.journal, "add", {"name": Path(name).stem}, raw)
+                writer.execute(self.root, self.journal, "add", {"name": Path(name).stem}, raw, ctx=self.ctx)
                 done[name] = sig
             except (OSError, ValueError, Image.DecompressionBombError):
                 failed += 1
