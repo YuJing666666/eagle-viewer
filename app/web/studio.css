@@ -1853,3 +1853,29 @@ html[data-theme=light] .ev-studio { color-scheme: light; }
   .ev-picker section button, .ev-picker[data-mode=tag] section button { height: 38px; }
   .ev-picker footer { font-size: 10px; padding: 0 6px; gap: 2px; }
 }
+
+/* ── Read-only library mode ──────────────────────────────────────────────── */
+/* When body.lib-readonly is set (session is viewing a read-only extra library),
+   hide write-only controls so the UI clearly signals no editing is possible. */
+body.lib-readonly .ev-add { display: none !important; }
+body.lib-readonly .ev-write-hint { display: none !important; }
+/* Batch bar: show only the readonly-only actions; hide the write action buttons
+   injected by desktopStudio (tag, folder). We use the data-lib-write attribute
+   set on those buttons in desktop.js to target them specifically. */
+body.lib-readonly #batchBar .batch-write-only { display: none !important; }
+
+/* Library switcher: style for the read-only badge */
+.lib-pop-ro {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text-secondary, var(--text));
+  vertical-align: middle;
+  margin-left: 4px;
+  opacity: .75;
+}

@@ -293,6 +293,9 @@ async def lifespan(_app: FastAPI):
             pass
     try:
         load_vault()
+        # Eagerly load extra read-only libraries so first-access latency is hidden
+        from app.vault import registry
+        registry.preload_all()
         if STUDIO_ENABLED and os.getenv("EAGLE_VISUAL_PRELOAD", "1") == "1":
             studio.visual.run(studio.ROOT, studio.BACKUP, {"op": "start"})
             if (studio.BACKUP / "semantic" / "clip.sock").is_socket():
@@ -360,20 +363,41 @@ class LibrarySwitchRequest(BaseModel):
 
 
 @app.get("/api/libraries")
-def api_libraries():
+def api_libraries(request: Request):
+    session_lib = _session_active_lib_id(request)
     return {
-        "libraries": discover_libraries(),
-        "active": get_active_library(),
+        "libraries": discover_libraries(session_lib),
+        "active": get_active_library(session_lib),
     }
 
 
 @app.post("/api/libraries/switch")
 def api_switch_library(request: Request, payload: LibrarySwitchRequest):
-    _require_privileged_admin_action(request)
+    # Switching to a read-only extra library must be allowed for viewer sessions
+    # too, so the guard below only applies when the global (primary) library
+    # would be reloaded; per-session extra libraries are pure reads and safe.
+    from app.vault import registry
+    if registry.is_extra_library(payload.id):
+        pass
+    else:
+        _require_privileged_admin_action(request)
     try:
-        return switch_library(payload.id)
+        result = switch_library(payload.id, _session_active_lib_id(request))
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    # Persist selection in this browser session only (never global state).
+    request.session["active_lib_id"] = payload.id
+    return result
+
+
+def _session_active_lib_id(request: Request) -> str | None:
+    """Return the per-session selected library id (extra read-only library) or None."""
+    try:
+        session = request.scope.get("session") or {}
+    except Exception:
+        session = {}
+    lib_id = session.get("active_lib_id", "")
+    return lib_id or None
 
 
 @app.post("/api/library/reload")
@@ -384,7 +408,28 @@ def reload_library(request: Request):
 
 
 @app.get("/api/library/status")
-def library_status(deep: bool = False):
+def library_status(request: Request, deep: bool = False):
+    session_lib = _session_active_lib_id(request)
+    if session_lib:
+        from app.vault import registry
+        snap = registry.get_extra_snapshot(session_lib)
+        if snap:
+            stats = snap["last_load_stats"]
+            return {
+                "ok": True,
+                "changed": False,
+                "mode": "deep" if deep else "shallow",
+                "revision": "",
+                "observedRevision": "",
+                "version": APP_VERSION,
+                "loadedAt": int(stats.get("loadedAt") or 0),
+                "stats": {
+                    "folders": int(stats.get("folders") or 0),
+                    "items": int(stats.get("items") or 0),
+                    "tags": int(stats.get("tags") or 0),
+                },
+                "readonly": True,
+            }
     return get_library_status(deep=deep)
 
 # Serve frontend at / (API routes under /api take precedence)

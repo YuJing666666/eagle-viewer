@@ -32,7 +32,6 @@ except Exception:  # pragma: no cover - 未安装包时从 pyproject.toml 读取
         APP_VERSION = "0.0.0"
 
 # In-memory cache (filled on first request or startup)
-_active_vault_root: Path | None = None
 _vault_snapshots: OrderedDict[str, dict[str, Any]] = OrderedDict()
 MAX_CACHED_LIBRARIES = 4
 _folder_tree: list[FolderNode] = []
@@ -135,8 +134,15 @@ def _candidate_library_paths() -> list[Path]:
     return candidates
 
 
-def _get_active_vault_root() -> Path:
-    if _active_vault_root is not None:
+# Primary (writable) vault root. Remains fixed for the lifetime of the process;
+# per-session library switching never mutates it (see app/vault/registry.py).
+# Tests may monkeypatch this attribute to point at a fixture library directory.
+_active_vault_root: Path | None = None
+
+
+def _get_primary_vault_root() -> Path:
+    """Return the primary (writable) vault root. Never changes after process start."""
+    if isinstance(_active_vault_root, Path):
         return _active_vault_root
     default_root = Path(VAULT_ROOT)
     if _is_eagle_library_dir(default_root):
@@ -147,101 +153,82 @@ def _get_active_vault_root() -> Path:
     return default_root
 
 
-def discover_libraries() -> list[dict[str, Any]]:
-    """Discover available Eagle libraries from VAULT_ROOTS, VAULTS_DIR, and VAULT_ROOT."""
-    active_root = _get_active_vault_root()
-    try:
-        active_resolved = str(active_root.resolve())
-    except OSError:
-        active_resolved = str(active_root)
-    libs: list[dict[str, Any]] = []
-    for p in _candidate_library_paths():
-        try:
-            resolved = str(p.resolve())
-        except OSError:
-            resolved = str(p)
-        libs.append({
-            "id": _library_id_for_path(p),
-            "name": _library_name_for_path(p),
-            "path": str(p),
-            "active": resolved == active_resolved,
-        })
-    if not libs:
-        libs.append({
-            "id": _library_id_for_path(active_root),
-            "name": _library_name_for_path(active_root),
-            "path": str(active_root),
-            "active": True,
-        })
+def _get_active_vault_root() -> Path:
+    """Alias for the primary vault root; kept for internal use in load/publish."""
+    return _get_primary_vault_root()
+
+
+def discover_libraries(active_lib_id: str | None = None) -> list[dict[str, Any]]:
+    """Discover available Eagle libraries.
+
+    Includes the primary vault (always first) plus any extra read-only libraries
+    declared via EAGLE_EXTRA_LIBRARIES.
+
+    ``active_lib_id`` is the per-session library id from the browser session;
+    when None the primary vault is considered active.
+    """
+    from app.vault import registry as _registry  # local import avoids circular
+
+    primary_root = _get_primary_vault_root()
+    primary_id = _library_id_for_path(primary_root)
+    primary_active = (not active_lib_id) or (active_lib_id == primary_id)
+    libs: list[dict[str, Any]] = [{
+        "id": primary_id,
+        "name": _library_name_for_path(primary_root),
+        "path": str(primary_root),
+        "active": primary_active,
+        "readonly": False,
+    }]
+
+    extras = _registry.discover_extra_libraries()
+    for extra in extras:
+        extra["active"] = (active_lib_id == extra["id"])
+        libs.append(extra)
+
     return libs
 
 
-def get_active_library() -> dict[str, Any]:
-    for lib in discover_libraries():
+def get_active_library(active_lib_id: str | None = None) -> dict[str, Any]:
+    for lib in discover_libraries(active_lib_id):
         if lib.get("active"):
             return lib
-    root = _get_active_vault_root()
+    root = _get_primary_vault_root()
     return {
         "id": _library_id_for_path(root),
         "name": _library_name_for_path(root),
         "path": str(root),
         "active": True,
+        "readonly": False,
     }
 
 
-def _restore_vault_snapshot(target_root: Path) -> bool:
-    """Restore cached in-memory index for target_root if unchanged on disk."""
-    global _folder_tree, _folder_by_id, _smart_folder_tree, _smart_folders_by_id, _items_by_smart_folder, _smart_folder_counts
-    global _deleted_items, _items_by_id, _items_by_folder, _items_by_tag, _tag_summary, _folder_counts, _folder_path_cache, _sort_cache, _locked_folder_ids, _last_load_stats, _loaded
-    try:
-        key = str(target_root.resolve())
-    except OSError:
-        key = str(target_root)
-    snap = _vault_snapshots.get(key)
-    if not snap:
-        return False
-    expected_rev = str(snap["last_load_stats"].get("sourceShallowRevision") or "")
-    if expected_rev and _source_revision(deep=False) != expected_rev:
-        return False
-    _vault_snapshots.move_to_end(key)
-    _folder_tree = snap["folder_tree"]
-    _folder_by_id = snap["folder_by_id"]
-    _smart_folder_tree = snap["smart_folder_tree"]
-    _smart_folders_by_id = snap["smart_folders_by_id"]
-    _items_by_smart_folder = snap["items_by_smart_folder"]
-    _smart_folder_counts = snap["smart_folder_counts"]
-    _items_by_id = snap["items_by_id"]
-    _deleted_items = snap["deleted"]
-    _items_by_folder = snap["items_by_folder"]
-    _items_by_tag = snap["items_by_tag"]
-    _tag_summary = snap["tag_summary"]
-    _folder_counts = snap["folder_counts"]
-    _folder_path_cache = snap["folder_path_cache"]
-    _sort_cache = snap["sort_cache"]
-    _locked_folder_ids = snap["locked_folder_ids"]
-    _last_load_stats = snap["last_load_stats"]
-    _loaded = True
-    logger.info("Vault switched instantaneously from cache (%s)", target_root)
-    return True
 
 
-def switch_library(library_id: str) -> dict[str, Any]:
-    """Switch the active Eagle library (reusing in-memory snapshot when unchanged)."""
-    global _active_vault_root
-    target = None
-    for lib in discover_libraries():
-        if lib["id"] == library_id:
-            target = lib
-            break
+
+def switch_library(library_id: str, active_lib_id: str | None = None) -> dict[str, Any]:
+    """Validate library_id and return switch metadata.
+
+    This function no longer mutates global state.  The caller (main.py) stores
+    the new library_id in the browser session so each request can read the
+    appropriate vault snapshot independently.
+
+    For extra (read-only) libraries the snapshot is loaded via registry.py.
+    For the primary library the existing global indexes in parser.py are used.
+    """
+    from app.vault import registry as _registry
+
+    all_libs = discover_libraries(active_lib_id)
+    target = next((lib for lib in all_libs if lib["id"] == library_id), None)
     if target is None:
         raise ValueError(f"Unknown library id: {library_id}")
-    with _load_lock:
-        _active_vault_root = Path(target["path"])
-        if not _restore_vault_snapshot(_active_vault_root):
-            load_vault()
+
+    # For extra libraries, trigger lazy load now so the first API call is fast
+    if target.get("readonly"):
+        _registry.get_extra_snapshot(library_id)
+
     return {
         "ok": True,
-        "library": get_active_library(),
+        "library": {**target, "active": True},
         "stats": get_cache_stats(),
         "status": get_library_status(deep=False),
     }
@@ -325,8 +312,8 @@ VALID_SORT_FIELDS = {"mtime", "btime", "name", "size", "ext"}
 VALID_SORT_DIR = {"asc", "desc"}
 
 
-def _load_library_metadata() -> dict[str, Any]:
-    path = _get_active_vault_root() / "metadata.json"
+def _load_library_metadata(root: Path | None = None) -> dict[str, Any]:
+    path = (root or _get_active_vault_root()) / "metadata.json"
     if not path.exists():
         return {"folders": []}
     with open(path, "r", encoding="utf-8") as f:
@@ -441,9 +428,10 @@ def _build_folder_tree(folders_data: list[dict], locked_folder_ids: set[str]) ->
     return roots
 
 
-def _find_main_file(info_dir: Path, meta: dict) -> tuple[str, str]:
+def _find_main_file(info_dir: Path, meta: dict, vault_root: Path | None = None) -> tuple[str, str]:
     """Return (main_file_path, thumbnail_path). Any file except metadata/thumbnail is valid as main."""
-    vault_root = _get_active_vault_root().resolve()
+    if vault_root is None:
+        vault_root = _get_active_vault_root().resolve()
     main_path = ""
     main_candidate_media = ""  # prefer image/video for "main" if multiple
     thumb_path = ""
@@ -511,8 +499,8 @@ def _nonnegative_float(value: Any) -> float:
         return 0.0
 
 
-def _load_items(locked_folder_ids: set[str], item_id: str | None = None, deleted=None) -> tuple[dict[str, ItemInfo], dict[str, list[ItemInfo]], dict[str, int]]:
-    active_root = _get_active_vault_root()
+def _load_items(locked_folder_ids: set[str], item_id: str | None = None, deleted=None, root: Path | None = None) -> tuple[dict[str, ItemInfo], dict[str, list[ItemInfo]], dict[str, int]]:
+    active_root = Path(root) if root is not None else _get_active_vault_root()
     images_dir = active_root / "images"
     vault_root = active_root.resolve()
     by_id: dict[str, ItemInfo] = {}
@@ -578,7 +566,7 @@ def _load_items(locked_folder_ids: set[str], item_id: str | None = None, deleted
             logger.debug("Skipping item %s: belongs to locked folder", subdir.name)
             continue
 
-        main_path, thumb_path = _find_main_file(subdir, meta)
+        main_path, thumb_path = _find_main_file(subdir, meta, vault_root)
         if not main_path:
             stats["skipped_missing_file"] += 1
             logger.warning("Skipping item %s: no main file found", subdir.name)

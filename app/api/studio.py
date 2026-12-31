@@ -1,12 +1,12 @@
-"""Private, opt-in editing API and stateless MCP streamable HTTP."""
-
 import base64
 import hmac
 import ipaddress
 import json
 import os
+import re
 import socket
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 import httpx
@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.config import VAULT_ROOT, VAULT_ROOTS, VAULTS_DIR, VIEWER_PASSWORD, VIEWER_SECRET_KEY, VIEWER_API_TOKEN
 from app.vault import writer, parser
 from app.api import transfer, vision, review, organize, discovery, curation, visual, semantic
+from app.api.items import create_drag_token, DRAG_TOKEN_TTL
 
 router = APIRouter()
 ROOT = Path(VAULT_ROOT).resolve()
@@ -41,6 +42,7 @@ class Input(BaseModel):
     star: int = Field(default=0, ge=0, le=5)
     image: str = ""
     model: str = Field(default="", max_length=256)
+    mode: Literal["thumbnail", "original", "url"] = "thumbnail"
     apply: bool = Field(default=False, strict=True)
 
 
@@ -68,6 +70,10 @@ TOOLS = {
         ["id"],
     ),
     "folder": ("创建文件夹。传 id 则重命名已有文件夹", ["name", "id", "parent"], ["name"]),
+    "image": (
+        "按可见素材 ID 取图。thumbnail 默认返回去元数据 JPEG 预览，original 返回原图（超过 4 MiB 自动返回链接），url 返回 60 秒有效的 Tailscale 原图链接。支持 JPG、PNG、GIF、WebP。",
+        ["id", "mode"], ["id"],
+    ),
 }
 
 
@@ -95,6 +101,39 @@ def fetch_image(url):
             return bytes(buf)
 
 
+def image_content(item_id, mode):
+    writer.check(re.fullmatch(r"[a-zA-Z0-9_-]+", item_id), "无效素材编号")
+    with writer.LOCK, parser._load_lock:
+        item = parser.get_item(item_id)
+        writer.check(item and item.ext.lower() in ("jpg", "jpeg", "png", "gif", "webp"), "找不到可见的图片素材")
+        path = Path(item.main_file_path).resolve(strict=True)
+        writer.check(path.is_relative_to(ROOT) and path.is_file(), "无法读取图片")
+        size = path.stat().st_size
+        if mode == "url" or (mode == "original" and size > 4 * 1024**2):
+            token = create_drag_token(item_id)
+            origin = os.getenv("EAGLE_PRIVATE_ORIGIN", "http://100.121.169.48:18126").rstrip("/")
+            info = {"id": item_id, "mode": "url", "bytes": size, "ttl_seconds": DRAG_TOKEN_TTL,
+                    "url": f"{origin}/api/items/{item_id}/file?drag={token}"}
+            return [{"type": "text", "text": json.dumps(info)}]
+        if mode == "thumbnail" and item.thumbnail_path:
+            thumb = Path(item.thumbnail_path).resolve()
+            if thumb.is_relative_to(ROOT) and thumb.is_file():
+                path = thumb
+        limit = writer.MAX_BYTES if mode == "thumbnail" else 4 * 1024**2
+        with path.open("rb") as src:
+            raw = src.read(limit + 1)
+        writer.check(len(raw) <= limit, "图片过大，请用 url 模式")
+        ext = item.ext.lower()
+    if mode == "thumbnail":
+        with vision.LIMIT:
+            encoded = vision.preview(raw).split(",", 1)[1]
+        mime = "image/jpeg"
+    else:
+        encoded = base64.b64encode(raw).decode("ascii")
+        mime = "image/" + ("jpeg" if ext == "jpg" else ext)
+    return [{"type": "image", "mimeType": mime, "data": encoded}]
+
+
 def dispatch(action, params):
     writer.check(action in TOOLS and isinstance(params, dict), "无效操作")
     _, allowed, required = TOOLS[action]
@@ -103,6 +142,8 @@ def dispatch(action, params):
     writer.check(all(len(t) <= 100 for t in data.get("tags", [])), "标签过长")
     if action == "vision_models":
         return {"models": vision.models()}
+    if action == "image":
+        return image_content(data["id"], data.get("mode", "thumbnail"))
     writer.check(ROOT == parser._get_active_vault_root().resolve(), "图库已切换")
     if action == "semantic_status":
         return semantic.run(ROOT, BACKUP, {"op": "status"})
@@ -169,6 +210,13 @@ async def studio(action: str, req: Request):
         raise HTTPException(403)
     if not _valid_origin(req):
         raise HTTPException(403)
+    # A session that switched to a read-only extra library must not run any
+    # studio action against the primary vault from that view; users switch back
+    # to the primary library to use write tools.
+    from app.vault import registry
+    _active_session_lib = req.session.get("active_lib_id", "")
+    if _active_session_lib and registry.is_extra_library(_active_session_lib):
+        raise HTTPException(403, "当前为只读图库，请切换回主图库后再操作")
     try:
         if action == "inbox":
             return await run_in_threadpool(inbox.control, await body(req))
@@ -212,7 +260,7 @@ async def mcp(req: Request):
         result = {
             "protocolVersion": ver if ver in ("2025-03-26", "2025-06-18", "2025-11-25") else "2025-06-18",
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "eagle-studio", "version": "2.8.0"},
+            "serverInfo": {"name": "eagle-studio", "version": "2.8.1"},
         }
     elif method == "ping":
         result = {}
@@ -233,6 +281,7 @@ async def mcp(req: Request):
                         "readOnlyHint": key
                         in (
                             "get",
+                            "image",
                             "search",
                             "vision_models",
                             "visual_search",

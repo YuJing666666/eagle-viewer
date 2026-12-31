@@ -10,14 +10,19 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, Body, HTTPException, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from PIL import Image, ImageOps
 
+import app.api.vault_read as vr
+from app.api.context import vault_ctx
 from app.config import VIEWER_PASSWORD, VIEWER_SECRET_KEY
-from app.vault import get_item, item_to_dict
 
 router = APIRouter(prefix="/api", tags=["items"])
+
+VaultCtx = Annotated[dict | None, Depends(vault_ctx)]
 
 DRAG_TOKEN_TTL = 60
 
@@ -131,31 +136,31 @@ def _iter_file(path: Path, start: int, end: int):
 
 
 @router.post("/items/resolve")
-def api_resolve_items(item_ids: list[str] = Body(..., embed=False)):
+def api_resolve_items(ctx: VaultCtx = None, item_ids: list[str] = Body(..., embed=False)):
     """Resolve durable collection IDs into current item metadata."""
     if len(item_ids) > 500:
         raise HTTPException(status_code=400, detail="Provide at most 500 item IDs")
     items = []
     for item_id in item_ids:
-        item = get_item(item_id)
+        item = vr.get_item(ctx, item_id)
         if item:
-            items.append(item_to_dict(item, include_folder_paths=True))
+            items.append(vr.item_to_dict(ctx, item, include_folder_paths=True))
     return {"items": items}
 
 
 @router.get("/items/{item_id}")
-def api_item_detail(item_id: str):
+def api_item_detail(item_id: str, ctx: VaultCtx = None):
     """Return item metadata (no file paths)."""
-    item = get_item(item_id)
+    item = vr.get_item(ctx, item_id)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
-    return item_to_dict(item)
+    return vr.item_to_dict(ctx, item)
 
 
 @router.get("/items/{item_id}/thumbnail")
-def api_item_thumbnail(item_id: str):
+def api_item_thumbnail(item_id: str, ctx: VaultCtx = None):
     """Serve thumbnail image; fall back to original image file before using placeholder."""
-    item = get_item(item_id)
+    item = vr.get_item(ctx, item_id)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
     if item.thumbnail_path:
@@ -238,9 +243,9 @@ def _build_webp_preview(src: Path, dest: Path, max_side: int) -> bool:
 
 
 @router.get("/items/{item_id}/preview")
-def api_item_preview(item_id: str, w: int = 1600):
+def api_item_preview(item_id: str, ctx: VaultCtx = None, w: int = 1600):
     """Serve a fast, cached screen-sized WebP preview for large raster images (read-only)."""
-    item = get_item(item_id)
+    item = vr.get_item(ctx, item_id)
     if not item or not _is_image_item(item):
         raise HTTPException(status_code=404, detail="Item not found")
     path = Path(item.main_file_path)
@@ -291,9 +296,9 @@ def api_item_preview(item_id: str, w: int = 1600):
 
 
 @router.post("/items/{item_id}/drag-token")
-def api_item_drag_token(item_id: str):
+def api_item_drag_token(item_id: str, ctx: VaultCtx = None):
     """Issue a short-lived single-item read URL for dragging an image into native desktop apps."""
-    item = get_item(item_id)
+    item = vr.get_item(ctx, item_id)
     if not item or not _is_image_item(item):
         raise HTTPException(status_code=404, detail="Item not found")
     path = Path(item.main_file_path)
@@ -311,13 +316,14 @@ def api_item_drag_token(item_id: str):
 @router.get("/items/{item_id}/file/{download_name}")
 def api_item_file(
     item_id: str,
+    ctx: VaultCtx = None,
     download: bool = False,
     download_name: str | None = None,
     drag: str | None = None,
     request: Request = None,
 ):
     """Stream the main media file for preview or download (read-only)."""
-    item = get_item(item_id)
+    item = vr.get_item(ctx, item_id)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
     path = Path(item.main_file_path)
@@ -364,9 +370,9 @@ def api_item_file(
 
 
 @router.get("/items/{item_id}/snippet")
-def api_item_snippet(item_id: str, limit: int = 240):
+def api_item_snippet(item_id: str, ctx: VaultCtx = None, limit: int = 240):
     """Return a short text snippet for text-like files."""
-    item = get_item(item_id)
+    item = vr.get_item(ctx, item_id)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
     ext = (item.ext or "").strip().lower().lstrip(".")

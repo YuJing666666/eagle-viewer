@@ -16,6 +16,8 @@ async function fetchTree() {
   var data = await fetchJson('/api/tree');
   state.treeData = data ? (data.folders || []) : [];
   state.smartFoldersData = data ? (data.smartFolders || []) : [];
+  state.libReadonly = !!(data && data.readonly);
+  document.body.classList.toggle('lib-readonly', state.libReadonly);
   return state.treeData;
 }
 

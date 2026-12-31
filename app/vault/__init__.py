@@ -29,6 +29,7 @@ from app.vault.parser import (
     item_to_dict,
     item_to_list_dict,
 )
+from app.vault import registry
 
 __all__ = [
     "APP_VERSION",
@@ -60,4 +61,5 @@ __all__ = [
     "folder_tree_to_dict",
     "item_to_dict",
     "item_to_list_dict",
+    "registry",
 ]

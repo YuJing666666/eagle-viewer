@@ -1,29 +1,16 @@
+from typing import Annotated
 from urllib.parse import unquote
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
-from app.vault import (
-    filter_items_by_type,
-    folder_tree_to_dict,
-    get_all_items,
-    get_all_tags,
-    get_folder_tree,
-    get_items_by_tag,
-    get_items_in_folder,
-    get_items_in_smart_folder,
-    get_recent_items,
-    get_smart_folder,
-    get_smart_folder_tree,
-    get_subfolders,
-    is_folder_locked,
-    item_to_list_dict,
-    search_items,
-    smart_folder_tree_to_dict,
-    sort_items,
-)
+import app.api.vault_read as vr
+from app.api.context import vault_ctx
+from app.vault import filter_items_by_type, sort_items
 from app.vault.parser import VALID_SORT_DIR, VALID_SORT_FIELDS, VALID_TYPE_FILTERS
 
 router = APIRouter(prefix="/api", tags=["folders"])
+
+VaultCtx = Annotated[dict | None, Depends(vault_ctx)]
 
 
 def _normalize_paging(offset: int, limit: int) -> tuple[int, int]:
@@ -31,6 +18,7 @@ def _normalize_paging(offset: int, limit: int) -> tuple[int, int]:
 
 
 def _list_items(
+    ctx: dict | None,
     items: list,
     sort: str,
     direction: str,
@@ -45,7 +33,7 @@ def _list_items(
     total = len(ordered)
     sliced = ordered[offset:offset + limit]
     result = {
-        "items": [item_to_list_dict(item, include_folder_paths=True) for item in sliced],
+        "items": [vr.item_to_list_dict(ctx, item, include_folder_paths=True) for item in sliced],
         "total": total,
         "offset": offset,
         "limit": limit,
@@ -56,27 +44,29 @@ def _list_items(
 
 
 @router.get("/tree")
-def api_tree():
+def api_tree(ctx: VaultCtx = None):
     return {
-        "folders": folder_tree_to_dict(get_folder_tree()),
-        "smartFolders": smart_folder_tree_to_dict(get_smart_folder_tree()),
+        "folders": vr.folder_tree_to_dict(ctx, vr.get_folder_tree(ctx)),
+        "smartFolders": vr.smart_folder_tree_to_dict(ctx, vr.get_smart_folder_tree(ctx)),
+        "readonly": bool(ctx and ctx.get("readonly")),
     }
 
 
 @router.get("/smart-folders/{smart_folder_id}/items")
 def api_smart_folder_items(
     smart_folder_id: str,
+    ctx: VaultCtx = None,
     sort: str = "mtime",
     dir: str = "desc",
     type: str = "all",
     offset: int = 0,
     limit: int = 120,
 ):
-    node = get_smart_folder(smart_folder_id)
+    node = vr.get_smart_folder(ctx, smart_folder_id)
     if node is None:
         raise HTTPException(status_code=404, detail="Smart folder not found")
     start, size = _normalize_paging(offset, limit)
-    result = _list_items(get_items_in_smart_folder(smart_folder_id), sort, dir, type, start, size)
+    result = _list_items(ctx, vr.get_items_in_smart_folder(ctx, smart_folder_id), sort, dir, type, start, size)
     result["smartFolderId"] = node.id
     result["smartFolderName"] = node.name
     return result
@@ -84,6 +74,7 @@ def api_smart_folder_items(
 
 @router.get("/items")
 def api_all_items(
+    ctx: VaultCtx = None,
     sort: str = "mtime",
     dir: str = "desc",
     type: str = "all",
@@ -91,7 +82,7 @@ def api_all_items(
     limit: int = 120,
 ):
     start, size = _normalize_paging(offset, limit)
-    result = _list_items(get_all_items(), sort, dir, type, start, size)
+    result = _list_items(ctx, vr.get_all_items(ctx), sort, dir, type, start, size)
     result["scope"] = "all"
     return result
 
@@ -99,26 +90,28 @@ def api_all_items(
 @router.get("/folders/{folder_id}/items")
 def api_folder_items(
     folder_id: str,
+    ctx: VaultCtx = None,
     sort: str = "mtime",
     dir: str = "desc",
     type: str = "all",
     offset: int = 0,
     limit: int = 120,
 ):
-    if is_folder_locked(folder_id):
+    if vr.is_folder_locked(ctx, folder_id):
         raise HTTPException(
             status_code=423,
             detail="Folder is protected by Eagle and unavailable in remote Viewer",
         )
     start, size = _normalize_paging(offset, limit)
-    result = _list_items(get_items_in_folder(folder_id), sort, dir, type, start, size)
+    result = _list_items(ctx, vr.get_items_in_folder(ctx, folder_id), sort, dir, type, start, size)
     result["folderId"] = folder_id
-    result["subfolders"] = get_subfolders(folder_id)
+    result["subfolders"] = vr.get_subfolders(ctx, folder_id)
     return result
 
 
 @router.get("/recent")
 def api_recent(
+    ctx: VaultCtx = None,
     days: int = 7,
     sort: str = "mtime",
     dir: str = "desc",
@@ -128,19 +121,20 @@ def api_recent(
 ):
     days = min(max(days, 1), 365)
     start, size = _normalize_paging(offset, limit)
-    result = _list_items(get_recent_items(days=days), sort, dir, type, start, size)
+    result = _list_items(ctx, vr.get_recent_items(ctx, days=days), sort, dir, type, start, size)
     result["days"] = days
     return result
 
 
 @router.get("/tags")
-def api_tags():
-    return {"tags": get_all_tags()}
+def api_tags(ctx: VaultCtx = None):
+    return {"tags": vr.get_all_tags(ctx)}
 
 
 @router.get("/tags/{tag:path}/items")
 def api_tag_items(
     tag: str,
+    ctx: VaultCtx = None,
     sort: str = "mtime",
     dir: str = "desc",
     type: str = "all",
@@ -149,13 +143,14 @@ def api_tag_items(
 ):
     start, size = _normalize_paging(offset, limit)
     tag_name = unquote(tag)
-    result = _list_items(get_items_by_tag(tag_name), sort, dir, type, start, size)
+    result = _list_items(ctx, vr.get_items_by_tag(ctx, tag_name), sort, dir, type, start, size)
     result["tag"] = tag_name
     return result
 
 
 @router.get("/search")
 def api_search(
+    ctx: VaultCtx = None,
     q: str = "",
     sort: str = "mtime",
     dir: str = "desc",
@@ -164,6 +159,6 @@ def api_search(
     limit: int = 120,
 ):
     start, size = _normalize_paging(offset, limit)
-    result = _list_items(search_items(q), sort, dir, type, start, size)
+    result = _list_items(ctx, vr.search_items(ctx, q), sort, dir, type, start, size)
     result["query"] = q
     return result

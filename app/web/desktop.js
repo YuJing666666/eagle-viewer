@@ -389,9 +389,9 @@
       if (!item || !canCopyImage(item.ext)) return;
       copyItemImage(item.id);
     } else if (!mod && !e.shiftKey && key === 'j') open('jump');
-    else if (studio && !mod && !e.shiftKey && key === 't') open('tag');
-    else if (studio && ((!mod && !e.shiftKey && key==='f') || (mod && e.shiftKey && key==='j'))) open('folder');
-    else if (studio && !mod && e.shiftKey && key==='d' && lastFolder) edit(targets(),'folders',[lastFolder]);
+    else if (studio && !mod && !e.shiftKey && key === 't') { if (!state.libReadonly) open('tag'); }
+    else if (studio && ((!mod && !e.shiftKey && key==='f') || (mod && e.shiftKey && key==='j'))) { if (!state.libReadonly) open('folder'); }
+    else if (studio && !mod && e.shiftKey && key==='d' && lastFolder) { if (!state.libReadonly) edit(targets(),'folders',[lastFolder]); }
     else return;
     closeDesktopContextMenu();
     e.preventDefault();
@@ -434,10 +434,10 @@
     document.querySelectorAll('.ev-write-hint').forEach(el=>el.hidden=false);
     const actions = document.querySelector('.batch-actions');
     const tagBtn = button('打标签',()=>open('tag'));
-    tagBtn.className = 'batch-action-btn';
+    tagBtn.className = 'batch-action-btn batch-write-only';
     tagBtn.innerHTML = '打标签 <kbd>T</kbd>';
     const folderBtn = button('分类',()=>open('folder'));
-    folderBtn.className = 'batch-action-btn';
+    folderBtn.className = 'batch-action-btn batch-write-only';
     folderBtn.innerHTML = '分类 <kbd>F</kbd>';
     actions.prepend(tagBtn, folderBtn);
   };
