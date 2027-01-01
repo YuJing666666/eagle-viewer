@@ -1,3 +1,4 @@
+import random
 from typing import Annotated
 from urllib.parse import unquote
 
@@ -26,12 +27,16 @@ def _list_items(
     offset: int,
     limit: int,
 ) -> dict:
-    order_by = sort if sort in VALID_SORT_FIELDS else "mtime"
     order_dir = direction if direction in VALID_SORT_DIR else "desc"
     media_type = type_filter if type_filter in VALID_TYPE_FILTERS else "all"
-    ordered = sort_items(filter_items_by_type(items, media_type), order_by=order_by, order_dir=order_dir)
-    total = len(ordered)
-    sliced = ordered[offset:offset + limit]
+    filtered = filter_items_by_type(items, media_type)
+    total = len(filtered)
+    if sort == "random":
+        sliced = random.sample(filtered, min(limit, total)) if total else []
+    else:
+        order_by = sort if sort in VALID_SORT_FIELDS else "mtime"
+        ordered = sort_items(filtered, order_by=order_by, order_dir=order_dir)
+        sliced = ordered[offset:offset + limit]
     result = {
         "items": [vr.item_to_list_dict(ctx, item, include_folder_paths=True) for item in sliced],
         "total": total,
