@@ -44,6 +44,7 @@ def vault_ctx(request: Request) -> dict[str, Any] | None:
     if ctx is None:
         return None
     return {
+        **snap,
         "snap": snap,
         "lib_id": lib_id,
         "root": ctx.root,

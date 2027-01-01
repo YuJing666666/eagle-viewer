@@ -21,6 +21,8 @@ PORT = int(os.environ.get("PORT", "8000"))
 VIEWER_PASSWORD = os.environ.get("VIEWER_PASSWORD", "").strip()
 # 可选：独立的只读查看密码（未设置时查看入口复用 VIEWER_PASSWORD）
 VIEWER_READ_PASSWORD = os.environ.get("VIEWER_READ_PASSWORD", "").strip()
+# 免密只读查看：设为 1 时允许登录页免密进入只读浏览模式（编辑仍需密码）
+VIEWER_GUEST_READ = os.environ.get("VIEWER_GUEST_READ", "").strip().lower() in ("1", "true", "yes", "on")
 # 可选：独立的完整权限写入密钥（未设置时密钥登录接受 VIEWER_API_TOKEN 或 VIEWER_PASSWORD）
 VIEWER_WRITE_KEY = os.environ.get("VIEWER_WRITE_KEY", "").strip()
 # Automation tools and API clients can use this optional token instead of a browser session.

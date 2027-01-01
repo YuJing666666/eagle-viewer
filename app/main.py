@@ -22,6 +22,7 @@ from app.config import (
     VIEWER_API_TOKEN,
     VIEWER_PASSWORD,
     VIEWER_READ_PASSWORD,
+    VIEWER_GUEST_READ,
     VIEWER_SECRET_KEY,
     VIEWER_WRITE_KEY,
 )
@@ -377,7 +378,9 @@ def api_switch_library(request: Request, payload: LibrarySwitchRequest):
     # too, so the guard below only applies when the global (primary) library
     # would be reloaded; per-session extra libraries are pure reads and safe.
     from app.vault import registry
-    if registry.is_extra_library(payload.id):
+    if registry.is_extra_library(payload.id) or (
+        registry.discover_extra_libraries() and payload.id == get_active_library(None)["id"]
+    ):
         pass
     else:
         _require_privileged_admin_action(request)
@@ -447,8 +450,11 @@ def _render_login_html(active_mode: str, error_text: str = "") -> str:
     html = _login_path.read_text(encoding="utf-8")
     error_html = f'<p class="error">{error_text}</p>' if error_text else ""
     html = html.replace("__ERROR_HTML__", error_html)
+    html = html.replace("__ERROR_TEXT__", error_text)
+    html = html.replace("__HAS_ERROR__", "1" if error_text else "0")
     html = html.replace("__ACTIVE_MODE__", active_mode)
     html = html.replace("__STUDIO_ENABLED__", "1" if STUDIO_ENABLED else "0")
+    html = html.replace("__GUEST_READ__", "1" if VIEWER_GUEST_READ else "0")
     return html
 
 
@@ -477,6 +483,10 @@ def login_submit(request: Request, password: str = Form(default=""), mode: str =
     if not VIEWER_PASSWORD:
         return RedirectResponse(url="/", status_code=302)
     normalized_mode = "viewer" if (mode == "viewer" or not STUDIO_ENABLED) else "studio"
+    if normalized_mode == "viewer" and VIEWER_GUEST_READ:
+        request.session["logged_in"] = True
+        request.session["role"] = "viewer"
+        return RedirectResponse(url="/", status_code=302)
     ip = _client_ip(request)
     retry_after = _login_retry_after(ip)
     if retry_after > 0:

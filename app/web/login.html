@@ -1,11 +1,14 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN" data-theme="dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>登录 - Eagle</title>
-  <link rel="icon" type="image/png" href="/static/favicon.png" />
-  <link rel="shortcut icon" href="/static/favicon.png" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Eagle · 素材资料库</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png">
+  <link rel="shortcut icon" href="/static/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
   <script>
     (function () {
       try {
@@ -19,274 +22,365 @@
   <style>
     :root,
     html[data-theme="dark"] {
-      --bg: #181818;
-      --card-bg: #202020;
-      --surface: #181818;
-      --input-bg: #262626;
-      --active-bg: #2e2e2e;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.14);
-      --text: #eaeaea;
-      --text-muted: #8a8a8a;
-      --btn-bg: #323232;
-      --btn-hover: #3d3d3d;
-      --btn-text: #f0f0f0;
-      --error: #ff453a;
-      --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --bg: #0b0b0b;
+      --fg: #f4f4f2;
+      --sub: #8a8a86;
+      --muted: #555552;
+      --line: rgba(255,255,255,0.11);
+      --line-strong: rgba(255,255,255,0.28);
+      --line-focus: #f4f4f2;
+      --err: #f08090;
+      --pill: rgba(255,255,255,0.055);
+      --pill-hover: rgba(255,255,255,0.11);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       color-scheme: dark;
     }
     html[data-theme="light"] {
-      --bg: #f4f4f4;
-      --card-bg: #ffffff;
-      --surface: #ececec;
-      --input-bg: #f4f4f4;
-      --active-bg: #ffffff;
-      --border: rgba(0, 0, 0, 0.08);
-      --border-strong: rgba(0, 0, 0, 0.14);
-      --text: #1c1c1c;
-      --text-muted: #6e6e6e;
-      --btn-bg: #2c2c2c;
-      --btn-hover: #3c3c3c;
-      --btn-text: #ffffff;
-      --error: #d93025;
+      --bg: #f6f5f2;
+      --fg: #141413;
+      --sub: #666661;
+      --muted: #9a9a94;
+      --line: rgba(0,0,0,0.09);
+      --line-strong: rgba(0,0,0,0.22);
+      --line-focus: #141413;
+      --err: #c9343e;
+      --pill: rgba(0,0,0,0.045);
+      --pill-hover: rgba(0,0,0,0.09);
       color-scheme: light;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      min-height: 100dvh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      font-family: var(--font-ui);
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
       background: var(--bg);
-      color: var(--text);
+      color: var(--fg);
+      font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
-    .box {
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(22px, 4vw, 40px) clamp(20px, 5vw, 56px);
+      position: relative;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: linear-gradient(to bottom, transparent 99%, var(--line) 100%);
+      background-size: 100% 64px;
+      opacity: .22;
+      pointer-events: none;
+    }
+    .ed-top, .ed-mid, .ed-bot {
+      position: relative;
+      z-index: 2;
       width: 100%;
-      max-width: 332px;
-      padding: 32px 26px 28px;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      background: var(--card-bg);
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .ed-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+      font: 500 11px/1 var(--mono);
+      letter-spacing: .09em;
+      color: var(--sub);
+      text-transform: uppercase;
     }
     .brand {
       display: flex;
       align-items: center;
-      justify-content: center;
       gap: 10px;
-      margin-bottom: 24px;
     }
-    .brand-icon {
-      width: 26px;
-      height: 26px;
+    .brand img {
+      width: 22px;
+      height: 22px;
       border-radius: 6px;
+      border: 1px solid var(--line);
       display: block;
     }
-    .brand h1 {
-      font-size: 17px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: var(--text);
-    }
-    .entry-tabs {
+    .ed-mid {
+      padding: clamp(32px, 8vh, 84px) 0;
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4px;
-      padding: 4px;
+      grid-template-columns: minmax(0, 1.3fr) minmax(280px, 400px);
+      gap: clamp(32px, 6vw, 80px);
+      align-items: end;
+    }
+    .kicker {
+      font: 500 11px/1 var(--mono);
+      letter-spacing: .08em;
+      color: var(--sub);
       margin-bottom: 18px;
-      border-radius: 9px;
-      background: var(--surface);
-      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-    .entry-tab {
-      appearance: none;
-      height: 34px;
-      border: none;
-      border-radius: 6px;
-      background: transparent;
-      color: var(--text-muted);
-      font: inherit;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.14s ease, color 0.14s ease;
+    .kicker::before {
+      content: "";
+      width: 20px;
+      height: 1px;
+      background: var(--line-strong);
+      display: inline-block;
     }
-    .entry-tab:hover {
-      color: var(--text);
+    h1 {
+      margin: 0;
+      font-size: clamp(44px, 7vw, 72px);
+      line-height: 1.12;
+      font-weight: 700;
+      letter-spacing: -0.03em;
     }
-    .entry-tab.active {
-      background: var(--active-bg);
-      color: var(--text);
-      font-weight: 600;
-    }
-    .entry-tab[hidden] {
-      display: none !important;
-    }
-    .error {
-      margin: 0 0 14px;
-      padding: 8px 11px;
-      border-radius: 7px;
-      background: rgba(255, 69, 58, 0.12);
-      border: 1px solid rgba(255, 69, 58, 0.25);
-      font-size: 12px;
-      color: var(--error);
-      text-align: center;
-    }
-    .entry-pane {
-      display: none;
-    }
-    .entry-pane.active {
+    h1 span {
       display: block;
+      color: var(--muted);
+      font-weight: 500;
     }
-    .field-wrap {
-      position: relative;
-      margin-bottom: 14px;
-    }
-    input[type="password"],
-    input[type="text"] {
-      width: 100%;
-      height: 40px;
-      padding: 0 38px 0 12px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--input-bg);
-      color: var(--text);
-      font: inherit;
+    .lead {
+      margin: 18px 0 0;
       font-size: 14px;
-      outline: none;
-      transition: border-color 0.15s ease, background 0.15s ease;
+      line-height: 1.65;
+      color: var(--sub);
+      max-width: 380px;
     }
-    input[type="password"]:focus,
-    input[type="text"]:focus {
-      border-color: var(--border-strong);
-      background: var(--surface);
+    .entry-col {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      padding-bottom: 6px;
     }
-    .toggle-vis {
-      position: absolute;
-      top: 50%;
-      right: 6px;
-      transform: translateY(-50%);
-      width: 28px;
-      height: 28px;
-      border: none;
-      border-radius: 6px;
+    .form-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .mode-label {
+      font: 500 11px/1 var(--mono);
+      letter-spacing: .08em;
+      color: var(--sub);
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .pw-block {
+      border-bottom: 1px solid var(--line-strong);
+      padding: 12px 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: border-color .18s ease;
+    }
+    .pw-block:focus-within { border-bottom-color: var(--line-focus); }
+    body[data-error="1"] .pw-block { border-bottom-color: var(--err); }
+    input[type="password"], input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      border: 0;
       background: transparent;
-      color: var(--text-muted);
+      color: var(--fg);
+      font: 400 16px/1.2 inherit;
+      outline: none;
+    }
+    input::placeholder { color: var(--muted); font-size: 14.5px; }
+    .eye {
+      border: 0;
+      background: transparent;
+      color: var(--sub);
+      font: 500 11.5px/1 inherit;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 6px;
+    }
+    .eye:hover { color: var(--fg); background: var(--pill); }
+    .submit-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 2px;
+      flex-wrap: wrap;
+    }
+    .hint-text {
+      font-size: 12.5px;
+      color: var(--sub);
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      cursor: pointer;
+      gap: 6px;
     }
-    .toggle-vis:hover {
-      color: var(--text);
+    .hint-pill {
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--pill);
+      border: 1px solid var(--line);
+      color: var(--fg);
+      font: 500 11px/1.3 var(--mono);
     }
-    .submit-btn {
-      width: 100%;
+    .err-msg { display: none; font-size: 12.5px; color: var(--err); }
+    body[data-error="1"] .err-msg { display: block; }
+    body[data-error="1"] .hint-text { display: none; }
+    .go-btn {
+      border: 0;
+      background: var(--fg);
+      color: var(--bg);
       height: 40px;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      background: var(--btn-bg);
-      color: var(--btn-text);
-      font: inherit;
+      padding: 0 22px;
+      border-radius: 999px;
+      font: 600 13.5px/1 inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity .15s ease, transform .14s ease;
+    }
+    .go-btn:hover { opacity: .88; }
+    .go-btn:active { transform: scale(.97); }
+    .guest-sep {
+      border-top: 1px solid var(--line);
+      padding-top: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .guest-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .guest-copy b {
       font-size: 13.5px;
       font-weight: 600;
+      color: var(--fg);
+    }
+    .guest-copy span {
+      font-size: 12px;
+      color: var(--sub);
+    }
+    .guest-btn {
+      flex: none;
+      border: 1px solid var(--line-strong);
+      background: var(--pill);
+      color: var(--fg);
+      height: 38px;
+      padding: 0 18px;
+      border-radius: 999px;
+      font: 500 13px/1 inherit;
       cursor: pointer;
-      transition: background 0.15s ease, transform 0.08s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background .15s ease, border-color .15s ease, transform .14s ease;
     }
-    .submit-btn:hover {
-      background: var(--btn-hover);
+    .guest-btn:hover { background: var(--pill-hover); border-color: var(--line-focus); }
+    .guest-btn:active { transform: scale(.97); }
+    .ed-bot {
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font: 500 10.5px/1 var(--mono);
+      letter-spacing: .07em;
+      color: var(--muted);
     }
-    .submit-btn:active {
-      transform: scale(0.99);
+    .bot-right { display: flex; gap: 18px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 720px) {
+      .ed-mid { grid-template-columns: 1fr; gap: 36px; padding: 36px 0; align-items: start; }
+      .bot-right span:first-child { display: none; }
     }
   </style>
 </head>
-<body data-studio-enabled="__STUDIO_ENABLED__" data-active-mode="__ACTIVE_MODE__">
-  <div class="box">
+<body data-error="__HAS_ERROR__" data-studio="__STUDIO_ENABLED__" data-guest="__GUEST_READ__" data-mode="__ACTIVE_MODE__">
+  <header class="ed-top">
     <div class="brand">
-      <img src="/static/eagle-app-icon.png" class="brand-icon" alt="Eagle" />
-      <h1>Eagle</h1>
+      <img src="/static/eagle-app-icon.png" alt="Eagle">
+      <span>01 / ARCHIVE</span>
+    </div>
+    <span id="hostLabel">EAGLE STUDIO</span>
+  </header>
+
+  <main class="ed-mid">
+    <div>
+      <div class="kicker">PERSONAL VAULT · EAGLE 4</div>
+      <h1>Eagle<span>素材资料库</span></h1>
+      <p class="lead">极空间私有视觉资产库，支持多库切换、标签筛选与大图预览。免密可直接只读查看，密码登录后解锁全部编辑与管理能力。</p>
     </div>
 
-    <div class="entry-tabs" role="tablist" aria-label="登录方式">
-      <button type="button" class="entry-tab" id="tabStudio" role="tab" data-entry="studio" aria-selected="true">密钥登录</button>
-      <button type="button" class="entry-tab" id="tabViewer" role="tab" data-entry="viewer" aria-selected="false">只读查看</button>
+    <div class="entry-col">
+      <!-- 模式一：密码登录（具备完整编辑能力） -->
+      <form class="form-col" id="studioForm" method="post" action="/login" autocomplete="off">
+        <input type="hidden" name="mode" id="loginMode" value="studio">
+        <div class="mode-label">
+          <span>管理登录 · 编辑权限</span>
+          <span>FULL ACCESS</span>
+        </div>
+        <div class="pw-block">
+          <input id="pw" name="password" type="password" placeholder="输入管理密码解锁编辑" required autofocus autocomplete="current-password">
+          <button type="button" class="eye" id="togglePw" aria-label="显示密码">显示</button>
+        </div>
+        <div class="submit-row">
+          <span class="hint-text">登录解锁 <span class="hint-pill">上传 / 标签 / 整理</span></span>
+          <span class="err-msg" role="alert">__ERROR_TEXT__</span>
+          <button class="go-btn" type="submit">登录编辑 <span>→</span></button>
+        </div>
+      </form>
+
+      <!-- 模式二：免密只读查看 -->
+      <form class="guest-sep" id="guestForm" method="post" action="/login">
+        <input type="hidden" name="mode" value="viewer">
+        <div class="guest-copy">
+          <b>免密查看</b>
+          <span>无需密码，仅浏览、搜索与下载</span>
+        </div>
+        <button class="guest-btn" type="submit">直接查看 <span>→</span></button>
+      </form>
     </div>
+  </main>
 
-    __ERROR_HTML__
-
-    <form class="entry-pane" id="paneStudio" data-pane="studio" method="post" action="/login">
-      <input type="hidden" name="mode" value="studio" />
-      <div class="field-wrap">
-        <input type="password" id="studioKey" name="password" autocomplete="current-password" aria-label="访问密钥" placeholder="输入访问密钥" required />
-        <button type="button" class="toggle-vis" data-toggle-for="studioKey" aria-label="显示或隐藏密钥">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-        </button>
-      </div>
-      <button type="submit" class="submit-btn">登录</button>
-    </form>
-
-    <form class="entry-pane" id="paneViewer" data-pane="viewer" method="post" action="/login">
-      <input type="hidden" name="mode" value="viewer" />
-      <div class="field-wrap">
-        <input type="password" id="viewerPassword" name="password" autocomplete="current-password" aria-label="查看密码" placeholder="输入查看密码" required />
-        <button type="button" class="toggle-vis" data-toggle-for="viewerPassword" aria-label="显示或隐藏密码">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-        </button>
-      </div>
-      <button type="submit" class="submit-btn">进入查看</button>
-    </form>
-  </div>
+  <footer class="ed-bot">
+    <span>MODE · VIEWER / STUDIO</span>
+    <div class="bot-right">
+      <span>MULTI-VAULT</span>
+      <span>EAGLE 4</span>
+    </div>
+  </footer>
 
   <script>
     (function () {
-      var studioEnabled = document.body.dataset.studioEnabled !== '0';
-      var activeMode = document.body.dataset.activeMode === 'viewer' || !studioEnabled ? 'viewer' : 'studio';
-      var tabStudio = document.getElementById('tabStudio');
-      var tabViewer = document.getElementById('tabViewer');
-      var paneStudio = document.getElementById('paneStudio');
-      var paneViewer = document.getElementById('paneViewer');
-      var entryTabs = document.querySelector('.entry-tabs');
+      var hostEl = document.getElementById('hostLabel');
+      if (hostEl && location.host) hostEl.textContent = location.host.toUpperCase();
 
-      if (!studioEnabled && tabStudio) {
-        tabStudio.hidden = true;
-        if (entryTabs) entryTabs.style.gridTemplateColumns = '1fr';
+      var studioEnabled = document.body.dataset.studio === '1';
+      var guestEnabled = document.body.dataset.guest === '1';
+      var guestForm = document.getElementById('guestForm');
+      var loginMode = document.getElementById('loginMode');
+      if (!studioEnabled && loginMode) {
+        loginMode.value = 'viewer';
+      }
+      if (!guestEnabled && guestForm) {
+        guestForm.hidden = true;
       }
 
-      function selectEntry(mode, shouldFocus) {
-        var next = mode === 'viewer' || !studioEnabled ? 'viewer' : 'studio';
-        [tabStudio, tabViewer].forEach(function (tab) {
-          if (!tab) return;
-          var on = tab.dataset.entry === next;
-          tab.classList.toggle('active', on);
-          tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      var pw = document.getElementById('pw');
+      var tg = document.getElementById('togglePw');
+      if (pw && tg) {
+        tg.addEventListener('click', function () {
+          var show = pw.type === 'password';
+          pw.type = show ? 'text' : 'password';
+          tg.textContent = show ? '隐藏' : '显示';
+          tg.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+          pw.focus();
         });
-        [paneStudio, paneViewer].forEach(function (pane) {
-          if (!pane) return;
-          pane.classList.toggle('active', pane.dataset.pane === next);
-        });
-        if (shouldFocus) {
-          var input = document.getElementById(next === 'studio' ? 'studioKey' : 'viewerPassword');
-          if (input) setTimeout(function () { input.focus(); }, 20);
-        }
       }
-
-      if (tabStudio) tabStudio.addEventListener('click', function () { selectEntry('studio', true); });
-      if (tabViewer) tabViewer.addEventListener('click', function () { selectEntry('viewer', true); });
-
-      document.querySelectorAll('.toggle-vis').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var input = document.getElementById(btn.dataset.toggleFor);
-          if (!input) return;
-          input.type = input.type === 'password' ? 'text' : 'password';
-          input.focus();
-        });
-      });
-
-      selectEntry(activeMode, true);
     })();
   </script>
 </body>
