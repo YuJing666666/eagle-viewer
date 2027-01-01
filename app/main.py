@@ -5,6 +5,7 @@ import time
 import os
 import json
 import hmac
+import ipaddress
 from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -446,15 +447,36 @@ _mobile_path = web_dir / "mobile.html"
 app.mount("/static", StaticFiles(directory=web_dir, html=False), name="static")
 
 
-def _render_login_html(active_mode: str, error_text: str = "") -> str:
+def _guest_read_allowed(request: Request) -> bool:
+    """Allow passwordless read-only viewer login only on LAN/Tailscale/loopback, never via Cloudflare/public domains."""
+    if not VIEWER_GUEST_READ:
+        return False
+    # Never allow passwordless access through Cloudflare Tunnel / public proxies
+    if request.headers.get("cf-ray") or request.headers.get("cf-connecting-ip"):
+        return False
+    raw_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip().lower()
+    host = raw_host.split(":", 1)[0].strip("[]")
+    if not host:
+        return False
+    if host in ("localhost", "127.0.0.1", "::1") or host.endswith(".ts.net") or host.endswith(".local"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_private or ip.is_loopback or (ip.version == 4 and ip in ipaddress.ip_network("100.64.0.0/10"))
+    except ValueError:
+        return False
+
+
+def _render_login_html(active_mode: str, error_text: str = "", guest_read: bool | None = None) -> str:
     html = _login_path.read_text(encoding="utf-8")
     error_html = f'<p class="error">{error_text}</p>' if error_text else ""
+    allow_guest = VIEWER_GUEST_READ if guest_read is None else guest_read
     html = html.replace("__ERROR_HTML__", error_html)
     html = html.replace("__ERROR_TEXT__", error_text)
     html = html.replace("__HAS_ERROR__", "1" if error_text else "0")
     html = html.replace("__ACTIVE_MODE__", active_mode)
     html = html.replace("__STUDIO_ENABLED__", "1" if STUDIO_ENABLED else "0")
-    html = html.replace("__GUEST_READ__", "1" if VIEWER_GUEST_READ else "0")
+    html = html.replace("__GUEST_READ__", "1" if allow_guest else "0")
     return html
 
 
@@ -474,7 +496,7 @@ def login_page(request: Request, error: str = "", mode: str = "studio"):
         error_text = "密钥错误，请重试" if active_mode == "studio" else "查看密码错误，请重试"
     else:
         error_text = ""
-    return HTMLResponse(_render_login_html(active_mode, error_text))
+    return HTMLResponse(_render_login_html(active_mode, error_text, guest_read=_guest_read_allowed(request)))
 
 
 @app.post("/login")
@@ -483,7 +505,7 @@ def login_submit(request: Request, password: str = Form(default=""), mode: str =
     if not VIEWER_PASSWORD:
         return RedirectResponse(url="/", status_code=302)
     normalized_mode = "viewer" if (mode == "viewer" or not STUDIO_ENABLED) else "studio"
-    if normalized_mode == "viewer" and VIEWER_GUEST_READ:
+    if normalized_mode == "viewer" and _guest_read_allowed(request):
         request.session["logged_in"] = True
         request.session["role"] = "viewer"
         return RedirectResponse(url="/", status_code=302)
@@ -492,7 +514,7 @@ def login_submit(request: Request, password: str = Form(default=""), mode: str =
     if retry_after > 0:
         if _login_path.exists():
             return HTMLResponse(
-                _render_login_html(normalized_mode, f"尝试次数过多，请 {retry_after} 秒后再试"),
+                _render_login_html(normalized_mode, f"尝试次数过多，请 {retry_after} 秒后再试", guest_read=_guest_read_allowed(request)),
                 status_code=429,
                 headers={"Retry-After": str(retry_after)},
             )
@@ -506,7 +528,7 @@ def login_submit(request: Request, password: str = Form(default=""), mode: str =
     lock_seconds = _record_login_failure(ip)
     if lock_seconds > 0 and _login_path.exists():
         return HTMLResponse(
-            _render_login_html(normalized_mode, f"尝试次数过多，请 {lock_seconds} 秒后再试"),
+            _render_login_html(normalized_mode, f"尝试次数过多，请 {lock_seconds} 秒后再试", guest_read=_guest_read_allowed(request)),
             status_code=429,
             headers={"Retry-After": str(lock_seconds)},
         )
