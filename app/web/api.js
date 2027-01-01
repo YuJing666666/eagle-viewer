@@ -67,6 +67,10 @@ async function switchLibrary(libraryId) {
   await loadAllItems(true);
   if (render.updateSidebarCounts) render.updateSidebarCounts();
   if (render.syncActiveNavigationState) render.syncActiveNavigationState();
+  // Refresh session feature flags after switching (keeps studio-enabled in sync with /api/info).
+  fetch('/api/info', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (info) {
+    if (info && info.features) document.body.classList.toggle('studio-enabled', info.features.indexOf('studio') >= 0);
+  }).catch(function () {});
   return data;
 }
 

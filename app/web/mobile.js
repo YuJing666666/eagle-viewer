@@ -1,7 +1,7 @@
 /* Eagle Vault Viewer — 纯手机端 PWA 逻辑
    自带轻量数据层（复用后端同一套 /api 接口），不依赖桌面端 api.js。
    --app-h 由 mobile.html <head> 内联脚本在首帧前设置。 */
-(function () {
+(async function () {
   'use strict';
 
   // ---------- 元素引用 ----------
@@ -50,7 +50,10 @@
       thumbnailCache: '缩略图缓存', thumbnailCacheClear: '清理缩略图缓存', thumbnailCacheCleared: '缩略图缓存已清理',
       previous: '上一个', next: '下一个',
       copied: '链接已复制', shareUnavailable: '分享不可用', language: 'English',
-      lightTheme: '切换到浅色', darkTheme: '切换到深色'
+      lightTheme: '切换到浅色', darkTheme: '切换到深色',
+      switchLibrary: '切换资源库', switchingLibrary: '正在切换资源库…',
+      switchedTo: '已切换到 {name}', switchFailed: '资源库切换失败',
+      readOnly: '只读'
     },
     en: {
       library: 'Library', folders: 'Folders', search: 'Search', status: 'Connection',
@@ -73,7 +76,10 @@
       previous: 'Previous', next: 'Next',
       saveFailed: 'Could not save', copied: 'Link copied',
       shareUnavailable: 'Sharing is unavailable', language: '中文',
-      lightTheme: 'Use light theme', darkTheme: 'Use dark theme'
+      lightTheme: 'Use light theme', darkTheme: 'Use dark theme',
+      switchLibrary: 'Switch Library', switchingLibrary: 'Switching library…',
+      switchedTo: 'Switched to {name}', switchFailed: 'Library switch failed',
+      readOnly: 'Read-only'
     }
   };
   let lang = 'zh';
@@ -150,7 +156,36 @@
     let dbp = null;
     let evictTimer = null;
     let cacheGeneration = 0;
+    // 缩略图缓存按资源库隔离：不同库的条目 id 不互通，切换后必须整体失效，
+    // 否则会把 A 库的缩略图错配到 B 库的同 id 素材上。
+    let scopeKey = '';
     function ok() { return typeof indexedDB !== 'undefined' && indexedDB; }
+    function cacheKey(id) { return (scopeKey ? scopeKey + ':' : '') + id; }
+    function setScope(libId) {
+      const key = (libId || 'primary') + '';
+      scopeKey = key;
+      try {
+        // 迁移旧版裸 id 缓存 + 记录当前 scope，冷启动时据此判断是否需要清空
+        if (localStorage.getItem('ev:thumbLib') !== key) {
+          localStorage.setItem('ev:thumbLib', key);
+          clear();
+        } else if (localStorage.getItem('ev:thumbScopeV2') !== '1') {
+          localStorage.setItem('ev:thumbScopeV2', '1');
+          clear();
+        }
+      } catch (e) {}
+    }
+    function bootScope() {
+      try {
+        const saved = localStorage.getItem('ev:thumbLib');
+        scopeKey = saved || 'primary';
+        if (!saved || localStorage.getItem('ev:thumbScopeV2') !== '1') {
+          localStorage.setItem('ev:thumbLib', scopeKey);
+          localStorage.setItem('ev:thumbScopeV2', '1');
+          clear();
+        }
+      } catch (e) { scopeKey = 'primary'; }
+    }
     function open() {
       if (!ok()) return Promise.resolve(null);
       if (dbp) return dbp;
@@ -166,17 +201,18 @@
       return dbp;
     }
     function get(id) {
+      const k = cacheKey(id);
       return open().then((db) => {
         if (!db) return null;
         return new Promise((resolve) => {
           const tx = db.transaction(STORE, 'readwrite');
-          const r = tx.objectStore(STORE).get(id);
+          const r = tx.objectStore(STORE).get(k);
           r.onsuccess = () => {
             const v = r.result;
             if (v && v.blob) {
               v.ts = Date.now();
               v.bytes = Number(v.bytes || v.blob.size || 0);
-              tx.objectStore(STORE).put(v, id);
+              tx.objectStore(STORE).put(v, k);
             }
             resolve(v && v.blob ? v.blob : null);
           };
@@ -185,12 +221,13 @@
       });
     }
     function put(id, blob) {
+      const k = cacheKey(id);
       const generation = cacheGeneration;
       return open().then((db) => {
         if (!db || generation !== cacheGeneration) return;
         return new Promise((resolve) => {
           const tx = db.transaction(STORE, 'readwrite');
-          tx.objectStore(STORE).put({ blob: blob, bytes: Number(blob.size || 0), ts: Date.now() }, id);
+          tx.objectStore(STORE).put({ blob: blob, bytes: Number(blob.size || 0), ts: Date.now() }, k);
           tx.oncomplete = resolve; tx.onerror = resolve;
         });
       }).then(() => {
@@ -263,7 +300,7 @@
         cur.onerror = () => resolve(out);
       }));
     }
-    return { ok: ok, get: get, put: put, clear: clear, stats: stats };
+    return { ok: ok, get: get, put: put, clear: clear, stats: stats, setScope: setScope, bootScope: bootScope };
   })();
 
   const thumbQueue = [];
@@ -377,6 +414,7 @@
 
   // ---------- SVG 片段 ----------
   const chevSVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+  const chevDownSVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
   const backSVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>';
   const folderSVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>';
   const searchSVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>';
@@ -394,6 +432,9 @@
     status: null,
     currentGallery: [],
     preview: { list: [], index: 0, open: false, pushed: false, token: 0, thumbObjectUrl: '' },
+    libraries: [],      // [{id, name, readonly, active}]
+    activeLibId: '',    // current active library id
+    libSwitching: false,
   };
 
   // ---------- 数据层 ----------
@@ -415,6 +456,18 @@
       if (res.status === 401) { location.href = '/login'; throw new Error('unauthorized'); }
       return res.json();
     },
+    libraries() { return API.json('/api/libraries'); },
+    async switchLibrary(id) {
+      const res = await fetch('/api/libraries/switch', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.status === 401) { location.href = '/login'; throw new Error('unauthorized'); }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    },
+    info() { return API.json('/api/info'); },
   };
 
   // ---------- 工具 ----------
@@ -454,6 +507,110 @@
     return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
   }
 
+  // ---------- 资源库切换器 ----------
+  // 渲染底部弹层（Sheet）供用户切换资源库。
+  function renderLibrarySwitcher() {
+    const existing = document.getElementById('libSheet');
+    if (existing) existing.remove();
+    if (!S.libraries.length) return;
+    const sheet = document.createElement('div');
+    sheet.id = 'libSheet';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', tr('switchLibrary'));
+    sheet.style.cssText =
+      'position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;justify-content:flex-end;';
+    const mask = document.createElement('div');
+    mask.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,.45);';
+    mask.onclick = closeLibSheet;
+    const card = document.createElement('div');
+    card.style.cssText =
+      'position:relative;background:var(--bg-card,#1c1c1e);border-radius:16px 16px 0 0;' +
+      'padding:0 0 env(safe-area-inset-bottom,.0px);max-height:60vh;overflow-y:auto;' +
+      'box-shadow:0 -4px 30px rgba(0,0,0,.3);';
+    let rows = '<div style="padding:16px 20px 4px;font-size:13px;font-weight:600;opacity:.5;letter-spacing:.04em;text-transform:uppercase;">' +
+      esc(tr('switchLibrary')) + '</div>';
+    S.libraries.forEach((lib) => {
+      const isActive = lib.id === S.activeLibId;
+      rows +=
+        '<button type="button" data-lib-id="' + esc(lib.id) + '"' +
+        ' style="display:flex;align-items:center;width:100%;padding:14px 20px;border:none;background:none;' +
+        'color:var(--fg,#fff);font-size:17px;text-align:left;cursor:pointer;gap:12px;' +
+        (isActive ? 'font-weight:600;' : 'opacity:.9;') + '">' +
+        '<span style="flex:1;">' + esc(lib.name) + '</span>' +
+        (lib.readonly ? '<span style="font-size:11px;opacity:.45;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.08);">' + esc(tr('readOnly')) + '</span>' : '') +
+        (isActive ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#007AFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg>' : '') +
+        '</button>';
+    });
+    card.innerHTML = rows + '<div style="height:8px;"></div>';
+    sheet.appendChild(mask);
+    sheet.appendChild(card);
+    document.body.appendChild(sheet);
+    // touch swipe-down to close
+    let startY = 0;
+    card.addEventListener('touchstart', (e) => { startY = e.touches[0].clientY; }, { passive: true });
+    card.addEventListener('touchend', (e) => { if (e.changedTouches[0].clientY - startY > 60) closeLibSheet(); }, { passive: true });
+    card.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-lib-id]');
+      if (!btn) return;
+      const id = btn.dataset.libId;
+      if (id && id !== S.activeLibId) {
+        closeLibSheet();
+        switchToLibrary(id);
+      } else {
+        closeLibSheet();
+      }
+    });
+  }
+
+  function openLibSheet() {
+    renderLibrarySwitcher();
+  }
+
+  function closeLibSheet() {
+    const s = document.getElementById('libSheet');
+    if (!s) return;
+    s.style.opacity = '0';
+    s.style.transition = 'opacity .18s';
+    setTimeout(() => { if (s.parentNode) s.parentNode.removeChild(s); }, 200);
+  }
+
+  async function switchToLibrary(id) {
+    if (S.libSwitching) return;
+    const lib = S.libraries.find((l) => l.id === id);
+    if (!lib) return;
+    S.libSwitching = true;
+    toast(tr('switchingLibrary'));
+    try {
+      await API.switchLibrary(id);
+      // update local state
+      S.libraries.forEach((l) => { l.active = l.id === id; });
+      S.activeLibId = id;
+      // scope thumb cache to new library (clears stale blobs from previous lib)
+      Thumbs.setScope(id);
+      // reset navigation state
+      S.folderStack = [];
+      S.recents = [];
+      S.searchQuery = '';
+      S.searchItems = [];
+      S.status = null;
+      // refresh /api/info features (viewer vs studio gating; readonly flag for new library)
+      try {
+        const info = await API.info();
+        const readonly = lib.readonly || (info.permission !== 'full');
+        document.body.classList.toggle('lib-readonly', readonly);
+      } catch (e) {}
+      // show library tab with fresh load
+      switchTab('library');
+      toast(tr('switchedTo', { name: lib.name }));
+      renderTop();  // update brand button to new library name
+    } catch (e) {
+      if (e.message !== 'unauthorized') toast(tr('switchFailed'));
+    } finally {
+      S.libSwitching = false;
+    }
+  }
+
   // ---------- 顶栏 ----------
   // 紧凑标题 .ctitle 默认隐藏，内容滚动后由 scroll 监听淡入（与大标题交叉过渡）。
   // 大标题 .lt 由各渲染函数放进内容区顶部，随滚动上移——这是 iOS 标志性交互。
@@ -481,10 +638,14 @@
       if (S.view === 'library') {
         const statusClass = !S.status ? 'unknown' : (!S.status.ok ? 'offline' : (S.status.changed ? 'changed' : 'online'));
         const statusLabel = !S.status ? tr('statusUnknown') : (!S.status.ok ? tr('disconnected') : (S.status.changed ? tr('connectedChanged') : tr('connected')));
-        html += '<button type="button" class="mobile-brand ' + statusClass + '" id="mobileBrandBtn" aria-label="' + esc(statusLabel) + '">' +
+        // 多库时品牌按钮兼作资源库切换器入口，显示当前库名 + 向下箭头
+        const activeLib = S.libraries.find((l) => l.id === S.activeLibId);
+        const libName = activeLib ? activeLib.name : tr('library');
+        const showSwitcher = S.libraries.length > 1;
+        html += '<button type="button" class="mobile-brand ' + statusClass + '" id="mobileBrandBtn" aria-label="' + esc(showSwitcher ? tr('switchLibrary') : statusLabel) + '">' +
           '<span class="mobile-brand-mark" aria-hidden="true"><svg viewBox="0 0 28 28" focusable="false"><rect class="ev-tile" x="1.5" y="1.5" width="25" height="25" rx="8"/><path d="M8 18.6 13.4 10 16.6 14.4 19 11.4 20.5 18.6Z" fill="#fff" fill-opacity="0.95"/></svg></span>' +
-          '<span class="mobile-brand-copy"><strong>Eagle</strong><span>' + esc(tr('library')) + '</span></span>' +
-          '<i class="mobile-brand-status" aria-hidden="true"></i>' +
+          '<span class="mobile-brand-copy"><strong>Eagle</strong><span>' + esc(libName) + '</span></span>' +
+          (showSwitcher ? '<span class="mobile-brand-chev" aria-hidden="true">' + chevDownSVG + '</span>' : '<i class="mobile-brand-status" aria-hidden="true"></i>') +
         '</button>';
       } else {
         html += '<span class="ctitle">' + esc(title) + '</span>';
@@ -506,7 +667,10 @@
     };
     topbar.querySelector('#themeBtn').onclick = toggleMobileTheme;
     const brand = topbar.querySelector('#mobileBrandBtn');
-    if (brand) brand.onclick = goStatus;
+    if (brand) brand.onclick = () => {
+      if (S.libraries.length > 1) openLibSheet();
+      else goStatus();
+    };
     topbar.querySelector('#langBtn').onclick = () => {
       lang = lang === 'zh' ? 'en' : 'zh';
       try {
@@ -567,14 +731,17 @@
       const error = results[1].reason;
       if (error && error.message === 'unauthorized') return;
       viewBody.innerHTML = '<div class="errbox">' + esc(tr('loadFailed', { error: error && error.message })) + '</div>';
+      if (window.__dismissSplash) window.__dismissSplash();
       return;
     }
     S.recents = recent.items || [];
     S.status = status;
     if (status && status.revision) {
-      const saved = localStorage.getItem('ev:thumbRev');
+      // revision 按库隔离存储：切换库后 revision 变化会触发一次全量缩略图失效
+      const revKey = 'ev:thumbRev:' + (S.activeLibId || 'primary');
+      const saved = localStorage.getItem(revKey);
       if (saved && saved !== status.revision) Thumbs.clear();
-      localStorage.setItem('ev:thumbRev', status.revision);
+      localStorage.setItem(revKey, status.revision);
     }
     renderTop();
     viewBody.innerHTML =
@@ -610,6 +777,7 @@
     }
     const si = document.getElementById('srchInput');
     si.addEventListener('keydown', e => { if (e.key === 'Enter') { S.searchQuery = si.value.trim(); switchTab('search'); } });
+    if (window.__dismissSplash) window.__dismissSplash();
   }
 
   // ---------- 目录（FOLDERS） ----------
@@ -1245,6 +1413,17 @@
 
   // ---------- 启动 ----------
   applyLanguage();
+  Thumbs.bootScope();
+  // 先取资源库清单（含会话当前 active 库），让顶栏按钮直接显示为切换器；
+  // 失败不阻塞启动：单库环境下按钮退化为状态入口。
+  try {
+    const libData = await API.libraries();
+    S.libraries = (libData && libData.libraries) || [];
+    const active = (libData && libData.active) || S.libraries.find((l) => l.active);
+    S.activeLibId = active ? active.id : (S.libraries[0] ? S.libraries[0].id : '');
+    if (S.activeLibId) Thumbs.setScope(S.activeLibId);
+    renderTop();
+  } catch (e) {}
   switchTab('library');
 
   // PWA：注册 service worker（若存在）

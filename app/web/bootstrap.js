@@ -94,8 +94,10 @@ async function init() {
     } else if (standaloneRouteRestore && standaloneRouteRestore.reason === 'stale' && window.showToast) {
       window.showToast('上次位置已过期，已打开资料库');
     }
+    if (window.__dismissSplash) window.__dismissSplash();
   } catch (e) {
     document.getElementById('contentBody').innerHTML = '<div class="empty-state">' + iconFolderOutline() + '<span>无法加载资源库，请确认已挂载 Eagle 库路径。</span></div>';
+    if (window.__dismissSplash) window.__dismissSplash();
   }
 }
 
