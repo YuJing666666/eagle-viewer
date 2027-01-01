@@ -538,6 +538,19 @@ function loadTextSnippet(item, container) {
 
 function setImageFallback(img, fallbackUrl, onFail) {
   img.onerror = function() {
+    if (!img.isConnected) return;
+    var retries = Number(img.dataset.thumbRetries || 0);
+    var baseSrc = img.dataset.origSrc || img.getAttribute('src') || '';
+    if (!img.dataset.origSrc && baseSrc) img.dataset.origSrc = baseSrc;
+    if (baseSrc && retries < 2) {
+      img.dataset.thumbRetries = String(retries + 1);
+      var sep = baseSrc.indexOf('?') >= 0 ? '&' : '?';
+      setTimeout(function() {
+        if (!img.isConnected || img.classList.contains('is-loaded')) return;
+        img.src = baseSrc + sep + '_r=' + (retries + 1);
+      }, (retries + 1) * 700);
+      return;
+    }
     if (fallbackUrl && !img.dataset.fallbackTried) {
       img.dataset.fallbackTried = '1';
       img.src = fallbackUrl;

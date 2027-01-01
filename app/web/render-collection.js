@@ -41,17 +41,32 @@ function renderItemCard(item, container) {
   var fileUrl = API + '/api/items/' + item.id + '/file';
 
   if (item.hasThumbnail || isImageExt(item.ext)) {
+    thumb.classList.add('is-loading');
+    var spin = document.createElement('span');
+    spin.className = 'card-thumb-spinner';
+    spin.setAttribute('aria-hidden', 'true');
+    thumb.appendChild(spin);
     var img = document.createElement('img');
     img.draggable = true;
     img.loading = 'lazy';
     img.decoding = 'async';
     img.fetchPriority = 'low';
-    img.alt = item.name;
+    img.alt = '';
+    img.dataset.origSrc = thumbUrl;
+    img.onload = function() {
+      img.classList.add('is-loaded');
+      thumb.classList.remove('is-loading');
+    };
     setImageFallback(img, isImageExt(item.ext) ? fileUrl : '', function() {
+      thumb.classList.remove('is-loading');
       thumb.innerHTML = renderFilePlaceholder(item, true);
       thumb.style.aspectRatio = '4/3';
     });
     img.src = thumbUrl;
+    if (img.complete && img.naturalWidth > 0) {
+      img.classList.add('is-loaded');
+      thumb.classList.remove('is-loading');
+    }
     thumb.appendChild(img);
   } else {
     thumb.innerHTML = renderFilePlaceholder(item, true);

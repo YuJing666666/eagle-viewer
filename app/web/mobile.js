@@ -266,38 +266,111 @@
     return { ok: ok, get: get, put: put, clear: clear, stats: stats };
   })();
 
-  function hydrateOne(img) {
+  const thumbQueue = [];
+  let thumbActive = 0;
+  const THUMB_MAX_CONCURRENT = 6;
+
+  function markLoaded(img) {
+    img.classList.remove('is-missing');
+    img.classList.add('is-loaded');
+    const card = img.closest('.th');
+    if (card) { card.classList.remove('is-loading', 'is-broken'); }
+  }
+
+  function markBroken(img) {
+    img.classList.add('is-missing');
+    const card = img.closest('.th');
+    if (card) { card.classList.remove('is-loading'); card.classList.add('is-broken'); }
+  }
+
+  function pumpThumbQueue() {
+    while (thumbActive < THUMB_MAX_CONCURRENT && thumbQueue.length) {
+      const img = thumbQueue.shift();
+      if (!img || !img.isConnected) continue;
+      thumbActive += 1;
+      loadOneThumb(img).finally(() => {
+        thumbActive -= 1;
+        pumpThumbQueue();
+      });
+    }
+  }
+
+  function fetchBlobWithRetry(url, attempts) {
+    let n = 0;
+    const step = () => {
+      n += 1;
+      const sep = url.indexOf('?') >= 0 ? '&' : '?';
+      const u = n === 1 ? url : (url + sep + '_r=' + n);
+      return fetch(u, { credentials: 'same-origin' }).then((r) => {
+        if (!r.ok) throw new Error('http ' + r.status);
+        const ct = (r.headers.get('content-type') || '').toLowerCase();
+        if (ct && !ct.startsWith('image/')) throw new Error('non-image');
+        return r.blob();
+      }).then((blob) => {
+        if (!blob || blob.size < 32) throw new Error('empty');
+        return blob;
+      }).catch((err) => {
+        if (n < attempts) {
+          return new Promise((res) => setTimeout(res, n * 650)).then(step);
+        }
+        throw err;
+      });
+    };
+    return step();
+  }
+
+  function loadOneThumb(img) {
     const id = img.dataset.id;
     const url = img.dataset.thumb;
-    const apply = (blob) => {
+    const fallbackUrl = img.dataset.fallback || '';
+    const apply = (blob) => new Promise((resolve) => {
+      if (!img.isConnected) { resolve(); return; }
       if (img.src && img.src.indexOf('blob:') === 0) URL.revokeObjectURL(img.src);
+      img.onload = () => { markLoaded(img); resolve(); };
+      img.onerror = () => { markBroken(img); resolve(); };
       img.src = URL.createObjectURL(blob);
-    };
-    Thumbs.get(id).then((hit) => {
-      if (hit) { apply(hit); return; }
-      fetch(url).then((r) => {
-        if (!r.ok) { img.src = url; return; }
-        r.blob().then((blob) => { Thumbs.put(id, blob); apply(blob); });
-      }).catch(() => { img.src = url; });
     });
+    const cachedP = Thumbs.ok() ? Thumbs.get(id) : Promise.resolve(null);
+    return cachedP.then((hit) => {
+      if (hit && hit.size > 32 && (!hit.type || hit.type.startsWith('image/'))) {
+        return apply(hit);
+      }
+      return fetchBlobWithRetry(url, 3).then((blob) => {
+        if (Thumbs.ok()) Thumbs.put(id, blob);
+        return apply(blob);
+      }).catch(() => {
+        if (fallbackUrl) {
+          return fetchBlobWithRetry(fallbackUrl, 2).then((blob) => apply(blob));
+        }
+        throw new Error('thumb-failed');
+      });
+    }).catch(() => {
+      markBroken(img);
+    });
+  }
+
+  function enqueueThumb(img) {
+    if (!img || img.dataset.queued === '1') return;
+    img.dataset.queued = '1';
+    const card = img.closest('.th');
+    if (card) { card.classList.add('is-loading'); card.classList.remove('is-broken'); }
+    thumbQueue.push(img);
+    pumpThumbQueue();
   }
 
   function hydrateThumbs(container) {
     if (window.__hio) { window.__hio.disconnect(); window.__hio = null; }
+    thumbQueue.length = 0;
     const imgs = container.querySelectorAll('.th .im[data-thumb]');
     if (!imgs.length) return;
-    if (!Thumbs.ok()) {
-      imgs.forEach((img) => { if (!img.src) img.src = img.dataset.thumb; });
-      return;
-    }
     const io = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
         const img = entry.target;
         io.unobserve(img);
-        if (!img.src) hydrateOne(img);
+        if (!img.classList.contains('is-loaded')) enqueueThumb(img);
       });
-    }, { root: view, rootMargin: '300px' });
+    }, { root: view, rootMargin: '360px' });
     window.__hio = io;
     imgs.forEach((img) => io.observe(img));
   }
@@ -354,11 +427,12 @@
     const ext = (it.ext || '').toUpperCase();
     const imageExt = /^(PNG|JPG|JPEG|GIF|WEBP|AVIF|BMP|SVG|HEIC|HEIF)$/.test(ext);
     const showPreview = !!it.hasThumbnail || imageExt;
+    const fbAttr = imageExt ? ' data-fallback="/api/items/' + esc(it.id) + '/file"' : '';
     const media = showPreview
-      ? '<img class="im" data-id="' + esc(it.id) + '" data-thumb="/api/items/' + it.id + '/thumbnail" style="' + ar + '" alt="' + esc(it.name) + '" onerror="this.classList.add(\'is-missing\')">'
+      ? '<span class="th-loader" aria-hidden="true"></span><span class="th-broken" aria-hidden="true"></span><img class="im" data-id="' + esc(it.id) + '" data-thumb="/api/items/' + esc(it.id) + '/thumbnail"' + fbAttr + ' style="' + ar + '" alt="">'
       : '<div class="mobile-file-tile"><i></i><i></i><i></i></div>';
     const previewable = imageExt || isVideoExt(ext) || normExt(ext) === 'pdf';
-    return '<button type="button" data-asset="' + esc(it.id) + '" class="th' + (previewable ? '' : ' is-download-only') + '" data-idx="' + idx + '" data-previewable="' + previewable + '" data-kind="' + (imageExt ? 'image' : 'file') + '" data-ext="' + esc(ext.toLowerCase()) + '">' +
+    return '<button type="button" data-asset="' + esc(it.id) + '" class="th' + (showPreview ? ' is-loading' : '') + (previewable ? '' : ' is-download-only') + '" data-idx="' + idx + '" data-previewable="' + previewable + '" data-kind="' + (imageExt ? 'image' : 'file') + '" data-ext="' + esc(ext.toLowerCase()) + '">' +
       media +
       '<span class="ext">' + esc(ext) + '</span>' +
       '<span class="nm">' + esc(it.name) + '</span>' +

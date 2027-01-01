@@ -59,6 +59,7 @@ class Input(BaseModel):
     model: str = Field(default="", max_length=256)
     mode: Literal["thumbnail", "original", "url"] = "thumbnail"
     apply: bool = Field(default=False, strict=True)
+    library: str = Field(default="", max_length=100)
 
 
 TOOLS = {
@@ -72,19 +73,19 @@ TOOLS = {
         ["id", "model", "apply"],
         ["id", "model"],
     ),
-    "search": ("查询可见素材和文件夹，最多返回 50 条", ["query"], []),
-    "get": ("读取一条素材的标签、备注、来源和星级", ["id"], ["id"]),
+    "search": ("查询可见素材和文件夹，最多返回 50 条", ["query", "library"], []),
+    "get": ("读取一条素材的标签、备注、来源和星级", ["id", "library"], ["id"]),
     "add": (
         "导入图片。image 为 Base64 原图，未传时从公网 HTTPS url 获取。按文件内容去重",
-        ["model", "image", "name", "tags", "folders", "url", "annotation", "star"],
+        ["model", "image", "name", "tags", "folders", "url", "annotation", "star", "library"],
         ["name"],
     ),
     "edit": (
         "仅更新提供的字段。tags 和 folders 分别替换完整列表",
-        ["id", "tags", "folders", "url", "annotation", "star"],
+        ["id", "tags", "folders", "url", "annotation", "star", "library"],
         ["id"],
     ),
-    "folder": ("创建文件夹。传 id 则重命名已有文件夹", ["name", "id", "parent"], ["name"]),
+    "folder": ("创建文件夹。传 id 则重命名已有文件夹", ["name", "id", "parent", "library"], ["name"]),
     "image": (
         "按可见素材 ID 取图。thumbnail 默认返回去元数据 JPEG 预览，original 返回原图（超过 4 MiB 自动返回链接），url 返回 60 秒有效的 Tailscale 原图链接。支持 JPG、PNG、GIF、WebP。",
         ["id", "mode"], ["id"],
@@ -169,6 +170,14 @@ def dispatch(action, params, ctx=None):
     writer.check(set(params) <= set(allowed) and set(required) <= set(params), "请检查输入字段")
     data = Input.model_validate(params).model_dump(exclude_unset=True)
     writer.check(all(len(t) <= 100 for t in data.get("tags", [])), "标签过长")
+    req_lib = data.pop("library", "").strip()
+    if ctx is None and req_lib:
+        from app.vault import registry as _reg
+        if _reg.is_extra_library(req_lib):
+            ctx = _reg.get_extra_ctx(req_lib, BACKUP)
+            writer.check(ctx is not None, "目标图库不可用")
+            if action in ("add", "edit", "folder"):
+                writer.check(not ctx.readonly, "目标图库为只读")
     if action == "vision_models":
         return {"models": vision.models()}
     if action == "image":

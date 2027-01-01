@@ -679,3 +679,20 @@
 .list-table tr.selected {
       box-shadow:inset 3px 0 0 var(--accent);
     }
+
+/* Loading spinner for thumbnail cards (prevents broken-icon flash on slow mobile networks) */
+.card-thumb { position: relative; }
+.card-thumb > img { opacity: 0; transition: opacity 0.2s ease; }
+.card-thumb > img.is-loaded { opacity: 1; }
+.card-thumb-spinner {
+  display: none;
+  position: absolute; top: 50%; left: 50%;
+  width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  border: 2px solid rgba(140, 140, 148, 0.26);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: cardThumbSpin 0.75s linear infinite;
+  pointer-events: none; z-index: 2; opacity: 0.65;
+}
+.card-thumb.is-loading .card-thumb-spinner { display: block; }
+@keyframes cardThumbSpin { to { transform: rotate(360deg); } }
